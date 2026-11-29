@@ -73,7 +73,8 @@ input[type=range]{width:100%;accent-color:var(--lap);height:32px}
 .deg small{font-size:12px;color:var(--mute)}
 .deg.t{border-color:var(--lap);box-shadow:inset 0 0 0 1px var(--lap)}
 .deg.g{border-style:dashed;border-color:var(--lap)}
-.deg.play{background:var(--lap);color:var(--bg)}
+.deg.play{background:var(--lap);color:var(--bg);transform:scale(1.06);transition:transform .12s}.deg.play small{color:inherit}
+.btn.playing{box-shadow:0 0 0 3px var(--ver)}
 .ladder{width:100%;height:120px;display:block}
 .list{display:grid;gap:8px}
 .item{display:flex;align-items:center;gap:12px;width:100%;text-align:start;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid var(--rule);background:var(--card)}
@@ -126,6 +127,7 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;f
   <!-- الدروس -->
   <section class="view" id="v-lessons">
     <div class="card"><div class="between"><div><h2>مسار المبتدئ</h2><p class="mute small" id="pathSum"></p></div></div><div class="bar" style="margin-top:8px"><i id="pathBar"></i></div></div>
+    <div class="note" id="startGuide" style="margin-bottom:12px"><b>ابدأ من هنا:</b> ١) الدرس الأول يضبط الأداة على طبقة صوتك. ٢) في كل مقام: اسمع أولاً، ثم «ابدأ مباشرة» واقرأ مع الأشرطة. ٣) استعمل سماعة أذن، وارفع صوت الجوال.</div>
     <div class="list" id="lessonList"></div>
   </section>
   <!-- المقامات -->
@@ -266,11 +268,11 @@ const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= الحالة والحفظ ================= */
-const S = { follow: true, qarar: 147, voice: '', tol: 'beg', inst: 'ney', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1 };
+const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'voice', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1 };
 const TOL = { beg: 35, mid: 22, adv: 14 };
 const Store = {
   ref: null, busy: false, t: 0,
-  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } },
+  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } if (S.inst === 'ney') S.inst = 'voice'; if (!Array.isArray(S.days)) S.days = []; },
   async remote() {
     try {
       if (!window.claude || typeof window.claude.use !== 'function') return;
@@ -317,9 +319,18 @@ const AE = {
       const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
       this.out = this.ctx.createGain(); this.out.gain.value = 0.9; this.out.connect(comp); comp.connect(this.ctx.destination);
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+      this.unlock();
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
     return this.ctx;
+  },
+  unlock() {
+    try {
+      const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+      const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true; a.setAttribute('playsinline', ''); a.play().catch(() => { }); this.sil = a;
+      document.addEventListener('visibilitychange', () => { try { if (document.hidden) a.pause(); else if (!T.sess || !T.sess.stream) a.play().catch(() => { }); } catch (e) { } });
+    } catch (e) { }
   },
   bus() { const g = this.ctx.createGain(); g.connect(this.out); this.buses.add(g); return g; },
   kill(g, fade = 0.06) { if (!g) return; const t = this.ctx.currentTime; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); } catch (e) { } setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fade * 1000 + 120); this.buses.delete(g); },
@@ -345,24 +356,28 @@ const AE = {
       lp.frequency.value = 5000; g.gain.value = 1;
       return;
     }
-    // ناي: نغمة ممتدة مع اهتزاز خفيف ونَفَس
-    const o1 = c.createOscillator(), o2 = c.createOscillator(), o3 = c.createOscillator();
-    o1.type = 'sine'; o2.type = 'triangle'; o3.type = 'sine';
-    [o1, o2].forEach(o => o.frequency.setValueAtTime(f, t0)); o3.frequency.setValueAtTime(f * 2, t0);
-    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t0); lg.gain.linearRampToValueAtTime(f * 0.0035, t0 + Math.min(0.5, dur * 0.6));
-    lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
-    const m2 = c.createGain(); m2.gain.value = 0.35; const m3 = c.createGain(); m3.gain.value = 0.12;
-    o1.connect(lp); o2.connect(m2); m2.connect(lp); o3.connect(m3); m3.connect(lp);
-    const nz = c.createBufferSource(); nz.buffer = this.noise(); nz.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 3); bp.Q.value = 1.2; const ng = c.createGain(); ng.gain.value = 0.05; nz.connect(bp); bp.connect(ng); ng.connect(g);
-    lp.frequency.value = Math.min(9000, f * 6);
-    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.07); g.gain.setValueAtTime(vol, Math.max(t0 + 0.07, end - 0.1)); g.gain.linearRampToValueAtTime(0.0001, end + 0.05);
-    [o1, o2, o3, lfo, nz].forEach(o => { o.start(t0); o.stop(end + 0.1); });
+    const vib = (osc, depth) => { const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t0); lg.gain.setValueAtTime(0, t0 + Math.min(0.25, dur * 0.3)); lg.gain.linearRampToValueAtTime(f * depth, t0 + Math.min(0.7, dur * 0.7)); lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t0); lfo.stop(end + 0.1); };
+    const env = v => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.09); g.gain.setValueAtTime(v, Math.max(t0 + 0.09, end - 0.12)); g.gain.linearRampToValueAtTime(0.0001, end + 0.06); };
+    if (inst === 'pure') {
+      // نغمة نقية: أوضح للأذن في تمييز ربع التون
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), m2 = c.createGain(); o1.type = 'sine'; o2.type = 'sine'; o1.frequency.value = f; o2.frequency.value = f * 2; m2.gain.value = 0.15;
+      o1.connect(lp); o2.connect(m2); m2.connect(lp); lp.frequency.value = 6000; vib(o1, 0.002); env(vol * 1.1);
+      [o1, o2].forEach(o => { o.start(t0); o.stop(end + 0.1); }); return;
+    }
+    // صوت بشري «آ»: مصدر حنجري ومرشّحات الصيغ الصوتية (formants) مع اهتزاز طبيعي وانزلاق خفيف عند البدء
+    const src = c.createOscillator(); src.type = 'sawtooth';
+    src.frequency.setValueAtTime(f * Math.pow(2, -30 / 1200), t0); src.frequency.exponentialRampToValueAtTime(f, t0 + 0.09); vib(src, 0.005);
+    const sc = f > 250 ? 1.17 : 1, pre = c.createGain(); src.connect(pre);
+    [[730, 8, 1], [1090, 10, 0.5], [2440, 14, 0.2], [3300, 16, 0.08]].forEach(([fr, q, a]) => { const bp = c.createBiquadFilter(), ga = c.createGain(); bp.type = 'bandpass'; bp.frequency.value = fr * sc; bp.Q.value = q; ga.gain.value = a * 1.6; pre.connect(bp); bp.connect(ga); ga.connect(g); });
+    lp.frequency.value = Math.min(1400, f * 3.2); const body = c.createGain(); body.gain.value = 0.32; pre.connect(lp); lp.disconnect(); lp.connect(body); body.connect(g);
+    env(vol * 4); src.start(t0); src.stop(end + 0.1);
   },
   droneOn(f, at) {
     this.droneOff(); const c = this.ctx, t = at ?? c.currentTime;
-    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(0.09, t + 0.8); bus.connect(this.out);
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(bus);
-    [[f, 'sawtooth', 0.5], [f / 2, 'triangle', 0.9], [f * 1.003, 'sine', 0.5]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); });
+    const lvl = { low: 0.05, mid: 0.09, high: 0.15, off: 0 }[S.dvol] ?? 0.09;
+    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl), t + 0.8); bus.connect(this.out);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 750; lp.connect(bus);
+    [[f, 'triangle', 0.7], [f / 2, 'sine', 0.9], [f * 1.002, 'sine', 0.35], [f * 2, 'sine', 0.08]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); });
     this.droneBus = bus;
   },
   droneOff() { if (this.droneBus) { const b = this.droneBus; this.droneBus = null; const t = this.ctx.currentTime; try { b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.3); } catch (e) { } setTimeout(() => { try { b.disconnect(); } catch (e) { } }, 450); } },
@@ -379,7 +394,7 @@ const AE = {
 /* ================= التمارين ================= */
 const EX = [
   ['qarar', 'ثبّت القرار'], ['jins1', 'الجنس الأول'], ['jins2', 'الجنس الثاني'], ['scale', 'السلّم صعوداً ونزولاً'],
-  ['sayr', 'جملة السير'], ['tabaqat', 'القرار والجواب'], ['free', 'حرّ: مرآة صوتك (اقرأ آية)']
+  ['sayr', 'جملة السير'], ['holds', 'تثبيت الدرجات واحدة واحدة'], ['modul', 'الانتقال والمقارنة'], ['tabaqat', 'القرار والجواب'], ['free', 'حرّ: مرآة صوتك (اقرأ آية)']
 ];
 const EXN = Object.fromEntries(EX);
 const SPEEDS = [[1.4, 'بطيء'], [1, 'متوسط'], [0.72, 'سريع']];
@@ -393,9 +408,13 @@ function exNotes(m, kind) { // returns [[c|null, beats], ...]
     case 'scale': { const up = [...A, ...(m.ext || [])], dn = [...(m.ext || []).slice().reverse(), ...descOf(m)]; return [...up.map(c => [c, 1]), [up[up.length - 1], 1], ...dn.slice(1).map(c => [c, 1]), [0, 1]]; }
     case 'sayr': return (m.sayr && m.sayr.length ? m.sayr : [...A.slice(0, 5).map(c => [c, 1]), ...A.slice(0, 4).reverse().map(c => [c, 1])]).map(x => [x[0], x[1]]);
     case 'tabaqat': return [[0, 2], [A[g], 1], [1200, 2], [A[g], 1], [0, 2], [null, 1], [0, 1], [1200, 1], [0, 2]];
+    case 'holds': return [...A.flatMap(c => [[c, 2], [null, 0.6]]), [0, 2]];
+    case 'modul': { const [a, b] = modPair(m); const run = x => [...x.asc.map(c => [c, 0.8]), ...descOf(x).slice(1).map(c => [c, 0.8])]; return [...run(a), [null, 1.2], ...run(b), [null, 1.2], [0, 2]]; }
     default: return [];
   }
 }
+const MODP = { bayati: 'saba', rast: 'nahawand', sikah: 'huzam', saba: 'bayati', ajam: 'nahawand', nahawand: 'kurd', hijaz: 'bayati', kurd: 'bayati' };
+function modPair(m) { return m.parent ? [MQ[m.parent], m] : [m, MQ[MODP[m.id]] || m]; }
 function buildTargets(m, kind, spb) {
   let t = 0; const out = [];
   for (const [c, b] of exNotes(m, kind)) { const d = b * spb; if (c != null) out.push({ c, t0: t, t1: t + d }); t += d; }
@@ -552,7 +571,10 @@ function setTrain(id, kind) {
 }
 function trainNote() {
   const live = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  $('#trainNote').innerHTML = T.kind === 'free'
+  const mp = modPair(T.m);
+  $('#trainNote').innerHTML = T.kind === 'modul' ? `تبدأ بـ<b>${esc(mp[0].name)}</b> صعوداً ونزولاً، ثم تنتقل على القرار نفسه إلى <b>${esc(mp[1].name)}</b>. انتبه للدرجات التي تتغيّر: هي سرّ الفرق بينهما.`
+    : T.kind === 'holds' ? 'مُدّ كل درجة ثانيتين حتى يصير خطّك أزرق ثابتاً، ثم انتقل. هذا أهم تمرين لضبط ربع التون.'
+    : T.kind === 'free'
     ? 'التمرين الحرّ: اقرأ آية بالمقام الذي اخترته، والأداة ترسم خطّك فوق سطور درجاته، ثم تقدّر أقرب مقام لتسجيلك.'
     : 'اضغط <b>ابدأ مباشرة</b>: بعد العدّ تتحرك أشرطة المقام نحو الخط، واقرأ معها. خطّك يصير <b style="color:var(--lap)">أزرق</b> حين تصيب الدرجة و<b style="color:var(--ver)">أحمر</b> حين تبتعد. مع «انتظرني» لا ينتقل المقام إلى الدرجة التالية حتى تصيب الحالية. استعمل سماعة أذن ليسمع الميكروفون صوتك وحده.';
 }
@@ -568,7 +590,7 @@ function stopSession(keep) {
     [s.bus, s.gbus].forEach(b => b && AE.kill(b));
     if (s.src) try { s.src.stop(); } catch (e) { }
     if (s.rec && s.rec.state !== 'inactive') saveRec(s);
-    if (s.stream) { s.stream.getTracks().forEach(t => t.stop()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } }
+    if (s.stream) { s.stream.getTracks().forEach(t => t.stop()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; if (AE.sil) AE.sil.play().catch(() => { }); } catch (e) { } }
     if (s.micNode) try { s.micNode.disconnect(); } catch (e) { }
     if (s.wl) try { s.wl.release(); } catch (e) { }
   }
@@ -623,7 +645,7 @@ async function openMic() {
   const ctx = AE.init();
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { noMic(); return null; }
   let stream;
-  try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { }
+  try { if (AE.sil) AE.sil.pause(); if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { }
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { noMic(e); return null; }
   const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; src.connect(an);
@@ -644,7 +666,7 @@ async function rangeLive() {
     if (f == null) mic.nf = mic.nf * 0.95 + Math.min(r, 0.05) * 0.05; else hz.push(f);
     if (out) out.innerHTML = `<div class="card"><b>${f ? 'النغمة الآن: ' + AR_DIG(Math.round(f)) + ' هرتز' : 'اقرأ أو مُدّ «آآآ»…'}</b><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, el / DUR * 100)}%"></i></div></div>`;
     if (el < DUR && document.getElementById('rangeOut')) requestAnimationFrame(step);
-    else { mic.stream.getTracks().forEach(t => t.stop()); try { mic.micNode.disconnect(); } catch (e) { } if (document.getElementById('rangeOut')) rangeResult(hz.map(h => ({ cAbs: 1200 * Math.log2(h / 55) }))); }
+    else { mic.stream.getTracks().forEach(t => t.stop()); try { if (AE.sil) AE.sil.play().catch(() => { }); } catch (e) { } try { mic.micNode.disconnect(); } catch (e) { } if (document.getElementById('rangeOut')) rangeResult(hz.map(h => ({ cAbs: 1200 * Math.log2(h / 55) }))); }
   };
   requestAnimationFrame(step);
 }
@@ -719,7 +741,10 @@ function noMic(e) {
   <p class="small mute">${e && e.name ? 'سبب المتصفح: ' + esc(e.name) : ''}</p>
   <details><summary>بديل مؤقت: تحليل مقطع مسجّل</summary><p class="small">إن احتجت الآن فقط: اختر مقطعاً صوتياً لك، فيتحرك خطّك فوق المقام أثناء إعادة تشغيله.</p><label class="btn" for="fUp">اختر مقطعاً</label></details>`);
 }
+function markDay() { const d = new Date(); const k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (!S.days.includes(k)) { S.days.push(k); if (S.days.length > 90) S.days.shift(); Store.save(); renderLessons(); } }
+function streak() { let n = 0; const d = new Date(); const key = x => x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); if (!S.days.includes(key(d))) d.setDate(d.getDate() - 1); while (S.days.includes(key(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
 function showScore(r) {
+  markDay();
   const pct = Math.round(r.score * 100);
   const verdict = pct >= 80 ? 'أداء متقن' : pct >= 60 ? 'جيد، أعد مرة لتثبيته' : pct >= 35 ? 'بداية طيبة؛ ركّز على الدرجات المعلَّمة' : 'استمع مرة أخرى ثم قلّد ببطء';
   const byDeg = {};
@@ -785,6 +810,7 @@ function tonicPicker(mode, hz) {
   return `<div class="card small"><b>القرار المعتمد للتحليل:</b> ${AR_DIG(Math.round(hz))} هرتز<div class="row" style="margin-top:6px">${o.map(([k, l]) => `<button class="chip ${k === mode ? 'on' : ''}" data-tonic="${k}">${l}</button>`).join('')}</div></div>`;
 }
 function showFreeResult(voice, tonicHz, mode) {
+  markDay();
   const g = guessMaqam(voice.map(p => ({ ...p, cAbs: p.cAbs ?? (p.c == null ? null : p.c + 1200 * Math.log2(tonicHz / 55)) })), tonicHz);
   // كم من وقتك على درجات المقام المختار
   const ds = [...T.m.asc, ...(T.m.desc || [])].map(c => ((c % 1200) + 1200) % 1200);
@@ -837,15 +863,16 @@ function renderLib() {
     return `<div class="fam"><h3>${esc(f.name)}</h3><span class="tag">${AR_DIG(ms.length)} ${ms.length > 2 ? 'مقامات' : 'مقام'}</span></div><div class="list">${ms.map(m => `<button class="item" data-open="${m.id}"><span class="ic">${esc(m.name.replace(/^ال/, '').slice(0, 1))}</span><span class="tx"><b>${esc(m.name)}</b><span>${m.main ? 'المقام الأصل' : 'فرع'} · ${esc((m.ajnas || []).map(j => j.name).join(' + '))}</span></span>${m.rare ? '<span class="tag">قليل في التلاوة</span>' : ''}</button>`).join('')}</div>`;
   }).join('');
 }
+function degChips(m) { return [...m.asc, ...(m.ext || [])].map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join(''); }
 function openMaqam(id) {
   const m = MQ[id]; if (!m) return; const par = m.parent ? MQ[m.parent] : null;
   const kids = D.maqamat.filter(x => x.parent === m.id);
-  const degs = m.asc.map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join('');
+  const degs = degChips(m); const _unused = m.asc.map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join('');
   const extra = (m.desc || []).filter(c => !m.asc.includes(c));
   openSheet(`<div class="grab"></div><div class="between"><div><h2>${esc(m.name)}</h2><div class="row small mute" style="margin-top:4px"><span class="tag">${m.main ? 'مقام أصل' : 'فرع من ' + esc(par ? par.name : '')}</span><span>القرار النظري: ${esc(degName(m, 0))}</span></div></div><button class="x" data-close aria-label="إغلاق">×</button></div>
    ${ladderSVG(m)}
    <p class="small mute" style="margin:-4px 0 8px">الأرقام فوق الخط مسافات بالتون (¾ = ثلاثة أرباع تون). الدائرة الممتلئة القرار، والكبيرة الفارغة الغمّاز${extra.length ? '، والمنقّطة الحمراء درجة تظهر في النزول' : ''}.</p>
-   <div class="degs">${degs}</div>
+   <div class="degs" data-m="${m.id}">${degs}</div>
    ${extra.length ? `<p class="small" style="margin-top:6px">في النزول: ${extra.map(c => `<button class="chip" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}</button>`).join(' ')}</p>` : ''}
    <div class="grid2" style="margin-top:12px"><button class="btn pri" data-playx="${m.id}:scale">▶ السلّم صعوداً ونزولاً</button><button class="btn" data-playx="${m.id}:sayr">▶ جملة السير</button><button class="btn" data-playx="${m.id}:jins1">▶ الجنس الأول</button><button class="btn voice" data-train="${m.id}">تدرّب عليه</button></div>
    ${m.diff ? `<div class="note" style="margin-top:12px"><b>الفرق عن ${esc(par ? par.name : 'الأصل')}:</b> ${esc(m.diff)}</div>` : ''}
@@ -856,10 +883,20 @@ function openMaqam(id) {
    ${kids.length ? `<h3 style="margin-top:10px">فروعه</h3><div class="row">${kids.map(k => `<button class="chip" data-open="${k.id}">${esc(k.name)}</button>`).join('')}</div>` : ''}
    <p style="margin-top:14px"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent('مقام ' + m.name.replace(/^ال/, '') + ' تلاوة')}" target="_blank" rel="noopener">ابحث عن تلاوات بهذا المقام في يوتيوب ↗</a><br><span class="small mute">نتائج البحث غير مراجَعة؛ تأكّد من اسم المقام عند معلّم.</span></p>`);
 }
-function playPreview(id, kind) {
-  const m = MQ[id]; const ctx = AE.init(); AE.stopAll(); const tg = buildTargets(m, kind, 0.62);
-  AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(tg, S.qarar, ctx.currentTime + 0.6, 0.24);
-  const end = (tg.length ? tg[tg.length - 1].t1 : 1) + 1; clearTimeout(playPreview.h); playPreview.h = setTimeout(() => { AE.kill(bus); AE.droneOff(); }, end * 1000 + 600);
+const PV = { timers: [], btn: null };
+function clearPreview() { PV.timers.forEach(clearTimeout); PV.timers = []; document.querySelectorAll('.deg.play').forEach(e => e.classList.remove('play')); if (PV.btn) PV.btn.classList.remove('playing'); PV.btn = null; }
+function playPreview(id, kind, btn) {
+  const again = btn && PV.btn === btn; clearPreview(); const ctx = AE.init(); AE.stopAll();
+  if (again) return; // ضغطة ثانية على الزر نفسه = إيقاف
+  const m = MQ[id], tg = buildTargets(m, kind, 0.62), lead = 0.6;
+  AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(tg, S.qarar, ctx.currentTime + lead, 0.24);
+  if (btn) { btn.classList.add('playing'); PV.btn = btn; }
+  // أضئ الدرجة التي تُعزف الآن في أي قائمة درجات ظاهرة لهذا المقام
+  tg.forEach(n => PV.timers.push(setTimeout(() => {
+    document.querySelectorAll(`.degs[data-m="${id}"] .deg`).forEach(e => { const v = +e.dataset.ping; e.classList.toggle('play', v === n.c || (v % 1200 === n.c % 1200 && !document.querySelector(`.degs[data-m="${id}"] .deg[data-ping="${n.c}"]`))); });
+  }, (lead + n.t0) * 1000)));
+  const end = (tg.length ? tg[tg.length - 1].t1 : 1) + lead;
+  PV.timers.push(setTimeout(() => { AE.kill(bus); AE.droneOff(); clearPreview(); }, end * 1000 + 300));
 }
 
 /* ================= الأذن ================= */
@@ -904,7 +941,8 @@ function lessonOpen(idx) { const L = lessonList(); return idx === 0 || lessonDon
 function renderLessons() {
   const L = lessonList(); let done = 0, total = 0;
   L.forEach(l => l.steps.forEach((s, i) => { if (!s.optional) { total++; if (stepDone(l, i)) done++; } }));
-  $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة`; $('#pathBar').style.width = (total ? done / total * 100 : 0) + '%';
+  const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? ` · تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
+  $('#startGuide').hidden = done >= 4; $('#pathBar').style.width = (total ? done / total * 100 : 0) + '%';
   $('#lessonList').innerHTML = L.map((l, i) => { const open = lessonOpen(i), fin = lessonDone(l); return `<button class="item ${fin ? 'done' : ''} ${open ? '' : 'lock'}" data-lesson="${i}"><span class="ic">${fin ? '✓' : AR_DIG(i + 1)}</span><span class="tx"><b>${esc(l.title)}</b><span>${esc(l.sub || '')}</span></span>${open ? '' : '<span class="tag">مقفل</span>'}</button>`; }).join('');
 }
 let pending = null;
@@ -921,7 +959,7 @@ function stepAction(l, i, s, k) {
   const ref = `${i}:${k}`;
   switch (s.a) {
     case 'open': return `<button class="btn" data-open="${s.m}">افتح ${esc(MQ[s.m]?.name || '')}</button>`;
-    case 'listen': return `<button class="btn pri" data-playx="${s.m}:${s.ex || 'scale'}">▶ استمع</button>`;
+    case 'listen': return `<button class="btn pri" data-playx="${s.m}:${s.ex || 'scale'}">▶ استمع</button></div><div class="degs" data-m="${s.m}" style="margin-top:6px">${degChips(MQ[s.m])}</div><div class="row">`;
     case 'train': return `<button class="btn voice" data-ltrain="${ref}">تدرّب (النجاح ${AR_DIG(s.pass || 60)}٪)</button>`;
     case 'quiz': return `<button class="btn" data-lquiz="${ref}">اختبر أذنك</button>`;
     case 'branches': return D.maqamat.filter(x => x.parent === s.m).map(x => `<button class="chip" data-open="${x.id}">${esc(x.name)}</button>`).join('');
@@ -937,7 +975,7 @@ function lessonProgress(pct) {
 
 /* ================= الورقة السفلية والإعدادات ================= */
 function openSheet(html) { $('#pane').innerHTML = html; $('#sheet').classList.add('on'); $('#pane').scrollTop = 0; }
-function closeSheet() { $('#sheet').classList.remove('on'); }
+function closeSheet() { $('#sheet').classList.remove('on'); if (PV.btn || PV.timers.length) { clearPreview(); AE.stopAll(); } }
 function openSettings() {
   openSheet(`<div class="grab"></div><div class="between"><h2>صوتك والإعدادات</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
   <div class="card"><b>القرار (نغمة البداية لكل المقامات)</b>
@@ -946,7 +984,8 @@ function openSettings() {
    <div class="row"><button class="btn" data-hear="${S.qarar}">اسمع القرار</button><button class="chip" data-preset="110">رجل منخفض</button><button class="chip" data-preset="147">رجل متوسط</button><button class="chip" data-preset="220">امرأة منخفض</button><button class="chip" data-preset="294">امرأة متوسط</button></div>
    <p class="small mute">لا تعرف قرارك؟ افتح الدرس الأول «صوتك وقرارك» في الدروس.</p></div>
   <div class="card"><b>دقة التقييم</b><div class="row" style="margin-top:6px">${[['beg', 'مبتدئ ±٣٥ سنت'], ['mid', 'متوسط ±٢٢'], ['adv', 'متقدم ±١٤']].map(([k, l]) => `<button class="chip ${S.tol === k ? 'on' : ''}" data-tol="${k}">${l}</button>`).join('')}</div></div>
-  <div class="card"><b>صوت الآلة</b><div class="row" style="margin-top:6px">${[['ney', 'ناي'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card"><b>صوت النغمة المرشدة</b><div class="row" style="margin-top:6px">${[['voice', 'صوت بشري'], ['pure', 'نغمة نقية'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card"><b>مستوى نغمة القرار الثابتة</b><div class="row" style="margin-top:6px">${[['off', 'بلا'], ['low', 'منخفض'], ['mid', 'متوسط'], ['high', 'مرتفع']].map(([k, l]) => `<button class="chip ${S.dvol === k ? 'on' : ''}" data-dvol="${k}">${l}</button>`).join('')}</div></div>
   <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p></details>
   <button class="btn ghost" data-reset>مسح تقدّمي</button>`);
 }
@@ -963,7 +1002,7 @@ document.addEventListener('click', e => {
   if ('close' in d) return closeSheet();
   if (d.open) return openMaqam(d.open);
   if (d.ping) { AE.init(); AE.ping(+d.ping); if (d.ping2) setTimeout(() => AE.ping(+d.ping2), 1000); return; }
-  if (d.playx) { const [id, k] = d.playx.split(':'); return playPreview(id, k); }
+  if (d.playx) { const [id, k] = d.playx.split(':'); return playPreview(id, k, b); }
   if (d.train) { closeSheet(); go('train'); return setTrain(d.train, 'scale'); }
   if (d.lesson) return openLesson(+d.lesson);
   if ('rangelive' in d) return rangeLive();
@@ -974,7 +1013,7 @@ document.addEventListener('click', e => {
   if ('pool' in d) { Q.pool = Q.pool === 'all' ? 'main' : 'all'; Q.cur = null; return renderQuiz(); }
   if (d.q === 'new') return newQ();
   if (d.q === 'again') return Q.cur && Q.cur.play();
-  if (d.ans) { const ok = d.ans === Q.cur.ans; S.quiz.n++; if (ok) S.quiz.r++; if (Q.lesson) { Q.lesson.n++; if (ok) Q.lesson.got++; if (Q.lesson.got >= Q.lesson.need) { const l = lessonList()[Q.lesson.i]; S.done[l.id + ':' + Q.lesson.k] = true; toast('أحسنت! نجحت في اختبار الأذن لدرس ' + l.title); Q.lesson = null; renderLessons(); } } Store.save(); renderQuiz(d.ans); if (!ok) setTimeout(() => Q.cur.play(), 300); return; }
+  if (d.ans) { markDay(); const ok = d.ans === Q.cur.ans; S.quiz.n++; if (ok) S.quiz.r++; if (Q.lesson) { Q.lesson.n++; if (ok) Q.lesson.got++; if (Q.lesson.got >= Q.lesson.need) { const l = lessonList()[Q.lesson.i]; S.done[l.id + ':' + Q.lesson.k] = true; toast('أحسنت! نجحت في اختبار الأذن لدرس ' + l.title); Q.lesson = null; renderLessons(); } } Store.save(); renderQuiz(d.ans); if (!ok) setTimeout(() => Q.cur.play(), 300); return; }
   if (d.speed) { S.speed = +d.speed; Store.save(); renderAll(); return; }
   if (d.tonic) return renderUpload(d.tonic);
   if (b.id === 'bReplay') return replayUpload();
@@ -990,7 +1029,8 @@ document.addEventListener('click', e => {
   if (d.hear) { AE.init(); const bus = AE.bus(); AE.note(+d.hear, AE.ctx.currentTime + 0.02, 1.4, bus); setTimeout(() => AE.kill(bus), 2000); return; }
   if (d.setq) { setQarar(+d.setq); toast('اعتُمد القرار ' + AR_DIG(Math.round(+d.setq)) + ' هرتز لكل المقامات'); const l = lessonList()[0]; S.done[l.id + ':' + l.steps.findIndex(s => s.a === 'range')] = true; Store.save(); renderAll(); return; }
   if (d.tol) { S.tol = d.tol; Store.save(); return openSettings(); }
-  if (d.inst) { S.inst = d.inst; Store.save(); return openSettings(); }
+  if (d.inst) { S.inst = d.inst; Store.save(); AE.init(); AE.ping(0, 1.2); return openSettings(); }
+  if (d.dvol) { S.dvol = d.dvol; Store.save(); AE.init(); AE.droneOn(S.qarar); setTimeout(() => AE.droneOff(), 1500); return openSettings(); }
   if ('reset' in d) { S.done = {}; S.best = {}; S.quiz = { r: 0, n: 0 }; Store.save(); renderAll(); closeSheet(); return toast('مُسح التقدّم'); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'qRange') setQarar(55 * Math.pow(2, +e.target.value / 1200)); });
