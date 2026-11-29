@@ -149,6 +149,7 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;f
     <div class="row" style="margin-top:6px">
       <label class="tog"><input type="checkbox" id="oGuide" checked>النغمة المرشدة</label>
       <label class="tog"><input type="checkbox" id="oDrone" checked>نغمة القرار الثابتة</label>
+      <label class="tog"><input type="checkbox" id="oFollow" checked>انتظرني حتى أصيب الدرجة</label>
     </div>
     <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
     <div id="result"></div>
@@ -265,7 +266,7 @@ const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= الحالة والحفظ ================= */
-const S = { qarar: 147, voice: '', tol: 'beg', inst: 'ney', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1 };
+const S = { follow: true, qarar: 147, voice: '', tol: 'beg', inst: 'ney', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1 };
 const TOL = { beg: 35, mid: 22, adv: 14 };
 const Store = {
   ref: null, busy: false, t: 0,
@@ -371,13 +372,14 @@ const AE = {
     targets.forEach(n => { if (n.c != null) this.note(hz * Math.pow(2, n.c / 1200), startAt + n.t0, Math.max(0.12, n.t1 - n.t0 - 0.03), bus, vol); });
     return bus;
   },
+  tick(at) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1400; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.08, at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06); o.connect(g); g.connect(this.out); o.start(at); o.stop(at + 0.08); },
   ping(c, dur = 0.9) { this.init(); const bus = this.bus(); this.note(S.qarar * Math.pow(2, c / 1200), this.ctx.currentTime + 0.02, dur, bus); setTimeout(() => this.kill(bus, 0.2), dur * 1000 + 500); }
 };
 
 /* ================= التمارين ================= */
 const EX = [
   ['qarar', 'ثبّت القرار'], ['jins1', 'الجنس الأول'], ['jins2', 'الجنس الثاني'], ['scale', 'السلّم صعوداً ونزولاً'],
-  ['sayr', 'جملة السير'], ['tabaqat', 'القرار والجواب'], ['free', 'حرّ: اقرأ آية']
+  ['sayr', 'جملة السير'], ['tabaqat', 'القرار والجواب'], ['free', 'حرّ: مرآة صوتك (اقرأ آية)']
 ];
 const EXN = Object.fromEntries(EX);
 const SPEEDS = [[1.4, 'بطيء'], [1, 'متوسط'], [0.72, 'سريع']];
@@ -442,25 +444,30 @@ const Chart = {
       const x1 = this.x(n.t1), x0 = this.x(n.t0); if (x0 < -10 || x1 > PW + 10) continue;
       const y = this.y(n.c), act = !this.overview && this.now >= n.t0 && this.now <= n.t1;
       g.fillStyle = C.lap2; g.globalAlpha = act ? 0.95 : 0.6; rr(g, x1, y - tolPx, Math.max(2, x0 - x1 - 2), tolPx * 2, Math.min(8, tolPx)); g.fill();
-      g.globalAlpha = 1; g.fillStyle = C.lap; rr(g, x1, y - 2.5, Math.max(2, x0 - x1 - 2), 5, 2.5); g.fill();
+      g.globalAlpha = 1; g.fillStyle = C.lap; const bh = n.ok ? 9 : 5; rr(g, x1, y - bh / 2, Math.max(2, x0 - x1 - 2), bh, bh / 2); g.fill();
       if (n.hit != null && (this.overview || this.now > n.t1)) { g.fillStyle = n.hit >= 0.6 ? C.lap : C.ver; g.font = '600 12px "IBM Plex Sans Arabic",sans-serif'; g.textAlign = 'center'; g.fillText(AR_DIG(Math.round(n.hit * 100)) + '٪', (x0 + x1) / 2, y - tolPx - 5); }
     }
-    // خط الصوت
-    g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = C.ver;
-    let pen = false, lastT = -9, lastP = null;
-    g.beginPath();
+    // خط الصوت: أزرق حين يكون على الدرجة، وقرمزي حين يبتعد
+    g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+    let prev = null, lastT = -9, lastP = null;
     for (const p of this.voice) {
       if (!this.overview && p.t > this.now) break;
-      const x = this.x(p.t); if (x > PW + 4) { pen = false; continue; } if (x < -4) continue;
-      if (p.c == null || p.t - lastT > 0.13) { pen = false; } if (p.c == null) { lastT = p.t; continue; }
+      const x = this.x(p.t); if (x > PW + 4 || x < -4 || p.c == null || p.t - lastT > 0.13) { prev = null; lastT = p.t; if (p.c == null || x > PW + 4 || x < -4) continue; }
       const y = this.y(clamp(p.c, this.lo, this.hi));
-      if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y); lastT = p.t; lastP = p;
+      if (prev) { g.strokeStyle = p.ok ? C.lap : C.ver; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, y); g.stroke(); }
+      prev = [x, y]; lastT = p.t; lastP = p;
     }
-    g.stroke();
     if (!this.overview) {
       // خط الآن
       const nx = this.nowX(); g.strokeStyle = C.ink; g.globalAlpha = 0.25; g.lineWidth = 1; g.beginPath(); g.moveTo(nx, 0); g.lineTo(nx, this.H); g.stroke(); g.globalAlpha = 1;
-      if (lastP && this.now - lastP.t < 0.18) { const y = this.y(clamp(lastP.c, this.lo, this.hi)); g.fillStyle = C.ver; g.globalAlpha = 0.25; g.beginPath(); g.arc(nx, y, 13, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(nx, y, 6.5, 0, 7); g.fill(); }
+      if (lastP && this.now - lastP.t < 0.18) { const y = this.y(clamp(lastP.c, this.lo, this.hi)); g.fillStyle = lastP.ok ? C.lap : C.ver; g.globalAlpha = 0.25; g.beginPath(); g.arc(nx, y, 13, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(nx, y, 6.5, 0, 7); g.fill(); }
+      // نسبة الإصابة الحية ومستوى الميكروفون
+      if (this.live) {
+        const L = this.live; g.textAlign = 'left'; g.textBaseline = 'top';
+        if (L.n > 10) { g.fillStyle = C.lap; g.font = '700 22px Amiri,serif'; g.fillText(AR_DIG(Math.round(L.ok / L.n * 100)) + '٪', 10, this.H - 46); }
+        const lv = clamp((20 * Math.log10(L.level + 1e-6) + 60) / 50, 0, 1);
+        g.fillStyle = C.wash; rr(g, 10, this.H - 16, 64, 6, 3); g.fill(); g.fillStyle = lv > 0.15 ? C.lap : C.mute; rr(g, 10, this.H - 16, Math.max(6, 64 * lv), 6, 3); g.fill();
+      }
     }
     // عمود الأسماء
     g.fillStyle = C.bg; g.fillRect(PW, 0, this.gut, this.H); g.strokeStyle = C.rule; g.beginPath(); g.moveTo(PW + 0.5, 0); g.lineTo(PW + 0.5, this.H); g.stroke();
@@ -547,7 +554,7 @@ function trainNote() {
   const live = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   $('#trainNote').innerHTML = T.kind === 'free'
     ? 'التمرين الحرّ: اقرأ آية بالمقام الذي اخترته، والأداة ترسم خطّك فوق سطور درجاته، ثم تقدّر أقرب مقام لتسجيلك.'
-    : 'اضغط <b>ابدأ مباشرة</b>: بعد العدّ تتحرك أشرطة المقام الزرقاء نحو الخط، واقرأ معها فيظهر خطّك الأحمر فوقها لحظة بلحظة. يمكنك ضغط <b>اسمع</b> أولاً لتسمع الشكل. استعمل سماعة أذن ليسمع الميكروفون صوتك وحده.';
+    : 'اضغط <b>ابدأ مباشرة</b>: بعد العدّ تتحرك أشرطة المقام نحو الخط، واقرأ معها. خطّك يصير <b style="color:var(--lap)">أزرق</b> حين تصيب الدرجة و<b style="color:var(--ver)">أحمر</b> حين تبتعد. مع «انتظرني» لا ينتقل المقام إلى الدرجة التالية حتى تصيب الحالية. استعمل سماعة أذن ليسمع الميكروفون صوتك وحده.';
 }
 function setBtns(mode) {
   const L = $('#bListen'), V = $('#bLive');
@@ -557,28 +564,59 @@ function setBtns(mode) {
 }
 function stopSession(keep) {
   cancelAnimationFrame(T.raf); const s = T.sess; T.sess = null;
-  if (s) { if (s.bus) AE.kill(s.bus); if (s.src) try { s.src.stop(); } catch (e) { } if (s.stream) { s.stream.getTracks().forEach(t => t.stop()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } } if (s.micNode) try { s.micNode.disconnect(); } catch (e) { } }
-  AE.droneOff(); $('#count').textContent = ''; $('#hint').hidden = true; setBtns('');
+  if (s) {
+    [s.bus, s.gbus].forEach(b => b && AE.kill(b));
+    if (s.src) try { s.src.stop(); } catch (e) { }
+    if (s.rec && s.rec.state !== 'inactive') saveRec(s);
+    if (s.stream) { s.stream.getTracks().forEach(t => t.stop()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } }
+    if (s.micNode) try { s.micNode.disconnect(); } catch (e) { }
+    if (s.wl) try { s.wl.release(); } catch (e) { }
+  }
+  Chart.live = null; AE.droneOff(); $('#count').textContent = ''; $('#hint').hidden = true; setBtns('');
   if (s && s.mode === 'live' && !keep) finishLive(s);
 }
 function startPlayback(mode, opts = {}) { // mode: listen | live
   const ctx = AE.init(); stopSession(true);
   const targets = T.kind === 'free' ? [] : curTargets();
+  targets.forEach(n => { n.d = n.t1 - n.t0; n.ext = 0; });
   Chart.tol = TOL[S.tol]; Chart.setup(T.m, targets);
-  const lead = 2.2, t0 = ctx.currentTime + lead;
-  const s = { mode, t0, targets, voice: [], end: targets.length ? targets[targets.length - 1].t1 + 0.8 : 60, ...opts };
+  const lead = 2.2, t0 = ctx.currentTime + lead, follow = mode === 'live' && S.follow && targets.length > 0;
+  const s = { mode, t0, targets, voice: [], end: targets.length ? targets[targets.length - 1].t1 + 0.8 : 300, follow, cur: 0, hold: 0, ok: 0, n: 0, raw: [], ...opts };
   if ($('#oDrone').checked) AE.droneOn(S.qarar, ctx.currentTime + 0.05);
-  if (mode === 'listen' || $('#oGuide').checked) s.bus = AE.seq(targets, S.qarar, t0, mode === 'listen' ? 0.24 : 0.12);
+  if (!follow && (mode === 'listen' || $('#oGuide').checked)) s.bus = AE.seq(targets, S.qarar, t0, mode === 'listen' ? 0.24 : 0.12);
+  if (follow) s.gbus = AE.bus();
+  for (let k = 0; k < 3; k++) AE.tick(t0 - 2 + k);
+  if (mode === 'live') { T.lastRec = null; Chart.live = { ok: 0, n: 0, level: 0 }; if (s.rec) { try { s.rec.start(); s.recAt = ctx.currentTime; } catch (e) { s.rec = null; } } }
   T.sess = s; setBtns(mode);
   const loop = () => {
     if (T.sess !== s) return;
-    const t = ctx.currentTime - s.t0; Chart.now = t;
+    const t = ctx.currentTime - s.t0, dt = Math.min(0.1, Math.max(0, t - (s.lastT ?? t))); s.lastT = t; Chart.now = t;
     $('#count').textContent = t < 0 ? AR_DIG(Math.ceil(-t)) : '';
-    if (s.mode === 'live') liveFrame(s, t);
+    if (s.mode === 'live') liveFrame(s, t, dt);
     Chart.voice = s.voice; Chart.draw();
     if (t > s.end) { stopSession(); return; }
     T.raf = requestAnimationFrame(loop);
   };
+  T.raf = requestAnimationFrame(loop);
+}
+// حفظ تسجيل الجلسة المباشرة لتسمع أداءك مع اللوحة
+function saveRec(s) {
+  const meta = { targets: s.targets, voice: s.voice, off: (s.recAt || s.t0) - s.t0, m: T.m, kind: T.kind };
+  s.rec.onstop = async () => {
+    try {
+      const blob = new Blob(s.chunks, { type: s.rec.mimeType || 'audio/mp4' }); const ab = await blob.arrayBuffer();
+      const buf = await new Promise((res, rej) => { const p = AE.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+      T.lastRec = { buf, ...meta }; const b = document.getElementById('bHearMe'); if (b) b.hidden = false;
+    } catch (e) { }
+  };
+  try { s.rec.stop(); } catch (e) { }
+}
+function replayLive() {
+  const L = T.lastRec; if (!L) return; const ctx = AE.init(); stopSession(true);
+  Chart.overview = false; Chart.targets = L.targets; Chart.voice = L.voice;
+  const src = ctx.createBufferSource(); src.buffer = L.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.1; src.start(st);
+  const s = { mode: 'replay', src, bus, end: L.buf.duration + 0.2 }; T.sess = s; setBtns('busy');
+  const loop = () => { if (T.sess !== s) return; const el = ctx.currentTime - st; Chart.now = el + L.off; Chart.draw(); if (el > s.end) { stopSession(true); return; } T.raf = requestAnimationFrame(loop); };
   T.raf = requestAnimationFrame(loop);
 }
 async function openMic() {
@@ -589,9 +627,11 @@ async function openMic() {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { noMic(e); return null; }
   const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; src.connect(an);
-  return { stream, micNode: src, an, fac: Math.max(1, Math.round(ctx.sampleRate / 16000)), buf: new Float32Array(2048), dec: null, hist: [], nf: 0.002, vmax: 0.02, folded: 0 };
+  let rec = null; const chunks = [];
+  try { if (window.MediaRecorder) { rec = new MediaRecorder(stream); rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); }; } } catch (e) { rec = null; }
+  return { stream, micNode: src, an, rec, chunks, fac: Math.max(1, Math.round(ctx.sampleRate / 16000)), buf: new Float32Array(2048), dec: null, hist: [], nf: 0.002, vmax: 0.02, folded: 0 };
 }
-async function startLive() { const mic = await openMic(); if (mic) startPlayback('live', mic); }
+async function startLive() { const mic = await openMic(); if (!mic) return; try { if (navigator.wakeLock) mic.wl = await navigator.wakeLock.request('screen'); } catch (e) { } startPlayback('live', mic); }
 // اختبار المدى مباشرة: ١٥ ثانية
 async function rangeLive() {
   const out = $('#rangeOut'); const mic = await openMic(); if (!mic) return;
@@ -608,33 +648,74 @@ async function rangeLive() {
   };
   requestAnimationFrame(step);
 }
-function liveFrame(s, t) {
+function nearestDeg(m, c) { let best = null; for (const d of [...m.asc, ...(m.desc || []), ...(m.ext || [])]) for (const o of [-1200, 0, 1200]) { const v = d + o; if (!best || Math.abs(c - v) < Math.abs(c - best)) best = v; } return best; }
+function liveFrame(s, t, dt) {
   s.an.getFloatTimeDomainData(s.buf); s.dec = Pitch.decimate(s.buf, s.fac, s.dec);
-  const r = Pitch.rms(s.dec); let c = null;
+  const r = Pitch.rms(s.dec); let c = null, raw = null;
   // البوابة: ضجيج الخلفية يُقدَّر من الإطارات غير الصوتية فقط، والأصوات الخافتة جداً مقارنة بصوتك (كتسرّب السماعة) تُهمل
-  if (r > Math.max(0.004, s.nf * 2, s.vmax * 0.2)) { const y = Pitch.yin(s.dec, AE.ctx.sampleRate / s.fac, 70, 1000, 0.15); if (y && y.conf > 0.72) c = cOf(y.f, S.qarar); }
+  if (r > Math.max(0.004, s.nf * 2, s.vmax * 0.2)) { const y = Pitch.yin(s.dec, AE.ctx.sampleRate / s.fac, 65, 1000, 0.15); if (y && y.conf > 0.72) raw = c = cOf(y.f, S.qarar); }
   if (c == null) s.nf = s.nf * 0.95 + Math.min(r, 0.05) * 0.05; else s.vmax = Math.max(r, s.vmax * 0.998);
+  if (Chart.live) Chart.live.level = r;
   if (c != null) {
     const prev = s.hist.length ? s.hist[s.hist.length - 1] : null;
     if (prev != null) { if (Math.abs(c - prev - 1200) < 150) c -= 1200; else if (Math.abs(c - prev + 1200) < 150) c += 1200; }
     if (c > Chart.hi + 300 || c < Chart.lo - 300) { const f = foldNear(c, (Chart.hi + Chart.lo) / 2); s.folded++; c = f; }
     s.hist.push(c); if (s.hist.length > 5) s.hist.shift(); c = median(s.hist);
   } else s.hist.length = 0;
-  if (t >= -0.3) s.voice.push({ t, c });
-  // تلميح: أعلى/أخفض
-  const act = s.targets.find(n => t >= n.t0 && t <= n.t1);
+  // الدرجة المطلوبة الآن
+  let act = null;
+  if (s.follow) {
+    const tg = s.targets[s.cur];
+    if (tg && t >= tg.t0) {
+      act = tg;
+      if (!tg.cued && $('#oGuide').checked) { tg.cued = true; AE.note(S.qarar * Math.pow(2, tg.c / 1200), AE.ctx.currentTime + 0.01, Math.min(0.9, tg.d), s.gbus, 0.14); }
+      if (c != null && Math.abs(foldNear(c, tg.c) - tg.c) <= Chart.tol) s.hold += dt;
+      const need = clamp(tg.d * 0.4, 0.35, 1.4);
+      if (s.hold >= need) { tg.ok = true; s.cur++; s.hold = 0; }
+      else if (t > tg.t1 - 0.05) {
+        const sh = t - (tg.t1 - 0.05); tg.ext += sh;
+        if (tg.ext > 8) { tg.skip = true; s.cur++; s.hold = 0; }
+        else { tg.t1 += sh; for (let j = s.cur + 1; j < s.targets.length; j++) { s.targets[j].t0 += sh; s.targets[j].t1 += sh; } s.end += sh; }
+      }
+    }
+  } else act = s.targets.find(n => t >= n.t0 && t <= n.t1) || null;
+  // التقييم اللحظي
+  let ok, d = null, name = '';
+  if (c != null) {
+    if (act) { d = foldNear(c, act.c) - act.c; name = degName(T.m, act.c); s.raw.push(raw - act.c); if (s.raw.length > 4000) s.raw.shift(); }
+    else if (!s.targets.length) { const nd = nearestDeg(T.m, c); d = c - nd; name = degName(T.m, nd) || westName(T.m.tonicAbs + nd); }
+    if (d != null) ok = Math.abs(d) <= Chart.tol;
+  }
+  if (t >= 0 && (act || !s.targets.length) && c != null && Chart.live) { Chart.live.n++; if (ok) Chart.live.ok++; }
+  if (t >= -0.3) s.voice.push({ t, c, ok });
   const h = $('#hint');
-  if (act && c != null) { const d = foldNear(c, act.c) - act.c; h.hidden = false; h.textContent = Math.abs(d) <= Chart.tol ? 'ممتاز ✓' : d > 0 ? 'اخفض قليلاً ↓' : 'ارفع قليلاً ↑'; h.style.color = Math.abs(d) <= Chart.tol ? 'var(--lap)' : 'var(--ver)'; }
-  else if (s.folded > 90) { h.hidden = false; h.textContent = 'صوتك بعيد عن القرار بأوكتاف: اضبط القرار'; }
+  if (d != null) {
+    h.hidden = false; const cents = (d > 0 ? '+' : '') + Math.round(d) + '¢';
+    h.textContent = !s.targets.length ? `${name} ${cents}` : ok ? `${name} ✓` : `${name}: ${d > 0 ? 'اخفض ↓' : 'ارفع ↑'} ${cents}`;
+    h.style.color = ok ? 'var(--lap)' : 'var(--ver)';
+  } else if (act && s.follow) { h.hidden = false; h.textContent = 'أنتظرك على ' + degName(T.m, act.c); h.style.color = 'var(--mute)'; }
   else h.hidden = true;
 }
 function finishLive(s) {
-  if (!s.targets.length) { showFreeResult(s.voice.map(p => ({ ...p, cAbs: p.c == null ? null : p.c + 1200 * Math.log2(S.qarar / 55) })), S.qarar, null); return; }
-  const r = scoreTargets(s.targets, s.voice, TOL[S.tol]); Chart.targets = s.targets; Chart.draw(); showScore(r);
+  if (!s.targets.length) { showFreeResult(s.voice.map(p => ({ ...p, cAbs: p.c == null ? null : p.c + 1200 * Math.log2(S.qarar / 55) })), S.qarar, null); }
+  else {
+    // في وضع «انتظرني» يُقاس ضبطك بعد وصولك إلى الدرجة، لا وقت الانتظار
+    if (s.follow) s.targets.forEach(n => { const a = s.voice.find(p => p.c != null && p.t >= n.t0 && p.t <= n.t1 && Math.abs(foldNear(p.c, n.c) - n.c) < 60); if (a) n.s0 = Math.max(n.t0, a.t - 0.22); });
+    const sc = s.targets.map(n => ({ c: n.c, t0: n.s0 ?? n.t0, t1: n.t1 }));
+    const r = scoreTargets(sc, s.voice, TOL[S.tol]);
+    s.targets.forEach((n, i) => { n.hit = n.skip ? Math.min(sc[i].hit, 0.3) : sc[i].hit; n.dev = sc[i].dev; }); r.per = s.targets;
+    Chart.targets = s.targets; Chart.draw(); showScore(r);
+  }
+  let extra = `<div class="row" style="margin-top:8px"><button class="btn voice" data-again>أعد التمرين</button>${s.rec ? '<button class="btn" id="bHearMe" hidden>اسمع أداءك مع اللوحة</button>' : ''}</div>`;
+  if (s.raw.length > 40) {
+    const md = median(s.raw);
+    if (Math.abs(md) > 900) { const f = md > 0 ? 2 : 0.5; extra += `<div class="note" style="margin-top:8px">صوتك كان ${md > 0 ? 'أعلى' : 'أخفض'} من القرار بأوكتاف تقريباً، فالقرار لا يناسب طبقتك. <button class="chip" data-octfix="${f}">اجعل القرار ${AR_DIG(Math.round(S.qarar * f))} هرتز</button></div>`; }
+  }
+  const card = $('#result .card'); if (card) card.insertAdjacentHTML('beforeend', extra);
 }
 function noMic(e) {
   openSheet(`<div class="grab"></div><div class="between"><h2>الميكروفون غير متاح هنا</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
-  <p>داخل تطبيق Claude لا يُسمح للصفحات بفتح الميكروفون. التدريب المباشر يعمل حين تفتح الأداة من أيقونتها على الشاشة الرئيسية (بعد رفعها على GitHub Pages)، وعند أول فتح اسمح بالميكروفون.</p>
+  <p>داخل تطبيق Claude لا يُسمح للصفحات بفتح الميكروفون. التدريب المباشر يعمل حين تفتح الأداة من أيقونتها على الشاشة الرئيسية أو من رابطها: https://wry4rtw97r-web.github.io/Maqam/ — وإن رفض الجوال الإذن فافتح إعدادات Safari ← الميكروفون ← اسمح.</p>
   <p class="small mute">${e && e.name ? 'سبب المتصفح: ' + esc(e.name) : ''}</p>
   <details><summary>بديل مؤقت: تحليل مقطع مسجّل</summary><p class="small">إن احتجت الآن فقط: اختر مقطعاً صوتياً لك، فيتحرك خطّك فوق المقام أثناء إعادة تشغيله.</p><label class="btn" for="fUp">اختر مقطعاً</label></details>`);
 }
@@ -683,7 +764,7 @@ function renderUpload(tonicMode) {
   const voice = vo.map(p => ({ t: p.t, c: p.cAbs == null ? null : p.cAbs - tonicAbs, cAbs: p.cAbs }));
   stopSession(true);
   Chart.tol = TOL[S.tol];
-  if (T.kind === 'free') { Chart.setup(T.m, []); showFreeResult(voice, tonicHz, tonicMode); }
+  if (T.kind === 'free') { Chart.setup(T.m, []); voice.forEach(p => { if (p.c != null) p.ok = Math.abs(p.c - nearestDeg(T.m, p.c)) <= TOL[S.tol]; }); showFreeResult(voice, tonicHz, tonicMode); }
   else {
     const tg = curTargets(); const sg = segs.map(s => ({ ...s, c: s.c - tonicAbs }));
     const map = alignTargets(tg, sg);
@@ -691,6 +772,7 @@ function renderUpload(tonicMode) {
     let lastEnd = 0; const placed = tg.map((n, i) => { const j = map[i]; if (j != null) { lastEnd = sg[j].t1; return { c: n.c, t0: sg[j].t0, t1: Math.max(sg[j].t1, sg[j].t0 + 0.2) }; } return { c: n.c, t0: lastEnd + 0.05, t1: lastEnd + 0.35, miss: true }; });
     Chart.setup(T.m, placed);
     const r = scoreTargets(placed, voice, TOL[S.tol]); placed.forEach(p => { if (p.miss) p.hit = 0; });
+    let k = 0; for (const p of voice) { if (p.c == null) continue; while (k < placed.length - 1 && placed[k].t1 < p.t) k++; const n = placed[k]; if (n && p.t >= n.t0 && p.t <= n.t1) p.ok = Math.abs(foldNear(p.c, n.c) - n.c) <= TOL[S.tol]; }
     showScore(r);
     $('#result').insertAdjacentHTML('beforeend', tonicPicker(tonicMode, tonicHz));
   }
@@ -872,7 +954,7 @@ function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#
 
 /* ================= التنقّل والأحداث ================= */
 function go(v) { document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
-function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
+function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
@@ -896,6 +978,9 @@ document.addEventListener('click', e => {
   if (d.speed) { S.speed = +d.speed; Store.save(); renderAll(); return; }
   if (d.tonic) return renderUpload(d.tonic);
   if (b.id === 'bReplay') return replayUpload();
+  if (b.id === 'bHearMe') return replayLive();
+  if ('again' in d) return startLive();
+  if (d.octfix) { setQarar(S.qarar * +d.octfix); toast('القرار الآن ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'); return startLive(); }
   if (b.id === 'bOver') { stopSession(true); Chart.overview = true; return Chart.draw(); }
   if (b.id === 'bListen') { if (T.sess && T.sess.mode === 'listen') return stopSession(true); return startPlayback('listen'); }
   if (b.id === 'bLive') { if (T.sess && T.sess.mode === 'live') return stopSession(); return startLive(); }
@@ -913,6 +998,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'tMaqam') return setTrain(t.value);
   if (t.id === 'tEx') return setTrain(null, t.value);
+  if (t.id === 'oFollow') { S.follow = t.checked; Store.save(); return; }
   if (t.id === 'fUp' && t.files[0]) { closeSheet(); analyseFile(t.files[0]); t.value = ''; return; }
   if (t.id === 'fRange' && t.files[0]) { analyseFile(t.files[0], 'range'); t.value = ''; return; }
 });
