@@ -261,7 +261,7 @@ const Pitch = (() => {
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA;
+const D = window.MAQAM_DATA; const VERSION = '٤ — ٢٩ نوفمبر';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); };
@@ -986,6 +986,7 @@ function openSettings() {
   <div class="card"><b>دقة التقييم</b><div class="row" style="margin-top:6px">${[['beg', 'مبتدئ ±٣٥ سنت'], ['mid', 'متوسط ±٢٢'], ['adv', 'متقدم ±١٤']].map(([k, l]) => `<button class="chip ${S.tol === k ? 'on' : ''}" data-tol="${k}">${l}</button>`).join('')}</div></div>
   <div class="card"><b>صوت النغمة المرشدة</b><div class="row" style="margin-top:6px">${[['voice', 'صوت بشري'], ['pure', 'نغمة نقية'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div></div>
   <div class="card"><b>مستوى نغمة القرار الثابتة</b><div class="row" style="margin-top:6px">${[['off', 'بلا'], ['low', 'منخفض'], ['mid', 'متوسط'], ['high', 'مرتفع']].map(([k, l]) => `<button class="chip ${S.dvol === k ? 'on' : ''}" data-dvol="${k}">${l}</button>`).join('')}</div></div>
+  <p class="small mute">الإصدار ${VERSION}</p>
   <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p></details>
   <button class="btn ghost" data-reset>مسح تقدّمي</button>`);
 }
@@ -1051,7 +1052,11 @@ $('#tEx').innerHTML = EX.map(([k, l]) => `<option value="${k}">${l}</option>`).j
 Store.load(); T.m = D.maqamat[0]; Chart.init(); renderAll(); setTrain(D.maqamat[0].id, 'scale');
 const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].includes(start) ? start : 'lessons');
 Store.remote();
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !sessionStorage.getItem('swr')) { sessionStorage.setItem('swr', '1'); location.reload(); } });
+}
 }
 </script>
 </body>
