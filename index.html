@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مدرّب المقامات</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="المقامات">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f4aa8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: هادئ ومركّز، كدفتر تدريب عند شيخ المقامات؛ لا زخرفة زائدة.
+IDEA: مسطرة المقام: أسطر مرسومة لدرجات المقام كسطور صفحة مسطّرة، والصوت خطّ حبر يُكتب عليها.
+PICTURE: لوحة التدريب الحيّة: سطور الدرجات بأسمائها، وأشرطة المقام باللازوردي، وخطّ صوتك بالحبر القرمزي.
+COLOUR and TYPE: ورق أبيض، حبر داكن، لازوردي للمقام، قرمزي لصوتك؛ أميري للعناوين و IBM Plex Sans Arabic للواجهة.
+LAYOUT: هيكل تطبيق للجوال: رأس صغير، محتوى، شريط تبويب سفلي؛ اللوحة أول ما يُرى في التدريب.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#fdfcf8,#0d1220);--card:light-dark(#ffffff,#151b2c);--wash:light-dark(#eef2fb,#18213a);
+--ink:light-dark(#1d1b17,#ebe7dd);--mute:light-dark(#6a665d,#a3a6b3);--rule:light-dark(#e2ded3,#263049);
+--lap:light-dark(#1f4aa8,#8fb0ff);--lap2:light-dark(#c9d6f3,#2c3d6b);--ver:light-dark(#d23d22,#ff6b4f);--ver2:light-dark(#f7d5cc,#4a2220);
+--ok:light-dark(#1f4aa8,#8fb0ff);--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(20,30,60,.06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,"Segoe UI",Tahoma,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Amiri,"Noto Naskh Arabic",serif;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:30px}h2{font-size:24px}h3{font-size:19px}
+p{margin:.4em 0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lap);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.top h1{font-size:24px;flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid var(--rule);background:var(--card);font-size:14px;white-space:nowrap}
+.chip.on{background:var(--lap);color:var(--bg);border-color:var(--lap)}
+main{padding:14px 16px calc(96px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+nav.tabs{position:fixed;inset-inline:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;background:none;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--mute)}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--lap);font-weight:600}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:14px;box-shadow:var(--shadow);margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{min-height:46px;padding:8px 16px;border-radius:12px;border:1px solid var(--rule);background:var(--card);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--lap);border-color:var(--lap);color:var(--bg)}
+.btn.voice{background:var(--ver);border-color:var(--ver);color:#fff}
+.btn.ghost{background:none}
+.btn:disabled{opacity:.45}
+.btn svg{width:20px;height:20px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mute{color:var(--mute)}.small{font-size:13px}
+select{min-height:46px;border-radius:12px;border:1px solid var(--rule);background:var(--card);padding:6px 10px;font-size:16px;width:100%}
+label.tog{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+label.tog input{width:22px;height:22px;accent-color:var(--lap)}
+input[type=range]{width:100%;accent-color:var(--lap);height:32px}
+.fig{position:relative;height:clamp(270px,48vh,440px);border-radius:16px;overflow:hidden;background:var(--card);border:1px solid var(--rule);margin:10px 0}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.fig .over{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:Amiri,serif;font-size:72px;color:var(--lap)}
+.hint{position:absolute;top:10px;inset-inline-end:12px;background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:10px;padding:4px 10px;font-size:14px;font-weight:600}
+.score{display:flex;gap:12px;align-items:baseline}
+.score b{font-family:Amiri,serif;font-size:46px;line-height:1;color:var(--ver)}
+.degs{display:flex;flex-wrap:wrap;gap:6px}
+.deg{min-width:64px;min-height:56px;border-radius:12px;border:1px solid var(--rule);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px;font-size:14px;line-height:1.2}
+.deg small{font-size:12px;color:var(--mute)}
+.deg.t{border-color:var(--lap);box-shadow:inset 0 0 0 1px var(--lap)}
+.deg.g{border-style:dashed;border-color:var(--lap)}
+.deg.play{background:var(--lap);color:var(--bg)}
+.ladder{width:100%;height:120px;display:block}
+.list{display:grid;gap:8px}
+.item{display:flex;align-items:center;gap:12px;width:100%;text-align:start;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid var(--rule);background:var(--card)}
+.item .ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--wash);color:var(--lap);font-family:Amiri,serif;font-size:20px;font-weight:700}
+.item.done .ic{background:var(--lap);color:var(--bg)}
+.item.lock{opacity:.55}
+.item .tx{flex:1}
+.item .tx b{display:block;font-size:16px}
+.item .tx span{font-size:13px;color:var(--mute)}
+.fam{margin:18px 0 8px;display:flex;align-items:baseline;gap:8px}
+.fam h3{font-size:21px}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--wash);color:var(--lap);white-space:nowrap}
+.tag.v{background:var(--ver2);color:var(--ver)}
+.sheet{position:fixed;inset:0;z-index:10;display:none;background:rgba(10,14,25,.45)}
+.sheet.on{display:block}
+.sheet .pane{position:absolute;inset-inline:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--rule);margin:0 auto 10px}
+.x{min-width:44px;min-height:44px;border:0;background:none;font-size:26px;line-height:1}
+.opts{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.opt{min-height:56px;border-radius:14px;border:1px solid var(--rule);background:var(--card);font-size:17px;font-weight:600}
+.opt.right{background:var(--lap);color:var(--bg);border-color:var(--lap)}
+.opt.wrong{background:var(--ver2);color:var(--ver);border-color:var(--ver)}
+.steps{counter-reset:s;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start}
+.step .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--wash);color:var(--lap);font-weight:700}
+.step.done .n{background:var(--lap);color:var(--bg)}
+.bar{height:10px;border-radius:5px;background:var(--wash);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--lap);width:0}
+.toast{position:fixed;inset-inline:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:12;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:15px;display:none}
+.toast.on{display:block}
+.note{border-inline-start:4px solid var(--lap);background:var(--wash);border-radius:10px;padding:10px 12px;font-size:15px}
+.note.v{border-color:var(--ver);background:var(--ver2)}
+.devs{display:grid;gap:6px;margin-top:8px}
+.dev{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}
+.dev .track{position:relative;height:14px;border-radius:7px;background:var(--wash)}
+.dev .track::after{content:"";position:absolute;inset-block:0;inset-inline-start:50%;width:2px;background:var(--lap)}
+.dev .track i{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;background:var(--ver);transform:translateX(50%)}
+.dev .v{text-align:left;direction:ltr;white-space:nowrap}
+a{color:var(--lap)}
+details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>مدرّب المقامات</h1>
+  <button class="chip" id="qChip" aria-label="القرار والإعدادات"><span id="qText">القرار</span></button>
+</header>
+<main>
+  <!-- الدروس -->
+  <section class="view" id="v-lessons">
+    <div class="card"><div class="between"><div><h2>مسار المبتدئ</h2><p class="mute small" id="pathSum"></p></div></div><div class="bar" style="margin-top:8px"><i id="pathBar"></i></div></div>
+    <div class="list" id="lessonList"></div>
+  </section>
+  <!-- المقامات -->
+  <section class="view" id="v-lib">
+    <h2>المقامات وفروعها</h2>
+    <p class="mute small">اضغط على أي مقام لتسمعه وترى شكله وأجناسه.</p>
+    <div id="libList"></div>
+  </section>
+  <!-- التدريب -->
+  <section class="view" id="v-train">
+    <div class="grid2">
+      <select id="tMaqam" aria-label="المقام"></select>
+      <select id="tEx" aria-label="التمرين"></select>
+    </div>
+    <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint" id="hint" hidden></div><div class="over" id="count"></div></div>
+    <div class="grid2">
+      <button class="btn voice" id="bLive"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>ابدأ مباشرة</button>
+      <button class="btn pri" id="bListen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>اسمع</button>
+    </div>
+    <input type="file" id="fUp" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.mp4,.mov,.webm" hidden>
+    <div class="row" style="margin-top:6px">
+      <label class="tog"><input type="checkbox" id="oGuide" checked>النغمة المرشدة</label>
+      <label class="tog"><input type="checkbox" id="oDrone" checked>نغمة القرار الثابتة</label>
+    </div>
+    <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
+    <div id="result"></div>
+    <div class="note small" id="trainNote" style="margin-top:10px"></div>
+  </section>
+  <!-- الأذن -->
+  <section class="view" id="v-ear">
+    <h2>تدريب الأذن</h2>
+    <div class="row" id="quizTypes" style="margin:10px 0"></div>
+    <div class="card" id="quiz"></div>
+  </section>
+</main>
+<nav class="tabs" id="tabs">
+  <button data-v="lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-5a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h5z"/></svg>الدروس</button>
+  <button data-v="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18h16M4 13h16M4 8h16M8 8v10M16 4v14"/></svg>المقامات</button>
+  <button data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17c3-6 5-6 7-2s4 4 6-3 3-4 5-1"/></svg>التدريب</button>
+  <button data-v="ear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0"/><path d="M10 9a2 2 0 0 1 4 0"/></svg>الأذن</button>
+</nav>
+<div class="sheet" id="sheet"><div class="pane" id="pane"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+window.MAQAM_DATA = {"about":"أداة شخصية لتعلّم مقامات التلاوة. الدرجات مبنية على نظام أرباع الصوت (٢٤ ربعاً في الأوكتاف) كما تعرضه مراجع نظرية المقامات العربية، والقرّاء يؤدّون الدرجات «المنخفضة نصف درجة» بتفاوت يسير بحسب المقام والمدرسة، فاعتمد أذنك ومعلّمك في الدقّة النهائية. أوصاف طابع المقامات أوصاف تقليدية يذكرها المعلّمون، لا حقائق علمية. جُمل السير هنا جمل تدريبية مبسّطة، لا منقولة عن قارئ بعينه. تسجيلاتك تُحلَّل داخل جهازك ولا تُرسل إلى أي مكان. ترتيب الدروس على ما ذكره بعض معلّمي التلاوة (البياتي، الرست، السيكاه، الصبا، العجم، النهاوند، الحجاز) مع الكرد، والمعلّمون يقولون إن الترتيب غير ملزم. وللعلماء في التلاوة بالمقامات رأيان معروفان، ويتفق الجميع على تقديم أحكام التجويد وألا يُغيَّر حرف ولا مدّ لأجل النغم.","notes":{"0":"رست","100":"زيركولاه","200":"دوكاه","300":"كرد","350":"سيكاه","400":"بوسليك","500":"جهاركاه","600":"حجاز","700":"نوا","800":"حصار","850":"تيك حصار","900":"حسيني","1000":"عجم","1050":"أوج","1100":"ماهور","1200":"كردان","1300":"شهناز","1400":"محيّر","1500":"سنبلة","1550":"بزرك","1600":"جواب بوسليك","1700":"ماهوران","1800":"جواب حجاز","1900":"رمل توتي","2000":"جواب حصار","2100":"جواب حسيني","2200":"جواب عجم","2250":"جواب أوج","2400":"جواب كردان","-500":"يكاه","-400":"قرار حصار","-300":"عشيران","-200":"عجم عشيران","-150":"عراق","-100":"كوشت"},"ajnas":[{"name":"بياتي","c":[0,150,300,500]},{"name":"رست","c":[0,200,350,500]},{"name":"سيكاه","c":[0,150,350]},{"name":"صبا","c":[0,150,300,400]},{"name":"حجاز","c":[0,100,400,500]},{"name":"نهاوند","c":[0,200,300,500]},{"name":"كرد","c":[0,100,300,500]},{"name":"عجم","c":[0,200,400,500]}],"families":[{"id":"bayati","name":"عائلة البياتي"},{"id":"rast","name":"عائلة الرست"},{"id":"sikah","name":"عائلة السيكاه"},{"id":"saba","name":"عائلة الصبا"},{"id":"ajam","name":"عائلة العجم"},{"id":"nahawand","name":"عائلة النهاوند"},{"id":"hijaz","name":"عائلة الحجاز"},{"id":"kurd","name":"عائلة الكرد"}],"maqamat":[{"ghammaz":3,"j1":3,"main":true,"id":"bayati","fam":"bayati","name":"البياتي","tonicAbs":200,"asc":[0,150,300,500,700,800,1000,1200],"ajnas":[{"name":"بياتي","from":0,"to":3},{"name":"نهاوند","from":3,"to":6}],"sayr":[[0,1],[150,0.5],[300,1],[500,1.5],[700,0.5],[800,0.5],[700,0.5],[500,1],[300,0.5],[150,0.5],[0,2]],"char":"يُبدأ به التلاوة ويُختم به عند كثير من المعلّمين، ويوصف بالخشوع والسكينة، ويسمّى «أم النغمات» لكثرة فروعه. (وصف تقليدي)","sayrText":"يدور حول القرار (الدوكاه) ويتّكئ على النوا وهي الغمّاز، وقد يصعد إلى الجواب عبر الأوج (جنس رست على النوا)، ثم ينزل عبر العجم ويستقر على القرار.","note":"بيات النوا: البياتي نفسه منقولاً إلى درجة النوا. ومن الأمثلة التي يذكرها أحد معلّمي التلاوة للبياتي: أول سورة مريم."},{"ghammaz":4,"j1":3,"main":false,"id":"husayni","fam":"bayati","parent":"bayati","name":"الحسيني","tonicAbs":200,"asc":[0,150,300,500,700,850,1000,1200],"ajnas":[{"name":"بياتي","from":0,"to":3},{"name":"بياتي","from":4,"to":7}],"sayr":[[0,1],[300,0.5],[500,1],[700,1.5],[850,0.5],[700,1],[500,1],[300,0.5],[150,0.5],[0,2]],"diff":"يستعمل الأوج (نصف بيمول) بدل العجم في السادسة، فيصير أعلاه جنس بياتي على الحسيني، ويتّكئ سيره على الخامسة (الحسيني) ثم يستقر على النوا فالقرار."},{"ghammaz":3,"j1":3,"main":false,"id":"shuri","fam":"bayati","parent":"bayati","name":"البياتي شوري","tonicAbs":200,"asc":[0,150,300,500,600,900,1000,1200],"ajnas":[{"name":"بياتي","from":0,"to":3},{"name":"حجاز","from":3,"to":6}],"sayr":[[500,1],[600,0.5],[900,1],[600,0.5],[500,1],[300,0.5],[150,0.5],[0,1],[150,0.5],[300,0.5],[500,1],[300,0.5],[150,0.5],[0,2]],"diff":"أعلاه جنس حجاز على النوا بدل النهاوند: تنخفض الخامسة (حصار) وبعدها مسافة تون ونصف إلى الماهور. ويبدأ سيره غالباً من جنس الحجاز على النوا."},{"ghammaz":3,"j1":3,"main":false,"id":"muhayyar","fam":"bayati","parent":"bayati","name":"المحيّر","tonicAbs":200,"asc":[0,150,300,500,700,850,1000,1200],"desc":[0,150,300,500,700,800,1000,1200],"ajnas":[{"name":"بياتي","from":0,"to":3},{"name":"رست","from":3,"to":6}],"sayr":[[500,0.5],[700,0.5],[850,0.5],[1000,0.5],[1200,1.5],[1350,0.5],[1500,1],[1350,0.5],[1200,1.5],[1000,0.5],[800,0.5],[700,1],[500,0.5],[300,0.5],[150,0.5],[0,2]],"diff":"درجاته درجات البياتي، لكن سيره يبدأ من الجواب (المحيّر) ويركّز على جنس بياتي هناك، ويصعد غالباً عبر الأوج ثم ينزل بالعجم إلى القرار. تمرين ممتاز للجواب."},{"ghammaz":4,"j1":3,"main":true,"id":"rast","fam":"rast","name":"الرست","tonicAbs":0,"asc":[0,200,350,500,700,900,1050,1200],"desc":[0,200,350,500,700,900,1000,1200],"ajnas":[{"name":"رست","from":0,"to":3},{"name":"رست","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[350,1],[500,0.5],[700,1.5],[900,0.5],[1050,0.5],[1200,1],[1000,0.5],[900,0.5],[700,1],[500,0.5],[350,0.5],[200,0.5],[0,2]],"char":"اسمه فارسي بمعنى الاستقامة، ويُستعمل كثيراً في آيات الأحكام والقصص، ويرى بعض المعلّمين ألا يُقرأ به الرثاء. (وصف تقليدي)","sayrText":"يتحرك بين القرار (الرست) والنوا ويتّكئ على النوا، وقد يلوّن الخامسة بجنس بياتي أو حجاز أو صبا، ويستعمل العجم بدل الأوج في النزول، ثم يستقر على القرار."},{"ghammaz":4,"j1":3,"main":false,"id":"suznak","fam":"rast","parent":"rast","name":"السوزناك","tonicAbs":0,"asc":[0,200,350,500,700,800,1100,1200],"ajnas":[{"name":"رست","from":0,"to":3},{"name":"حجاز","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[350,1],[500,0.5],[700,1.5],[800,0.5],[1100,1],[1200,1],[1100,0.5],[800,0.5],[700,1],[500,0.5],[350,0.5],[200,0.5],[0,2]],"diff":"أعلاه جنس حجاز على النوا بدل الرست: السادسة حصار ثم تون ونصف إلى الماهور.","note":"من أشهر تحويلات الرست في الموسيقى العربية عموماً."},{"ghammaz":4,"j1":3,"main":false,"id":"nairuz","fam":"rast","parent":"rast","name":"النيرز","tonicAbs":0,"asc":[0,200,350,500,700,850,1000,1200],"ajnas":[{"name":"رست","from":0,"to":3},{"name":"بياتي","from":4,"to":7}],"sayr":[[0,1],[350,0.5],[500,0.5],[700,1.5],[850,0.5],[1000,1],[850,0.5],[700,1],[500,0.5],[350,0.5],[200,0.5],[0,2]],"diff":"أعلاه جنس بياتي على النوا بدل الرست: السادسة نصف بيمول (تيك حصار) والسابعة عجم.","note":"يُكتب أيضاً «نيروز». واليكاه في بعض المراجع صورة قديمة منه على درجة اليكاه."},{"ghammaz":4,"j1":3,"main":false,"id":"mahur","fam":"rast","parent":"rast","name":"الماهور","tonicAbs":0,"asc":[0,200,350,500,700,900,1100,1200],"ajnas":[{"name":"رست","from":0,"to":3},{"name":"عجم","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[350,1],[500,0.5],[700,1],[900,0.5],[1100,0.5],[1200,1.5],[1100,0.5],[900,0.5],[700,1],[500,0.5],[350,0.5],[200,0.5],[0,2]],"diff":"السابعة ماهور (طبيعية) بدل الأوج، أي جنس عجم على النوا."},{"ghammaz":4,"j1":3,"main":false,"id":"kirdan","fam":"rast","parent":"rast","name":"الكردان","tonicAbs":0,"asc":[0,200,350,500,700,900,1050,1200],"desc":[0,200,350,500,700,900,1000,1200],"ajnas":[{"name":"رست","from":0,"to":3},{"name":"رست","from":4,"to":7}],"sayr":[[1200,1.5],[1050,0.5],[900,0.5],[700,1],[900,0.5],[1050,0.5],[1200,1.5],[1400,0.5],[1200,1],[1000,0.5],[900,0.5],[700,1],[500,0.5],[350,0.5],[200,0.5],[0,2]],"diff":"درجاته درجات الرست، لكن سيره يبدأ من الجواب (الكردان) ثم ينزل. تمرين للجواب في عائلة الرست."},{"ghammaz":4,"j1":3,"main":false,"id":"nikriz","fam":"rast","parent":"rast","name":"النكريز","tonicAbs":0,"asc":[0,200,300,600,700,900,1000,1200],"ajnas":[{"name":"نكريز","from":0,"to":4},{"name":"نهاوند","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[300,1],[600,1],[700,1.5],[600,0.5],[300,1],[200,0.5],[0,2]],"diff":"يبدأ من درجة الرست نفسها، لكن ثالثته كرد ورابعته حجاز، وبينهما تون ونصف.","note":"تذكره بعض دروس التلاوة بين الفروع، وتصنّفه مراجع الموسيقى عائلة مستقلة."},{"ghammaz":2,"j1":2,"main":true,"id":"sikah","fam":"sikah","name":"السيكاه","tonicAbs":350,"asc":[0,150,350,550,700,850,1050,1200],"ajnas":[{"name":"سيكاه","from":0,"to":2},{"name":"رست","from":5,"to":7}],"sayr":[[0,1.5],[150,0.5],[350,1.5],[550,0.5],[700,0.5],[850,1],[700,0.5],[550,0.5],[350,1],[150,0.5],[0,2]],"char":"يُقرأ به عادة في القراءة المتأنية. (وصف تقليدي)","sayrText":"يبدأ من قراره (السيكاه) ويضغط على النوا وهي الغمّاز (الدرجة الثالثة)، ثم ينفتح إلى الكردان حيث جنس الرست، ويعود إلى السيكاه."},{"ghammaz":2,"j1":2,"main":false,"id":"huzam","fam":"sikah","parent":"sikah","name":"الهزام","tonicAbs":350,"asc":[0,150,350,450,750,850,1050,1200],"ajnas":[{"name":"سيكاه","from":0,"to":2},{"name":"حجاز","from":2,"to":5},{"name":"رست","from":5,"to":7}],"sayr":[[0,1],[150,0.5],[350,1.5],[450,0.5],[750,1],[850,1],[750,0.5],[450,0.5],[350,1],[150,0.5],[0,2]],"diff":"جنس حجاز على النوا بدل الرست: بعد النوا حصار ثم تون ونصف إلى الماهور.","note":"أشهر فروع السيكاه. وراحة الأرواح هو الهزام نفسه منقولاً إلى درجة العراق."},{"ghammaz":2,"j1":2,"main":false,"id":"iraq","fam":"sikah","parent":"sikah","name":"العراق","tonicAbs":-150,"asc":[0,150,350,500,650,850,1050,1200],"rare":true,"ajnas":[{"name":"سيكاه","from":0,"to":2},{"name":"بياتي","from":2,"to":5},{"name":"رست","from":5,"to":7}],"sayr":[[0,1],[150,0.5],[350,1],[500,0.5],[650,1],[500,0.5],[350,1],[150,0.5],[0,2]],"diff":"سيكاه على درجة العراق، وفوقه جنس بياتي على الدوكاه بدل الرست، فيُسمع كالبياتي لكن قراره العراق."},{"ghammaz":2,"j1":2,"main":false,"id":"bastanikar","fam":"sikah","parent":"sikah","name":"البستنكار","tonicAbs":-150,"asc":[0,150,350,500,650,750,1050,1150],"rare":true,"ajnas":[{"name":"سيكاه","from":0,"to":2},{"name":"صبا","from":2,"to":5}],"sayr":[[0,1],[150,0.5],[350,1],[500,0.5],[650,1],[750,1],[650,0.5],[500,0.5],[350,1],[150,0.5],[0,2]],"diff":"قدم سيكاه على العراق، ثم جسم مقام الصبا من الدوكاه، ولا يتكرر عند الجواب."},{"ghammaz":2,"j1":3,"main":true,"id":"saba","fam":"saba","name":"الصبا","tonicAbs":200,"asc":[0,150,300,400,700,800,1000,1100],"ajnas":[{"name":"صبا","from":0,"to":3},{"name":"حجاز","from":2,"to":5}],"sayr":[[0,1],[150,0.5],[300,1.5],[400,1],[300,0.5],[150,0.5],[300,1],[400,0.5],[700,1],[800,0.5],[700,0.5],[400,0.5],[300,1],[150,0.5],[0,2]],"char":"شرقي عاطفي فيه حزن وشكوى، ويختاره كثير من المعلّمين لآيات الوعيد ومشاهد القيامة. (وصف تقليدي)","sayrText":"يدور بين القرار والجهاركاه ويؤكّد الدرجة الثالثة، ويلمس الرابعة المنخفضة (الحجاز) كأنها تنهيدة، ثم ينفتح إلى الحسيني والعجم، وينتهي هابطاً إلى القرار. ولا يتكرر عند الجواب: ثامنته شهناز، أخفض من الجواب بنصف تون.","note":"ومن الأمثلة التي يذكرها أحد معلّمي التلاوة للصبا: أول سورة الواقعة."},{"ghammaz":2,"j1":3,"main":false,"id":"zamzam","fam":"saba","parent":"saba","name":"الصبا زمزم","tonicAbs":200,"asc":[0,100,300,400,700,800,1000,1100],"ajnas":[{"name":"صبا زمزم","from":0,"to":3},{"name":"حجاز","from":2,"to":5}],"sayr":[[0,1],[100,0.5],[300,1.5],[400,1],[300,0.5],[100,0.5],[300,1],[400,0.5],[700,1],[400,0.5],[300,1],[100,0.5],[0,2]],"diff":"الدرجة الثانية كرد بدل السيكاه، أي أخفض بربع تون، والباقي كالصبا."},{"ghammaz":4,"j1":3,"main":true,"id":"ajam","fam":"ajam","name":"العجم","tonicAbs":-200,"asc":[0,200,400,500,700,900,1100,1200],"ajnas":[{"name":"عجم","from":0,"to":3},{"name":"عجم","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[400,1],[500,0.5],[700,1.5],[900,0.5],[1100,0.5],[1200,1],[900,0.5],[700,1],[400,0.5],[200,0.5],[0,2]],"sayrText":"يتحرك في جنس العجم من القرار ويتّكئ على الخامسة (الجهاركاه)، ثم يصعد إلى الجواب وينزل. لا مسافات فيه بثلاثة أرباع التون.","note":"لم نجد له وصفاً تقليدياً موثّقاً في مصادر التلاوة التي راجعناها. ويُذكر مع الجهاركاه في كثير من دروس التلاوة."},{"ghammaz":4,"j1":3,"main":false,"id":"jiharkah","fam":"ajam","parent":"ajam","name":"الجهاركاه","tonicAbs":500,"asc":[0,200,400,500,700,900,1050,1200],"ajnas":[{"name":"جهاركاه","from":0,"to":4},{"name":"رست","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[400,1],[500,0.5],[700,1.5],[900,0.5],[1050,0.5],[1200,1],[1050,0.5],[900,0.5],[700,1],[500,0.5],[400,0.5],[200,0.5],[0,2]],"diff":"أسفله كالعجم لكن على درجة الجهاركاه، وسابعته نصف بيمول (بزرك) لأن أعلاه جنس رست. وثالثته تُؤدّى عملياً أخفض قليلاً من العجم.","note":"يعدّه بعض معلّمي التلاوة فرعاً للعجم."},{"ghammaz":4,"j1":3,"main":false,"id":"shawq","fam":"ajam","parent":"ajam","name":"الشوق أفزا","tonicAbs":-200,"asc":[0,200,400,500,700,800,1100,1200],"ajnas":[{"name":"عجم","from":0,"to":3},{"name":"حجاز","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[400,1],[500,0.5],[700,1],[800,0.5],[1100,1],[1200,1],[1100,0.5],[800,0.5],[700,1],[400,0.5],[200,0.5],[0,2]],"diff":"أعلاه جنس حجاز على الخامسة: السادسة منخفضة (حجاز) ثم تون ونصف إلى الحسيني."},{"ghammaz":2,"j1":3,"main":false,"id":"ajam_ush","fam":"ajam","parent":"ajam","name":"العجم عشيران","tonicAbs":-200,"asc":[0,200,400,500,700,900,1100,1200],"rare":true,"ajnas":[{"name":"عجم","from":0,"to":2},{"name":"كرد","from":2,"to":5}],"sayr":[[0,1],[200,0.5],[400,1.5],[500,0.5],[700,0.5],[900,1.5],[700,0.5],[500,0.5],[400,1],[200,0.5],[0,2]],"diff":"درجاته درجات العجم، لكنه يرتكز على الثالثة والسادسة بدل الخامسة."},{"ghammaz":4,"j1":3,"main":true,"id":"nahawand","fam":"nahawand","name":"النهاوند","tonicAbs":0,"asc":[0,200,300,500,700,800,1100,1200],"desc":[0,200,300,500,700,800,1000,1200],"ajnas":[{"name":"نهاوند","from":0,"to":3},{"name":"حجاز","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[300,1],[500,0.5],[700,1.5],[800,0.5],[1100,0.5],[1200,1],[1000,0.5],[800,0.5],[700,1],[500,0.5],[300,0.5],[200,0.5],[0,2]],"char":"يوصف بالرقة والعذوبة، ويُنسب اسمه إلى مدينة نهاوند. (وصف تقليدي)","sayrText":"يرتكز على الخامسة (النوا)، ويصعد غالباً بالماهور (جنس حجاز على النوا) وينزل بالعجم (جنس كرد)، ثم يستقر على القرار.","note":"فرحفزا هو النهاوند نفسه منقولاً إلى درجة النوا."},{"ghammaz":3,"j1":3,"main":false,"id":"murassa","fam":"nahawand","parent":"nahawand","name":"النهاوند المرصّع","tonicAbs":0,"asc":[0,200,300,500,600,900,1000,1200],"ajnas":[{"name":"نهاوند مرصّع","from":0,"to":4},{"name":"حجاز","from":3,"to":6}],"sayr":[[0,1],[200,0.5],[300,1],[500,1],[600,0.5],[900,1],[600,0.5],[500,1],[300,0.5],[200,0.5],[0,2]],"diff":"خامسته منخفضة (حجاز بدل النوا)، فيقع جنس الحجاز على الرابعة."},{"ghammaz":4,"j1":3,"main":false,"id":"ushaq","fam":"nahawand","parent":"nahawand","name":"العشاق المصري","tonicAbs":200,"asc":[0,200,300,500,700,850,1000,1200],"ajnas":[{"name":"نهاوند","from":0,"to":3},{"name":"بياتي","from":4,"to":7}],"sayr":[[0,1],[200,0.5],[300,1],[500,0.5],[700,1.5],[850,0.5],[1000,1],[850,0.5],[700,1],[500,0.5],[300,0.5],[200,0.5],[0,2]],"diff":"أعلاه جنس بياتي على الخامسة بدل الحجاز أو الكرد، فتكون السادسة نصف بيمول (أوج).","note":"قراره هنا على الدوكاه كما هو شائع؛ لم نتحقق من قراره في المراجع."},{"ghammaz":3,"j1":3,"main":true,"id":"hijaz","fam":"hijaz","name":"الحجاز","tonicAbs":200,"asc":[0,100,400,500,700,800,1000,1200],"ajnas":[{"name":"حجاز","from":0,"to":3},{"name":"نهاوند","from":3,"to":6}],"sayr":[[0,1],[100,0.5],[400,1.5],[500,0.5],[700,1],[500,0.5],[400,1],[100,0.5],[0,1],[400,0.5],[500,1],[400,0.5],[100,0.5],[0,2]],"char":"يُنسب إلى أهل الحجاز، ويوصف بأنه من أكثر المقامات إثارة للخشوع. (وصف تقليدي)","sayrText":"يتحرك في جنس الحجاز من القرار ويتّكئ على النوا (الرابعة)، وأكثر تحويلاته على الرابعة، ثم يعود إلى القرار. والمسافة الواسعة بين الكرد والحجاز تُؤدّى عملياً أضيق قليلاً من تون ونصف.","note":"وقد يأتي أعلاه جنس رست على النوا (أوج بدل العجم)."},{"ghammaz":3,"j1":3,"main":false,"id":"hijazkar","fam":"hijaz","parent":"hijaz","name":"الحجاز كار","tonicAbs":0,"asc":[0,100,400,500,700,800,1100,1200],"ajnas":[{"name":"حجاز","from":0,"to":3},{"name":"حجاز","from":4,"to":7}],"sayr":[[0,1],[100,0.5],[400,1],[500,0.5],[700,1],[800,0.5],[1100,1],[1200,1.5],[1100,0.5],[800,0.5],[700,1],[500,0.5],[400,0.5],[100,0.5],[0,2]],"diff":"أعلاه جنس حجاز آخر بدل النهاوند، ففيه بُعدان واسعان (تون ونصف): في الأسفل وفي الأعلى.","note":"شدّ عربان هو الحجاز كار على اليكاه، والسوزدل على العشيران."},{"ghammaz":3,"j1":3,"main":false,"id":"shahnaz","fam":"hijaz","parent":"hijaz","name":"الشهناز","tonicAbs":200,"asc":[0,100,400,500,700,800,1100,1200],"ajnas":[{"name":"حجاز","from":0,"to":3},{"name":"حجاز","from":4,"to":7}],"sayr":[[0,1],[100,0.5],[400,1],[500,0.5],[700,1],[800,0.5],[1100,1],[1200,1.5],[1100,0.5],[800,0.5],[700,1],[400,0.5],[100,0.5],[0,2]],"diff":"هو الحجاز كار منقولاً إلى الدوكاه، فلا يختلف عن الحجاز إلا في أعلاه: سابعته شهناز بدل الكردان المنخفض، أي جنس حجاز على النوا."},{"ghammaz":3,"j1":3,"main":false,"id":"zanjaran","fam":"hijaz","parent":"hijaz","name":"الزنجران","tonicAbs":0,"asc":[0,100,400,500,700,900,1000,1200],"ajnas":[{"name":"حجاز","from":0,"to":3},{"name":"عجم","from":3,"to":6}],"sayr":[[0,1],[100,0.5],[400,1],[500,1],[700,0.5],[900,1],[700,0.5],[500,1],[400,0.5],[100,0.5],[0,2]],"diff":"أعلاه جنس عجم على الرابعة بدل النهاوند، فتكون السادسة طبيعية (حسيني).","note":"قراره هنا على الرست كما هو شائع؛ لم نتحقق من قراره في المراجع."},{"ghammaz":3,"j1":3,"main":true,"id":"kurd","fam":"kurd","name":"الكرد","tonicAbs":200,"asc":[0,100,300,500,700,800,1000,1200],"ajnas":[{"name":"كرد","from":0,"to":3},{"name":"نهاوند","from":3,"to":6}],"sayr":[[0,1],[100,0.5],[300,1],[500,1.5],[700,0.5],[800,0.5],[700,0.5],[500,1],[300,0.5],[100,0.5],[0,2]],"sayrText":"يتحرك في جنس الكرد من القرار ويتّكئ على النوا، ويرتبط بالعجم والنهاوند على رابعته وسادسته، ثم يستقر على القرار. لا مسافات فيه بثلاثة أرباع التون.","note":"لا يدخل في «صنع بسحر»؛ يعدّه بعض المعلّمين مقاماً ثامناً، وآخرون فرعاً."},{"ghammaz":3,"j1":3,"main":false,"id":"hkkurd","fam":"kurd","parent":"kurd","name":"الحجاز كار كرد","tonicAbs":0,"asc":[0,100,300,500,700,800,1000,1200],"ext":[1300,1600,1700],"ajnas":[{"name":"كرد","from":0,"to":3},{"name":"نهاوند","from":3,"to":6}],"sayr":[[0,1],[100,0.5],[300,1],[500,1],[700,0.5],[800,0.5],[1000,0.5],[1200,1],[1300,0.5],[1600,1],[1300,0.5],[1200,1],[1000,0.5],[800,0.5],[700,1],[500,0.5],[300,0.5],[100,0.5],[0,2]],"diff":"كالكرد حتى الجواب، لكن فوق الجواب جنس حجاز: شهناز ثم جواب بوسليك (طبيعية).","note":"قراره هنا على الرست كما هو شائع؛ لم نتحقق من قراره في المراجع."}],"lessons":[{"id":"voice","free":true,"title":"صوتك وقرارك","sub":"اعرف مدى صوتك واختر نغمة البداية","intro":"القرار هو النغمة التي يبدأ منها المقام وينتهي إليها، ويختاره القارئ بحسب صوته. والقاعدة عند بعض المعلّمين: أن يقع الجواب في وسط صوتك المريح، وأن يبقى جواب الجواب دون أعلى نغمة تبلغها.","steps":[{"t":"اختبر مدى صوتك","d":"اضغط وابدأ فوراً: اقرأ الاستعاذة بصوتك العادي، ثم أعلى قليلاً، ثم مُدّ «آآآ» ببطء من أخفض نغمة مريحة إلى أعلاها. الأداة تسمعك مباشرة ١٥ ثانية ثم تقترح قرارك.","a":"range"},{"t":"اسمع قرارك وجوابه","d":"هذه نغمة قرارك وجوابها. إن شعرت أن القرار منخفض جداً أو مرتفع فعدّله من زر «القرار» في أعلى الشاشة.","a":"concept","play":[[0,null,"▶ القرار"],[1200,null,"▶ الجواب"]]},{"t":"ثبّت القرار بصوتك","d":"قلّد نغمة القرار ممدودة، وحاول أن يبقى خطّك الأحمر فوق الشريط الأزرق.","a":"train","m":"bayati","ex":"qarar","pass":60}],"tip":"إن ضاق صوتك عند الجواب فاخفض القرار ربع تون أو نصفه. ولا تُجهد صوتك: ابدأ بترتيل هادئ واسترح بين المحاولات."},{"id":"basics","free":true,"title":"مفاتيح المقام","sub":"التون وثلاثة أرباعه، الجنس، الغمّاز، الطبقات","intro":"المقام سلّم من درجات يتكوّن من جنسين أو أكثر. الجنس ثلاث إلى خمس نغمات متتالية بمسافات محددة، وأول درجة في الجنس الأعلى تسمّى الغمّاز. وما يميّز المقامات العربية مسافة «ثلاثة أرباع التون».","steps":[{"t":"نصف التون والتون","d":"اسمع الفرق بين نصف التون والتون الكامل.","a":"concept","play":[[0,100,"▶ نصف تون"],[0,200,"▶ تون"]]},{"t":"ثلاثة أرباع التون","d":"هذه المسافة قلب البياتي والرست والسيكاه والصبا. واسمع أيضاً الكرد ثم السيكاه: بينهما ربع تون فقط.","a":"concept","play":[[0,150,"▶ ¾ تون"],[100,150,"▶ الكرد ثم السيكاه"]]},{"t":"اختبر أذنك: أعلى أم أخفض؟","d":"أجب صحيحاً ٤ مرات.","a":"quiz","qt":"pitch"},{"t":"جنس البياتي","d":"أربع نغمات: ¾ ثم ¾ ثم تون.","a":"listen","m":"bayati","ex":"jins1"},{"t":"جنس الرست","d":"أربع نغمات: تون ثم ¾ ثم ¾.","a":"listen","m":"rast","ex":"jins1"},{"t":"الطبقات","d":"القرار هو الطبقة المنخفضة التي تبدأ بها وتختم، والجواب أعلى منه بأوكتاف (ثماني درجات)، وجواب الجواب أعلى بأوكتاف آخر.","a":"concept","play":[[0,1200,"▶ القرار ثم الجواب"]]}]},{"id":"m-bayati","title":"مقام بياتي","sub":"بياتي + نهاوند · ٣ فروع","focus":"bayati","learned":["bayati"],"intro":"يُبدأ به التلاوة ويُختم به عند كثير من المعلّمين، ويوصف بالخشوع والسكينة، ويسمّى «أم النغمات» لكثرة فروعه. (وصف تقليدي) يدور حول القرار (الدوكاه) ويتّكئ على النوا وهي الغمّاز، وقد يصعد إلى الجواب عبر الأوج (جنس رست على النوا)، ثم ينزل عبر العجم ويستقر على القرار.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"bayati"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"bayati","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"bayati","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"bayati","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"bayati","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"bayati","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"bayati","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"bayati","optional":true}]},{"id":"m-rast","title":"مقام رست","sub":"رست + رست · ٥ فروع","focus":"rast","learned":["bayati","rast"],"intro":"اسمه فارسي بمعنى الاستقامة، ويُستعمل كثيراً في آيات الأحكام والقصص، ويرى بعض المعلّمين ألا يُقرأ به الرثاء. (وصف تقليدي) يتحرك بين القرار (الرست) والنوا ويتّكئ على النوا، وقد يلوّن الخامسة بجنس بياتي أو حجاز أو صبا، ويستعمل العجم بدل الأوج في النزول، ثم يستقر على القرار.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"rast"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"rast","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"rast","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"rast","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"rast","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"rast","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"rast","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"rast","optional":true}]},{"id":"m-sikah","title":"مقام سيكاه","sub":"سيكاه + رست · ٣ فروع","focus":"sikah","learned":["bayati","rast","sikah"],"intro":"يُقرأ به عادة في القراءة المتأنية. (وصف تقليدي) يبدأ من قراره (السيكاه) ويضغط على النوا وهي الغمّاز (الدرجة الثالثة)، ثم ينفتح إلى الكردان حيث جنس الرست، ويعود إلى السيكاه.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"sikah"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"sikah","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"sikah","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"sikah","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"sikah","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"sikah","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"sikah","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"sikah","optional":true}]},{"id":"m-saba","title":"مقام صبا","sub":"صبا + حجاز · فرع واحد","focus":"saba","learned":["bayati","rast","sikah","saba"],"intro":"شرقي عاطفي فيه حزن وشكوى، ويختاره كثير من المعلّمين لآيات الوعيد ومشاهد القيامة. (وصف تقليدي) يدور بين القرار والجهاركاه ويؤكّد الدرجة الثالثة، ويلمس الرابعة المنخفضة (الحجاز) كأنها تنهيدة، ثم ينفتح إلى الحسيني والعجم، وينتهي هابطاً إلى القرار. ولا يتكرر عند الجواب: ثامنته شهناز، أخفض من الجواب بنصف تون.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"saba"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"saba","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"saba","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"saba","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"saba","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"saba","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"saba","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"saba","optional":true}]},{"id":"m-ajam","title":"مقام عجم","sub":"عجم + عجم · ٣ فروع","focus":"ajam","learned":["bayati","rast","sikah","saba","ajam"],"intro":"يتحرك في جنس العجم من القرار ويتّكئ على الخامسة (الجهاركاه)، ثم يصعد إلى الجواب وينزل. لا مسافات فيه بثلاثة أرباع التون.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"ajam"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"ajam","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"ajam","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"ajam","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"ajam","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"ajam","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"ajam","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"ajam","optional":true}]},{"id":"m-nahawand","title":"مقام نهاوند","sub":"نهاوند + حجاز · فرعان","focus":"nahawand","learned":["bayati","rast","sikah","saba","ajam","nahawand"],"intro":"يوصف بالرقة والعذوبة، ويُنسب اسمه إلى مدينة نهاوند. (وصف تقليدي) يرتكز على الخامسة (النوا)، ويصعد غالباً بالماهور (جنس حجاز على النوا) وينزل بالعجم (جنس كرد)، ثم يستقر على القرار.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"nahawand"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"nahawand","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"nahawand","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"nahawand","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"nahawand","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"nahawand","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"nahawand","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"nahawand","optional":true}]},{"id":"m-hijaz","title":"مقام حجاز","sub":"حجاز + نهاوند · ٣ فروع","focus":"hijaz","learned":["bayati","rast","sikah","saba","ajam","nahawand","hijaz"],"intro":"يُنسب إلى أهل الحجاز، ويوصف بأنه من أكثر المقامات إثارة للخشوع. (وصف تقليدي) يتحرك في جنس الحجاز من القرار ويتّكئ على النوا (الرابعة)، وأكثر تحويلاته على الرابعة، ثم يعود إلى القرار. والمسافة الواسعة بين الكرد والحجاز تُؤدّى عملياً أضيق قليلاً من تون ونصف.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"hijaz"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"hijaz","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"hijaz","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"hijaz","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"hijaz","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"hijaz","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"hijaz","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"hijaz","optional":true}]},{"id":"m-kurd","title":"مقام كرد","sub":"كرد + نهاوند · فرع واحد","focus":"kurd","learned":["bayati","rast","sikah","saba","ajam","nahawand","hijaz","kurd"],"intro":"يتحرك في جنس الكرد من القرار ويتّكئ على النوا، ويرتبط بالعجم والنهاوند على رابعته وسادسته، ثم يستقر على القرار. لا مسافات فيه بثلاثة أرباع التون.","steps":[{"t":"تعرّف عليه","d":"افتح بطاقته: اسمع درجاته واحدة واحدة، ولاحظ القرار والغمّاز.","a":"open","m":"kurd"},{"t":"اسمع السلّم","d":"استمع للسلّم صعوداً ونزولاً مع نغمة القرار الثابتة مرتين أو ثلاثاً قبل أن تقلّده.","a":"listen","m":"kurd","ex":"scale"},{"t":"ثبّت القرار","d":"مُدّ نغمة القرار مع النغمة الثابتة.","a":"train","m":"kurd","ex":"qarar","pass":65},{"t":"ردّد الجنس الأول","d":"أهم ما يميّز المقام: ردّده ببطء حتى يثبت في أذنك.","a":"train","m":"kurd","ex":"jins1","pass":60},{"t":"ردّد السلّم كاملاً","d":"صعوداً ونزولاً. ابدأ بالسرعة البطيئة.","a":"train","m":"kurd","ex":"scale","pass":55},{"t":"جملة السير","d":"جملة تدريبية مبسّطة على سير المقام.","a":"train","m":"kurd","ex":"sayr","pass":50},{"t":"اختبر أذنك","d":"ميّز هذا المقام عن غيره: أجب صحيحاً ٤ مرات.","a":"quiz","qt":"maqam"},{"t":"اقرأ آية به","d":"اختر آية قصيرة تحفظها واقرأها بهذا المقام في التمرين الحرّ، وأعطِ كل مدّ وغنّة حقّهما: التجويد أولاً ثم النغم.","a":"train","m":"kurd","ex":"free","optional":true},{"t":"فروعه","d":"افتح كل فرع واسمع ما يتغيّر عن الأصل، ثم جرّب «الأصل أم الفرع؟» في الأذن.","a":"branches","m":"kurd","optional":true}]},{"id":"tabaqat","title":"الطبقات: القرار والجواب","sub":"انتقل بين القرار والجواب دون إجهاد","intro":"بعد أن تثبت المقامات، تدرّب على الصعود إلى الجواب والعودة إلى القرار. ابدأ بالبياتي ثم المحيّر الذي يبدأ سيره من الجواب.","steps":[{"t":"القرار والجواب في البياتي","a":"train","m":"bayati","ex":"tabaqat","pass":50},{"t":"المحيّر: من الجواب إلى القرار","a":"train","m":"muhayyar","ex":"sayr","pass":45},{"t":"القرار والجواب في الرست","a":"train","m":"rast","ex":"tabaqat","pass":50}]},{"id":"mix","title":"التمييز المختلط","sub":"ميّز المقامات والأجناس والفروع بالأذن","steps":[{"t":"ما المقام؟","d":"كل المقامات الأساسية.","a":"quiz","qt":"maqam"},{"t":"ما الجنس؟","a":"quiz","qt":"jins"},{"t":"الأصل أم الفرع؟","a":"quiz","qt":"branch"}]}]};
+</script>
+<script>
+/* ===== كشف طبقة الصوت (YIN) ===== */
+const Pitch = (() => {
+  // buf: Float32Array (mono), sr: sample rate
+  function yin(buf, sr, minF = 70, maxF = 1000, thresh = 0.15) {
+    const W = buf.length >> 1;
+    const tauMin = Math.max(2, Math.floor(sr / maxF));
+    const tauMax = Math.min(W - 1, Math.ceil(sr / minF));
+    if (tauMax <= tauMin + 2) return null;
+    const d = new Float32Array(tauMax + 2);
+    for (let tau = 1; tau <= tauMax + 1; tau++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; }
+      d[tau] = s;
+    }
+    d[0] = 1;
+    let run = 0;
+    for (let tau = 1; tau <= tauMax + 1; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
+    let tau = -1;
+    for (let t = tauMin; t <= tauMax; t++) {
+      if (d[t] < thresh) { while (t + 1 <= tauMax && d[t + 1] < d[t]) t++; tau = t; break; }
+    }
+    if (tau < 0) return null;
+    const x0 = d[tau - 1], x1 = d[tau], x2 = d[tau + 1];
+    const den = x0 + x2 - 2 * x1;
+    const t = den !== 0 ? tau + (x0 - x2) / (2 * den) : tau;
+    return { f: sr / t, conf: 1 - x1 };
+  }
+  function rms(buf) { let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); }
+  // decimate by integer factor with simple averaging (cheap low-pass)
+  function decimate(src, factor, out) {
+    const n = Math.floor(src.length / factor);
+    out = out && out.length === n ? out : new Float32Array(n);
+    for (let i = 0, j = 0; i < n; i++) { let s = 0; for (let k = 0; k < factor; k++) s += src[j++]; out[i] = s / factor; }
+    return out;
+  }
+  // median filter on an array of numbers|null
+  function median(arr, k = 5) {
+    const h = k >> 1, out = arr.slice();
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] == null) continue;
+      const w = [];
+      for (let j = i - h; j <= i + h; j++) if (j >= 0 && j < arr.length && arr[j] != null) w.push(arr[j]);
+      w.sort((a, b) => a - b); out[i] = w[w.length >> 1];
+    }
+    return out;
+  }
+  // analyse whole recording (16 kHz mono Float32Array). returns [{t, f}] with f=null when unvoiced
+  async function track(data, sr, onProgress) {
+    const frame = 1024, hop = Math.round(sr * 0.02);
+    // loudness gate relative to the recording
+    let peak = 0; const rmsList = [];
+    for (let p = 0; p + frame <= data.length; p += hop) { const r = rms(data.subarray(p, p + frame)); rmsList.push(r); if (r > peak) peak = r; }
+    const sorted = rmsList.slice().sort((a, b) => a - b);
+    const noise = sorted[Math.floor(sorted.length * 0.1)] || 0;
+    const gate = Math.max(0.003, peak * 0.04, Math.min(noise * 2.5, peak * 0.15));
+    const out = []; let idx = 0, last = performance.now();
+    for (let p = 0; p + frame <= data.length; p += hop, idx++) {
+      let f = null;
+      if (rmsList[idx] >= gate) { const r = yin(data.subarray(p, p + frame), sr); if (r && r.conf > 0.75) f = r.f; }
+      out.push({ t: (p + frame / 2) / sr, f });
+      if (performance.now() - last > 30) { last = performance.now(); onProgress && onProgress(p / data.length); await new Promise(r => setTimeout(r, 0)); }
+    }
+    // octave-jump repair then median smoothing in cents domain
+    const c = out.map(o => o.f ? 1200 * Math.log2(o.f / 55) : null);
+    for (let i = 1; i < c.length; i++) {
+      if (c[i] == null || c[i - 1] == null) continue;
+      const dlt = c[i] - c[i - 1];
+      if (Math.abs(dlt - 1200) < 150) c[i] -= 1200; else if (Math.abs(dlt + 1200) < 150) c[i] += 1200;
+    }
+    // drop isolated blips (voiced runs shorter than 3 frames)
+    for (let i = 0; i < c.length; i++) {
+      if (c[i] == null) continue; let j = i; while (j < c.length && c[j] != null) j++;
+      if (j - i < 3) for (let k = i; k < j; k++) c[k] = null; i = j;
+    }
+    const m = median(c, 5);
+    return out.map((o, i) => ({ t: o.t, f: m[i] == null ? null : 55 * Math.pow(2, m[i] / 1200) }));
+  }
+  return { yin, rms, decimate, median, track };
+})();
+
+
+{
+/* ================= أدوات عامة ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const D = window.MAQAM_DATA;
+const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
+const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ================= الحالة والحفظ ================= */
+const S = { qarar: 147, voice: '', tol: 'beg', inst: 'ney', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1 };
+const TOL = { beg: 35, mid: 22, adv: 14 };
+const Store = {
+  ref: null, busy: false, t: 0,
+  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } },
+  async remote() {
+    try {
+      if (!window.claude || typeof window.claude.use !== 'function') return;
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id(); if (!id) return;
+      this.ref = db.doc('data/users/' + id + '/progress');
+      const snap = await Promise.race([this.ref.get(), sleep(10000).then(() => null)]);
+      if (snap && snap.exists) { const d = snap.data(); if (d && typeof d === 'object') { Object.assign(S, JSON.parse(JSON.stringify(d))); renderAll(); } }
+    } catch (e) { this.ref = null; }
+  },
+  save() {
+    clearTimeout(this.t);
+    this.t = setTimeout(async () => {
+      const body = JSON.parse(JSON.stringify(S));
+      try { localStorage.setItem('maqam-trainer-v1', JSON.stringify(body)); } catch (e) { }
+      if (this.ref && !this.busy) { this.busy = true; try { await this.ref.set(body); } catch (e) { } this.busy = false; }
+    }, 1200);
+  }
+};
+
+/* ================= الأسماء والدرجات ================= */
+function noteName(abs) { // abs: cents from راست
+  const n = D.notes[String(Math.round(abs / 25) * 25)];
+  return n || '';
+}
+function westName(abs) {
+  const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const r = Math.round(abs / 50) * 50; const oct = Math.floor(r / 1200) + 4; const w = ((r % 1200) + 1200) % 1200;
+  if (w % 100 === 0) return names[w / 100] + oct;
+  const up = names[((w + 50) / 100) % 12]; return up.replace('♭', '') + '½♭' + oct;
+}
+function degName(m, c) { return noteName(m.tonicAbs + c); }
+function hzName(hz) { const abs = Math.round(1200 * Math.log2(hz / 261.6256) / 100) * 100; return westName(abs); }
+const stepWord = c => ({ 50: '¼', 100: '½', 150: '¾', 200: '١', 250: '١¼', 300: '١½', 350: '١¾', 400: '٢' }[Math.round(c / 50) * 50] || AR_DIG((c / 200).toFixed(2)));
+
+/* ================= محرّك الصوت ================= */
+const AE = {
+  ctx: null, out: null, buses: new Set(), droneBus: null,
+  init() {
+    if (!this.ctx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new C({ latencyHint: 'interactive' });
+      const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
+      this.out = this.ctx.createGain(); this.out.gain.value = 0.9; this.out.connect(comp); comp.connect(this.ctx.destination);
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
+    return this.ctx;
+  },
+  bus() { const g = this.ctx.createGain(); g.connect(this.out); this.buses.add(g); return g; },
+  kill(g, fade = 0.06) { if (!g) return; const t = this.ctx.currentTime; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); } catch (e) { } setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fade * 1000 + 120); this.buses.delete(g); },
+  stopAll() { for (const g of [...this.buses]) this.kill(g); this.droneOff(); },
+  noise() { if (this._noise) return this._noise; const n = this.ctx.sampleRate; const b = this.ctx.createBuffer(1, n, n); const d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (this._noise = b); },
+  // نغمة واحدة
+  note(f, t0, dur, bus, vol = 0.22, inst = S.inst) {
+    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; g.connect(bus); lp.connect(g);
+    const end = t0 + dur;
+    if (inst === 'oud') {
+      // عود: نقرات متكررة (ريشة) مع تلاشٍ
+      const step = dur > 0.6 ? 0.16 : dur;
+      for (let s = t0; s < end - 0.02; s += step) {
+        const o = c.createOscillator(), o2 = c.createOscillator(), e = c.createGain(), f2 = c.createBiquadFilter();
+        o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.001;
+        f2.type = 'lowpass'; f2.frequency.setValueAtTime(4200, s); f2.frequency.exponentialRampToValueAtTime(700, s + 0.25);
+        const len = Math.min(step * 1.6, end - s + 0.25);
+        e.gain.setValueAtTime(0.0001, s); e.gain.exponentialRampToValueAtTime(vol * (s === t0 ? 1 : 0.7), s + 0.006); e.gain.exponentialRampToValueAtTime(0.0008, s + len);
+        o.connect(f2); o2.connect(e); f2.connect(e); e.connect(lp);
+        o.start(s); o2.start(s); o.stop(s + len + 0.05); o2.stop(s + len + 0.05);
+      }
+      lp.frequency.value = 5000; g.gain.value = 1;
+      return;
+    }
+    // ناي: نغمة ممتدة مع اهتزاز خفيف ونَفَس
+    const o1 = c.createOscillator(), o2 = c.createOscillator(), o3 = c.createOscillator();
+    o1.type = 'sine'; o2.type = 'triangle'; o3.type = 'sine';
+    [o1, o2].forEach(o => o.frequency.setValueAtTime(f, t0)); o3.frequency.setValueAtTime(f * 2, t0);
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t0); lg.gain.linearRampToValueAtTime(f * 0.0035, t0 + Math.min(0.5, dur * 0.6));
+    lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
+    const m2 = c.createGain(); m2.gain.value = 0.35; const m3 = c.createGain(); m3.gain.value = 0.12;
+    o1.connect(lp); o2.connect(m2); m2.connect(lp); o3.connect(m3); m3.connect(lp);
+    const nz = c.createBufferSource(); nz.buffer = this.noise(); nz.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 3); bp.Q.value = 1.2; const ng = c.createGain(); ng.gain.value = 0.05; nz.connect(bp); bp.connect(ng); ng.connect(g);
+    lp.frequency.value = Math.min(9000, f * 6);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.07); g.gain.setValueAtTime(vol, Math.max(t0 + 0.07, end - 0.1)); g.gain.linearRampToValueAtTime(0.0001, end + 0.05);
+    [o1, o2, o3, lfo, nz].forEach(o => { o.start(t0); o.stop(end + 0.1); });
+  },
+  droneOn(f, at) {
+    this.droneOff(); const c = this.ctx, t = at ?? c.currentTime;
+    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(0.09, t + 0.8); bus.connect(this.out);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(bus);
+    [[f, 'sawtooth', 0.5], [f / 2, 'triangle', 0.9], [f * 1.003, 'sine', 0.5]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); });
+    this.droneBus = bus;
+  },
+  droneOff() { if (this.droneBus) { const b = this.droneBus; this.droneBus = null; const t = this.ctx.currentTime; try { b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.3); } catch (e) { } setTimeout(() => { try { b.disconnect(); } catch (e) { } }, 450); } },
+  // تشغيل تسلسل: [{c,t0,t1}] بالنسبة لقرار hz
+  seq(targets, hz, startAt, vol = 0.22) {
+    const bus = this.bus();
+    targets.forEach(n => { if (n.c != null) this.note(hz * Math.pow(2, n.c / 1200), startAt + n.t0, Math.max(0.12, n.t1 - n.t0 - 0.03), bus, vol); });
+    return bus;
+  },
+  ping(c, dur = 0.9) { this.init(); const bus = this.bus(); this.note(S.qarar * Math.pow(2, c / 1200), this.ctx.currentTime + 0.02, dur, bus); setTimeout(() => this.kill(bus, 0.2), dur * 1000 + 500); }
+};
+
+/* ================= التمارين ================= */
+const EX = [
+  ['qarar', 'ثبّت القرار'], ['jins1', 'الجنس الأول'], ['jins2', 'الجنس الثاني'], ['scale', 'السلّم صعوداً ونزولاً'],
+  ['sayr', 'جملة السير'], ['tabaqat', 'القرار والجواب'], ['free', 'حرّ: اقرأ آية']
+];
+const EXN = Object.fromEntries(EX);
+const SPEEDS = [[1.4, 'بطيء'], [1, 'متوسط'], [0.72, 'سريع']];
+function descOf(m) { return (m.desc || m.asc).slice().sort((a, b) => b - a); }
+function exNotes(m, kind) { // returns [[c|null, beats], ...]
+  const A = m.asc, j1 = A.slice(0, (m.j1 ?? 3) + 1), g = m.ghammaz ?? 3;
+  switch (kind) {
+    case 'qarar': return [[0, 3], [null, 1], [0, 3], [null, 1], [0, 2]];
+    case 'jins1': return [...j1.map(c => [c, 1]), ...j1.slice(0, -1).reverse().map(c => [c, 1]), [0, 2]];
+    case 'jins2': { const up = A.slice(g, Math.min(A.length, g + 5)); const dn = descOf(m).filter(c => c >= A[g] && c <= up[up.length - 1]).reverse(); return [...up.map(c => [c, 1]), ...dn.slice(0, -1).reverse().map(c => [c, 1]), [A[g], 2]]; }
+    case 'scale': { const up = [...A, ...(m.ext || [])], dn = [...(m.ext || []).slice().reverse(), ...descOf(m)]; return [...up.map(c => [c, 1]), [up[up.length - 1], 1], ...dn.slice(1).map(c => [c, 1]), [0, 1]]; }
+    case 'sayr': return (m.sayr && m.sayr.length ? m.sayr : [...A.slice(0, 5).map(c => [c, 1]), ...A.slice(0, 4).reverse().map(c => [c, 1])]).map(x => [x[0], x[1]]);
+    case 'tabaqat': return [[0, 2], [A[g], 1], [1200, 2], [A[g], 1], [0, 2], [null, 1], [0, 1], [1200, 1], [0, 2]];
+    default: return [];
+  }
+}
+function buildTargets(m, kind, spb) {
+  let t = 0; const out = [];
+  for (const [c, b] of exNotes(m, kind)) { const d = b * spb; if (c != null) out.push({ c, t0: t, t1: t + d }); t += d; }
+  return out;
+}
+
+/* ================= اللوحة (المقام + صوتك) ================= */
+const Chart = {
+  cv: null, g: null, W: 0, H: 0, dpr: 1, gut: 70,
+  m: null, targets: [], voice: [], now: 0, win: 7, overview: false, dur: 0,
+  lo: -200, hi: 1400, tol: 45, hint: '',
+  init() { this.cv = $('#cv'); this.g = this.cv.getContext('2d'); const ro = new ResizeObserver(() => this.resize()); ro.observe(this.cv); this.ro = ro; this.resize(); },
+  resize() { const r = this.cv.getBoundingClientRect(); this.dpr = Math.min(3, window.devicePixelRatio || 1); this.W = r.width; this.H = r.height; this.cv.width = Math.max(1, r.width * this.dpr); this.cv.height = Math.max(1, r.height * this.dpr); this.gut = r.width < 420 ? 64 : 78; this.draw(); },
+  setup(m, targets) {
+    this.m = m; this.targets = targets || []; this.voice = []; this.now = 0; this.overview = false;
+    const cs = [...m.asc, ...(m.desc || []), ...(m.ext || []), ...this.targets.map(t => t.c)];
+    this.lo = Math.min(-150, Math.min(...cs) - 120); this.hi = Math.max(1350, Math.max(...cs) + 120);
+    this.draw();
+  },
+  y(c) { const pad = 16; return pad + (this.hi - c) / (this.hi - this.lo) * (this.H - 2 * pad); },
+  plotW() { return this.W - this.gut; },
+  nowX() { return this.plotW() * 0.64; },
+  x(t) { if (this.overview) { const w = this.plotW() - 16; return 8 + w - (t / Math.max(1, this.dur)) * w; } return this.nowX() - (t - this.now) * (this.plotW() / this.win); },
+  css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); },
+  colors() { if (!this._c || this._ct !== document.documentElement.dataset.theme) { const s = getComputedStyle(this.cv); const probe = n => { this.cv.style.color = `var(${n})`; return getComputedStyle(this.cv).color; }; this._c = { bg: probe('--card'), ink: probe('--ink'), mute: probe('--mute'), rule: probe('--rule'), lap: probe('--lap'), lap2: probe('--lap2'), ver: probe('--ver'), wash: probe('--wash') }; this._ct = document.documentElement.dataset.theme; } return this._c; },
+  draw() {
+    const g = this.g; if (!g || !this.W) return; const C = this.colors(); const m = this.m;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.W, this.H);
+    if (!m) return;
+    const PW = this.plotW();
+    // سطور الدرجات
+    const degs = [];
+    const all = new Set(); [...m.asc, ...(m.desc || []), ...(m.ext || [])].forEach(c => { for (const o of [-1200, 0, 1200]) { const v = c + o; if (v >= this.lo + 20 && v <= this.hi - 20) all.add(v); } });
+    const ascSet = new Set(m.asc.map(c => ((c % 1200) + 1200) % 1200));
+    [...all].sort((a, b) => a - b).forEach(c => degs.push({ c, desc: !ascSet.has(((c % 1200) + 1200) % 1200), t: c % 1200 === 0, gm: c === m.asc[m.ghammaz ?? 3] }));
+    g.lineWidth = 1;
+    for (const d of degs) {
+      const y = Math.round(this.y(d.c)) + 0.5;
+      g.strokeStyle = d.t ? C.lap : d.gm ? C.lap : C.rule; g.globalAlpha = d.t ? 0.9 : d.gm ? 0.6 : 1; g.lineWidth = d.t ? 1.6 : 1;
+      g.setLineDash(d.desc ? [4, 5] : d.gm ? [8, 4] : []); g.beginPath(); g.moveTo(0, y); g.lineTo(PW, y); g.stroke();
+    }
+    g.setLineDash([]); g.globalAlpha = 1;
+    // أشرطة المقام
+    const tolPx = Math.abs(this.y(0) - this.y(this.tol));
+    for (const n of this.targets) {
+      const x1 = this.x(n.t1), x0 = this.x(n.t0); if (x0 < -10 || x1 > PW + 10) continue;
+      const y = this.y(n.c), act = !this.overview && this.now >= n.t0 && this.now <= n.t1;
+      g.fillStyle = C.lap2; g.globalAlpha = act ? 0.95 : 0.6; rr(g, x1, y - tolPx, Math.max(2, x0 - x1 - 2), tolPx * 2, Math.min(8, tolPx)); g.fill();
+      g.globalAlpha = 1; g.fillStyle = C.lap; rr(g, x1, y - 2.5, Math.max(2, x0 - x1 - 2), 5, 2.5); g.fill();
+      if (n.hit != null && (this.overview || this.now > n.t1)) { g.fillStyle = n.hit >= 0.6 ? C.lap : C.ver; g.font = '600 12px "IBM Plex Sans Arabic",sans-serif'; g.textAlign = 'center'; g.fillText(AR_DIG(Math.round(n.hit * 100)) + '٪', (x0 + x1) / 2, y - tolPx - 5); }
+    }
+    // خط الصوت
+    g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = C.ver;
+    let pen = false, lastT = -9, lastP = null;
+    g.beginPath();
+    for (const p of this.voice) {
+      if (!this.overview && p.t > this.now) break;
+      const x = this.x(p.t); if (x > PW + 4) { pen = false; continue; } if (x < -4) continue;
+      if (p.c == null || p.t - lastT > 0.13) { pen = false; } if (p.c == null) { lastT = p.t; continue; }
+      const y = this.y(clamp(p.c, this.lo, this.hi));
+      if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y); lastT = p.t; lastP = p;
+    }
+    g.stroke();
+    if (!this.overview) {
+      // خط الآن
+      const nx = this.nowX(); g.strokeStyle = C.ink; g.globalAlpha = 0.25; g.lineWidth = 1; g.beginPath(); g.moveTo(nx, 0); g.lineTo(nx, this.H); g.stroke(); g.globalAlpha = 1;
+      if (lastP && this.now - lastP.t < 0.18) { const y = this.y(clamp(lastP.c, this.lo, this.hi)); g.fillStyle = C.ver; g.globalAlpha = 0.25; g.beginPath(); g.arc(nx, y, 13, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(nx, y, 6.5, 0, 7); g.fill(); }
+    }
+    // عمود الأسماء
+    g.fillStyle = C.bg; g.fillRect(PW, 0, this.gut, this.H); g.strokeStyle = C.rule; g.beginPath(); g.moveTo(PW + 0.5, 0); g.lineTo(PW + 0.5, this.H); g.stroke();
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    let lastY = -99;
+    for (const d of degs.slice().reverse()) {
+      const y = this.y(d.c); if (Math.abs(y - lastY) < 13) continue; lastY = y;
+      const nm = degName(m, d.c) || westName(m.tonicAbs + d.c);
+      g.fillStyle = d.t ? C.lap : d.desc ? C.mute : C.ink;
+      g.font = (d.t || d.gm ? '700 ' : '500 ') + (this.W < 420 ? 12 : 13) + 'px "IBM Plex Sans Arabic",sans-serif';
+      g.fillText(nm, this.W - 6, y);
+    }
+  }
+};
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ================= التقييم ================= */
+const cOf = (hz, ref) => 1200 * Math.log2(hz / ref);
+function foldNear(c, ref) { while (c - ref > 600) c -= 1200; while (ref - c > 600) c += 1200; return c; }
+function scoreTargets(targets, voice, tol) {
+  let tot = 0, hitSum = 0; const per = [];
+  for (const n of targets) {
+    const a = n.t0 + Math.min(0.22, (n.t1 - n.t0) * 0.3), fr = voice.filter(p => p.c != null && p.t >= a && p.t <= n.t1);
+    const devs = fr.map(p => foldNear(p.c, n.c) - n.c);
+    const hit = fr.length ? devs.filter(d => Math.abs(d) <= tol).length / Math.max(fr.length, Math.round((n.t1 - a) / 0.02 * 0.5)) : 0;
+    n.hit = Math.min(1, hit); n.dev = devs.length ? median(devs) : null;
+    const w = n.t1 - n.t0; tot += w; hitSum += n.hit * w; per.push(n);
+  }
+  return { score: tot ? hitSum / tot : 0, per };
+}
+function median(a) { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; }
+// مقاطع النغمات الثابتة من التسجيل
+function segments(voice, minDur = 0.14) {
+  const out = []; let cur = null;
+  const flush = () => { if (cur && cur.t1 - cur.t0 >= minDur) { cur.c = median(cur.v); out.push(cur); } cur = null; };
+  for (const p of voice) {
+    if (p.c == null) { if (cur && p.t - cur.t1 > 0.09) flush(); continue; }
+    if (cur && Math.abs(p.c - median(cur.v.slice(-6))) < 70) { cur.v.push(p.c); cur.t1 = p.t; }
+    else { flush(); cur = { t0: p.t, t1: p.t, v: [p.c] }; }
+  }
+  flush(); return out;
+}
+// محاذاة أشرطة المقام على مقاطع التسجيل بالبرمجة الديناميكية
+function alignTargets(tg, sg) {
+  const n = tg.length, m = sg.length, INF = 1e9; const Dm = []; const B = [];
+  for (let i = 0; i <= n; i++) { Dm.push(new Float64Array(m + 1).fill(INF)); B.push(new Int8Array(m + 1)); }
+  Dm[0][0] = 0;
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+    const v = Dm[i][j]; if (v >= INF) continue;
+    if (i < n && j < m) { const c = Math.min(Math.abs(foldNear(sg[j].c, tg[i].c) - tg[i].c), 400) / 100; if (v + c < Dm[i + 1][j + 1]) { Dm[i + 1][j + 1] = v + c; B[i + 1][j + 1] = 1; } }
+    if (j < m && v + 1.1 < Dm[i][j + 1]) { Dm[i][j + 1] = v + 1.1; B[i][j + 1] = 2; } // مقطع زائد
+    if (i < n && v + 1.6 < Dm[i + 1][j]) { Dm[i + 1][j] = v + 1.6; B[i + 1][j] = 3; } // نغمة فائتة
+  }
+  const map = new Array(n).fill(null); let i = n, j = m;
+  while (i > 0 || j > 0) { const b = B[i][j]; if (b === 1) { map[i - 1] = j - 1; i--; j--; } else if (b === 2) j--; else if (b === 3) i--; else break; }
+  return map;
+}
+// تقدير المقام من تسجيل حرّ (مخطط توزيع الدرجات)
+function guessMaqam(voice, tonicHz) {
+  const bins = new Float64Array(120); let tot = 0;
+  for (const p of voice) if (p.c != null) { const c = ((p.cAbs - 1200 * Math.log2(tonicHz / 55)) % 1200 + 1200) % 1200; bins[Math.round(c / 10) % 120] += 1; tot++; }
+  if (tot < 40) return [];
+  const sm = new Float64Array(120); for (let i = 0; i < 120; i++) for (let k = -4; k <= 4; k++) sm[i] += bins[(i + k + 120) % 120] * Math.exp(-k * k / 8);
+  const res = [];
+  for (const m of D.maqamat) {
+    const tp = new Float64Array(120); const ds = new Set([...m.asc, ...(m.desc || [])].map(c => ((c % 1200) + 1200) % 1200));
+    ds.forEach(c => { for (let k = -5; k <= 5; k++) tp[(Math.round(c / 10) + k + 120) % 120] += Math.exp(-k * k / 10); });
+    let ab = 0, aa = 0, bb = 0; for (let i = 0; i < 120; i++) { ab += sm[i] * tp[i]; aa += sm[i] * sm[i]; bb += tp[i] * tp[i]; }
+    res.push({ m, s: ab / Math.sqrt(aa * bb) });
+  }
+  return res.sort((a, b) => b.s - a.s).slice(0, 3);
+}
+
+/* ================= جلسة التدريب ================= */
+const T = { m: null, kind: 'scale', sess: null, raf: 0 };
+function curTargets() { return buildTargets(T.m, T.kind, S.speed); }
+function setTrain(id, kind) {
+  if (id && MQ[id]) T.m = MQ[id]; if (kind) T.kind = kind;
+  $('#tMaqam').value = T.m.id; $('#tEx').value = T.kind;
+  stopSession(); Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); $('#result').innerHTML = ''; trainNote();
+}
+function trainNote() {
+  const live = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  $('#trainNote').innerHTML = T.kind === 'free'
+    ? 'التمرين الحرّ: اقرأ آية بالمقام الذي اخترته، والأداة ترسم خطّك فوق سطور درجاته، ثم تقدّر أقرب مقام لتسجيلك.'
+    : 'اضغط <b>ابدأ مباشرة</b>: بعد العدّ تتحرك أشرطة المقام الزرقاء نحو الخط، واقرأ معها فيظهر خطّك الأحمر فوقها لحظة بلحظة. يمكنك ضغط <b>اسمع</b> أولاً لتسمع الشكل. استعمل سماعة أذن ليسمع الميكروفون صوتك وحده.';
+}
+function setBtns(mode) {
+  const L = $('#bListen'), V = $('#bLive');
+  L.lastChild.textContent = mode === 'listen' ? 'إيقاف' : 'اسمع';
+  V.lastChild.textContent = mode === 'live' ? 'إيقاف' : 'ابدأ مباشرة';
+  L.disabled = mode === 'live' || mode === 'busy'; V.disabled = mode === 'listen' || mode === 'busy';
+}
+function stopSession(keep) {
+  cancelAnimationFrame(T.raf); const s = T.sess; T.sess = null;
+  if (s) { if (s.bus) AE.kill(s.bus); if (s.src) try { s.src.stop(); } catch (e) { } if (s.stream) { s.stream.getTracks().forEach(t => t.stop()); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } } if (s.micNode) try { s.micNode.disconnect(); } catch (e) { } }
+  AE.droneOff(); $('#count').textContent = ''; $('#hint').hidden = true; setBtns('');
+  if (s && s.mode === 'live' && !keep) finishLive(s);
+}
+function startPlayback(mode, opts = {}) { // mode: listen | live
+  const ctx = AE.init(); stopSession(true);
+  const targets = T.kind === 'free' ? [] : curTargets();
+  Chart.tol = TOL[S.tol]; Chart.setup(T.m, targets);
+  const lead = 2.2, t0 = ctx.currentTime + lead;
+  const s = { mode, t0, targets, voice: [], end: targets.length ? targets[targets.length - 1].t1 + 0.8 : 60, ...opts };
+  if ($('#oDrone').checked) AE.droneOn(S.qarar, ctx.currentTime + 0.05);
+  if (mode === 'listen' || $('#oGuide').checked) s.bus = AE.seq(targets, S.qarar, t0, mode === 'listen' ? 0.24 : 0.12);
+  T.sess = s; setBtns(mode);
+  const loop = () => {
+    if (T.sess !== s) return;
+    const t = ctx.currentTime - s.t0; Chart.now = t;
+    $('#count').textContent = t < 0 ? AR_DIG(Math.ceil(-t)) : '';
+    if (s.mode === 'live') liveFrame(s, t);
+    Chart.voice = s.voice; Chart.draw();
+    if (t > s.end) { stopSession(); return; }
+    T.raf = requestAnimationFrame(loop);
+  };
+  T.raf = requestAnimationFrame(loop);
+}
+async function openMic() {
+  const ctx = AE.init();
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { noMic(); return null; }
+  let stream;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { noMic(e); return null; }
+  const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; src.connect(an);
+  return { stream, micNode: src, an, fac: Math.max(1, Math.round(ctx.sampleRate / 16000)), buf: new Float32Array(2048), dec: null, hist: [], nf: 0.002, vmax: 0.02, folded: 0 };
+}
+async function startLive() { const mic = await openMic(); if (mic) startPlayback('live', mic); }
+// اختبار المدى مباشرة: ١٥ ثانية
+async function rangeLive() {
+  const out = $('#rangeOut'); const mic = await openMic(); if (!mic) return;
+  const hz = [], t0 = performance.now(), DUR = 15000;
+  const step = () => {
+    const el = (performance.now() - t0);
+    mic.an.getFloatTimeDomainData(mic.buf); mic.dec = Pitch.decimate(mic.buf, mic.fac, mic.dec);
+    const r = Pitch.rms(mic.dec); let f = null;
+    if (r > Math.max(0.004, mic.nf * 2)) { const y = Pitch.yin(mic.dec, AE.ctx.sampleRate / mic.fac, 60, 1100, 0.15); if (y && y.conf > 0.75) f = y.f; }
+    if (f == null) mic.nf = mic.nf * 0.95 + Math.min(r, 0.05) * 0.05; else hz.push(f);
+    if (out) out.innerHTML = `<div class="card"><b>${f ? 'النغمة الآن: ' + AR_DIG(Math.round(f)) + ' هرتز' : 'اقرأ أو مُدّ «آآآ»…'}</b><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, el / DUR * 100)}%"></i></div></div>`;
+    if (el < DUR && document.getElementById('rangeOut')) requestAnimationFrame(step);
+    else { mic.stream.getTracks().forEach(t => t.stop()); try { mic.micNode.disconnect(); } catch (e) { } if (document.getElementById('rangeOut')) rangeResult(hz.map(h => ({ cAbs: 1200 * Math.log2(h / 55) }))); }
+  };
+  requestAnimationFrame(step);
+}
+function liveFrame(s, t) {
+  s.an.getFloatTimeDomainData(s.buf); s.dec = Pitch.decimate(s.buf, s.fac, s.dec);
+  const r = Pitch.rms(s.dec); let c = null;
+  // البوابة: ضجيج الخلفية يُقدَّر من الإطارات غير الصوتية فقط، والأصوات الخافتة جداً مقارنة بصوتك (كتسرّب السماعة) تُهمل
+  if (r > Math.max(0.004, s.nf * 2, s.vmax * 0.2)) { const y = Pitch.yin(s.dec, AE.ctx.sampleRate / s.fac, 70, 1000, 0.15); if (y && y.conf > 0.72) c = cOf(y.f, S.qarar); }
+  if (c == null) s.nf = s.nf * 0.95 + Math.min(r, 0.05) * 0.05; else s.vmax = Math.max(r, s.vmax * 0.998);
+  if (c != null) {
+    const prev = s.hist.length ? s.hist[s.hist.length - 1] : null;
+    if (prev != null) { if (Math.abs(c - prev - 1200) < 150) c -= 1200; else if (Math.abs(c - prev + 1200) < 150) c += 1200; }
+    if (c > Chart.hi + 300 || c < Chart.lo - 300) { const f = foldNear(c, (Chart.hi + Chart.lo) / 2); s.folded++; c = f; }
+    s.hist.push(c); if (s.hist.length > 5) s.hist.shift(); c = median(s.hist);
+  } else s.hist.length = 0;
+  if (t >= -0.3) s.voice.push({ t, c });
+  // تلميح: أعلى/أخفض
+  const act = s.targets.find(n => t >= n.t0 && t <= n.t1);
+  const h = $('#hint');
+  if (act && c != null) { const d = foldNear(c, act.c) - act.c; h.hidden = false; h.textContent = Math.abs(d) <= Chart.tol ? 'ممتاز ✓' : d > 0 ? 'اخفض قليلاً ↓' : 'ارفع قليلاً ↑'; h.style.color = Math.abs(d) <= Chart.tol ? 'var(--lap)' : 'var(--ver)'; }
+  else if (s.folded > 90) { h.hidden = false; h.textContent = 'صوتك بعيد عن القرار بأوكتاف: اضبط القرار'; }
+  else h.hidden = true;
+}
+function finishLive(s) {
+  if (!s.targets.length) { showFreeResult(s.voice.map(p => ({ ...p, cAbs: p.c == null ? null : p.c + 1200 * Math.log2(S.qarar / 55) })), S.qarar, null); return; }
+  const r = scoreTargets(s.targets, s.voice, TOL[S.tol]); Chart.targets = s.targets; Chart.draw(); showScore(r);
+}
+function noMic(e) {
+  openSheet(`<div class="grab"></div><div class="between"><h2>الميكروفون غير متاح هنا</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <p>داخل تطبيق Claude لا يُسمح للصفحات بفتح الميكروفون. التدريب المباشر يعمل حين تفتح الأداة من أيقونتها على الشاشة الرئيسية (بعد رفعها على GitHub Pages)، وعند أول فتح اسمح بالميكروفون.</p>
+  <p class="small mute">${e && e.name ? 'سبب المتصفح: ' + esc(e.name) : ''}</p>
+  <details><summary>بديل مؤقت: تحليل مقطع مسجّل</summary><p class="small">إن احتجت الآن فقط: اختر مقطعاً صوتياً لك، فيتحرك خطّك فوق المقام أثناء إعادة تشغيله.</p><label class="btn" for="fUp">اختر مقطعاً</label></details>`);
+}
+function showScore(r) {
+  const pct = Math.round(r.score * 100);
+  const verdict = pct >= 80 ? 'أداء متقن' : pct >= 60 ? 'جيد، أعد مرة لتثبيته' : pct >= 35 ? 'بداية طيبة؛ ركّز على الدرجات المعلَّمة' : 'استمع مرة أخرى ثم قلّد ببطء';
+  const byDeg = {};
+  r.per.forEach(n => { if (n.dev == null) return; (byDeg[n.c] = byDeg[n.c] || []).push(n.dev); });
+  const rows = Object.keys(byDeg).map(Number).sort((a, b) => a - b).map(c => {
+    const dv = Math.round(median(byDeg[c])); const pos = clamp(50 + dv / 2, 3, 97);
+    const word = Math.abs(dv) <= TOL[S.tol] ? 'مضبوطة' : dv > 0 ? 'أعلى' : 'أخفض';
+    return `<div class="dev"><span>${esc(degName(T.m, c) || westName(T.m.tonicAbs + c))}</span><span class="track" style="direction:ltr"><i style="left:calc(${pos}% - 5px);transform:none"></i></span><span class="v">${dv > 0 ? '+' : ''}${dv}¢ ${word}</span></div>`;
+  }).join('');
+  const key = T.m.id + ':' + T.kind; const best = Math.max(S.best[key] || 0, pct); S.best[key] = best;
+  $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(pct)}٪</b><div><div style="font-weight:600">${verdict}</div><div class="small mute">${esc(T.m.name)} · ${esc(EXN[T.kind])} · أفضل نتيجة ${AR_DIG(best)}٪</div></div></div>
+   ${rows ? `<p class="small mute" style="margin-top:10px">انحرافك عن كل درجة (بالسنت؛ ١٠٠ سنت = نصف تون، ٥٠ = ربع تون). اليسار أخفض واليمين أعلى:</p><div class="devs">${rows}</div>` : '<p class="small mute">لم أسمع صوتاً واضحاً. اقترب من الميكروفون وقلّل الضجيج.</p>'}</div>`;
+  lessonProgress(pct); Store.save();
+}
+
+/* ================= تحليل تسجيل مرفوع ================= */
+async function decodeFile(file) {
+  const ctx = AE.init(); const ab = await file.arrayBuffer();
+  return await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+}
+async function analyseFile(file, purpose = 'train') {
+  const box = purpose === 'range' ? $('#rangeOut') : $('#result');
+  box.innerHTML = `<div class="card"><b>جارٍ تحليل التسجيل…</b><div class="bar" style="margin-top:8px"><i id="anBar"></i></div></div>`;
+  let buf;
+  try { buf = await decodeFile(file); } catch (e) { box.innerHTML = `<div class="note v">لم أستطع قراءة هذا الملف (${esc(file.type || file.name)}). جرّب تسجيلاً بصيغة m4a أو mp3 أو wav من تطبيق المسجّل.</div>`; return; }
+  const sr = buf.sampleRate, fac = Math.max(1, Math.round(sr / 16000)), n = buf.length;
+  let mono = buf.getChannelData(0); if (buf.numberOfChannels > 1) { const b = buf.getChannelData(1); const mx = new Float32Array(n); for (let i = 0; i < n; i++) mx[i] = (mono[i] + b[i]) / 2; mono = mx; }
+  const maxLen = Math.min(n, sr * 180); const data = Pitch.decimate(mono.subarray(0, maxLen), fac); const dsr = sr / fac;
+  const tr = await Pitch.track(data, dsr, p => { const b = $('#anBar'); if (b) b.style.width = Math.round(p * 100) + '%'; });
+  const vo = tr.map(p => ({ t: p.t, cAbs: p.f ? 1200 * Math.log2(p.f / 55) : null }));
+  if (purpose === 'range') return rangeResult(vo);
+  const segs = segments(vo.map(p => ({ t: p.t, c: p.cAbs })));
+  if (!segs.length) { box.innerHTML = '<div class="note v">لم أسمع نغمة واضحة في التسجيل. سجّل في مكان هادئ وبصوت مسموع.</div>'; return; }
+  T.upload = { buf, vo, segs };
+  renderUpload(T.kind === 'free' ? 'last' : 'first');
+}
+function renderUpload(tonicMode) {
+  const { buf, vo, segs } = T.upload;
+  const firstC = segs[0].c, lastC = segs[segs.length - 1].c, savedC = 1200 * Math.log2(S.qarar / 55);
+  let tonicAbs = tonicMode === 'first' ? firstC : tonicMode === 'last' ? lastC : foldNear(savedC, median(segs.map(s => s.c)) - 300);
+  const tonicHz = 55 * Math.pow(2, tonicAbs / 1200);
+  const voice = vo.map(p => ({ t: p.t, c: p.cAbs == null ? null : p.cAbs - tonicAbs, cAbs: p.cAbs }));
+  stopSession(true);
+  Chart.tol = TOL[S.tol];
+  if (T.kind === 'free') { Chart.setup(T.m, []); showFreeResult(voice, tonicHz, tonicMode); }
+  else {
+    const tg = curTargets(); const sg = segs.map(s => ({ ...s, c: s.c - tonicAbs }));
+    const map = alignTargets(tg, sg);
+    // ضع كل شريط على زمن المقطع المقابل له في تسجيلك
+    let lastEnd = 0; const placed = tg.map((n, i) => { const j = map[i]; if (j != null) { lastEnd = sg[j].t1; return { c: n.c, t0: sg[j].t0, t1: Math.max(sg[j].t1, sg[j].t0 + 0.2) }; } return { c: n.c, t0: lastEnd + 0.05, t1: lastEnd + 0.35, miss: true }; });
+    Chart.setup(T.m, placed);
+    const r = scoreTargets(placed, voice, TOL[S.tol]); placed.forEach(p => { if (p.miss) p.hit = 0; });
+    showScore(r);
+    $('#result').insertAdjacentHTML('beforeend', tonicPicker(tonicMode, tonicHz));
+  }
+  Chart.voice = voice; Chart.dur = buf.duration; Chart.overview = true; Chart.draw();
+  $('#result').insertAdjacentHTML('afterbegin', `<div class="row" style="margin-bottom:8px"><button class="btn pri" id="bReplay"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>شغّل تسجيلي مع اللوحة</button><button class="btn ghost" id="bOver">عرض كامل</button></div>`);
+  T.upload.voice = voice;
+}
+function tonicPicker(mode, hz) {
+  const o = [['first', 'أول نغمة في تسجيلي'], ['last', 'آخر نغمة'], ['saved', 'قراري المحفوظ']];
+  return `<div class="card small"><b>القرار المعتمد للتحليل:</b> ${AR_DIG(Math.round(hz))} هرتز<div class="row" style="margin-top:6px">${o.map(([k, l]) => `<button class="chip ${k === mode ? 'on' : ''}" data-tonic="${k}">${l}</button>`).join('')}</div></div>`;
+}
+function showFreeResult(voice, tonicHz, mode) {
+  const g = guessMaqam(voice.map(p => ({ ...p, cAbs: p.cAbs ?? (p.c == null ? null : p.c + 1200 * Math.log2(tonicHz / 55)) })), tonicHz);
+  // كم من وقتك على درجات المقام المختار
+  const ds = [...T.m.asc, ...(T.m.desc || [])].map(c => ((c % 1200) + 1200) % 1200);
+  const fr = voice.filter(p => p.c != null); const on = fr.filter(p => { const c = ((p.c % 1200) + 1200) % 1200; return ds.some(d => Math.min(Math.abs(c - d), 1200 - Math.abs(c - d)) <= TOL[S.tol]); }).length;
+  const pct = fr.length ? Math.round(on / fr.length * 100) : 0;
+  $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(pct)}٪</b><div><div style="font-weight:600">من وقتك كان على درجات ${esc(T.m.name)}</div><div class="small mute">بالنسبة إلى قرار ${AR_DIG(Math.round(tonicHz))} هرتز</div></div></div>
+  ${g.length ? `<p style="margin-top:10px"><b>أقرب المقامات لتسجيلك (تقدير تقريبي):</b></p><div class="row">${g.map((x, i) => `<button class="chip ${i ? '' : 'on'}" data-open="${x.m.id}">${esc(x.m.name)} · ${AR_DIG(Math.round(x.s * 100))}٪</button>`).join('')}</div><p class="small mute">التقدير مبني على الدرجات التي استعملتها فقط، وقد يخطئ بين المقامات المتقاربة أو إذا تغيّر القرار.</p>` : ''}</div>` + (mode ? tonicPicker(mode, tonicHz) : '');
+}
+function replayUpload() {
+  if (!T.upload) return; const ctx = AE.init(); stopSession(true);
+  const src = ctx.createBufferSource(); src.buffer = T.upload.buf; const bus = AE.bus(); src.connect(bus); const t0 = ctx.currentTime + 0.15; src.start(t0);
+  const s = { mode: 'replay', src, bus, t0, end: T.upload.buf.duration + 0.3 }; T.sess = s; Chart.overview = false; setBtns('busy');
+  const loop = () => { if (T.sess !== s) return; Chart.now = ctx.currentTime - t0; Chart.draw(); if (Chart.now > s.end) { stopSession(true); Chart.overview = true; Chart.draw(); return; } T.raf = requestAnimationFrame(loop); };
+  T.raf = requestAnimationFrame(loop);
+  $('#bReplay').lastChild.textContent = 'شغّل تسجيلي مع اللوحة';
+}
+
+/* ================= مدى الصوت والقرار ================= */
+function pctl(a, p) { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round((s.length - 1) * p)))]; }
+function rangeResult(vo) {
+  const hz = vo.filter(p => p.cAbs != null).map(p => 55 * Math.pow(2, p.cAbs / 1200));
+  const out = $('#rangeOut');
+  if (hz.length < 50) { out.innerHTML = '<div class="note v">التسجيل قصير أو غير واضح. سجّل ١٥–٣٠ ثانية بصوت مسموع.</div>'; return; }
+  const lo = pctl(hz, 0.05), mid = pctl(hz, 0.5), hi = pctl(hz, 0.95);
+  // القاعدة: الجواب في وسط مداك المريح، وجواب الجواب دون أعلى نغمة؛ ولا ينزل القرار عن أدنى نغمة مريحة
+  let q = Math.min(mid / 2, hi * 0.95 / 4); q = Math.max(q, lo * 1.06); q = Math.round(q * 10) / 10;
+  S.rangeHz = [Math.round(lo), Math.round(mid), Math.round(hi)];
+  const jj = q * 4 <= hi;
+  out.innerHTML = `<div class="card"><p>مداك المريح تقريباً: <b>${AR_DIG(Math.round(lo))}–${AR_DIG(Math.round(hi))} هرتز</b> (${hzName(lo)}–${hzName(hi)})، ووسطه ${AR_DIG(Math.round(mid))} هرتز.</p>
+   <p>القرار المقترح: <b>${AR_DIG(q)} هرتز</b>، فيكون الجواب ${AR_DIG(Math.round(q * 2))} هرتز ${jj ? 'وجواب الجواب ضمن مداك.' : '، وجواب الجواب فوق مداك الآن، وهذا طبيعي في البداية.'}</p>
+   <div class="row"><button class="btn" data-hear="${q}">اسمع هذا القرار</button><button class="btn pri" data-setq="${q}">اعتمده قراراً</button></div></div>`;
+  Store.save();
+}
+
+/* ================= المكتبة ================= */
+function ladderSVG(m) {
+  const asc = [...m.asc, ...(m.ext || [])], top = Math.max(1200, asc[asc.length - 1]);
+  const W = 360, H = 112, x = c => W - 14 - (c / top) * (W - 28);
+  const desc = (m.desc || []).filter(c => !asc.includes(c));
+  let s = `<svg class="ladder" viewBox="0 0 ${W} ${H}" role="img" aria-label="شكل مقام ${esc(m.name)}"><line x1="10" y1="44" x2="${W - 10}" y2="44" stroke="var(--rule)" stroke-width="2"/>`;
+  (m.ajnas || []).forEach((j, i) => { const b = x(asc[j.from] ?? 0), a = x(asc[Math.min(j.to, asc.length - 1)] ?? 1200), y = 78 + (i % 2) * 18; s += `<path d="M${a} ${y - 6}V${y}H${b}V${y - 6}" fill="none" stroke="var(--lap)" stroke-width="1.5"/><text x="${(a + b) / 2}" y="${y + 13}" text-anchor="middle" font-size="11" fill="var(--lap)">${esc(j.name)}</text>`; });
+  for (let i = 1; i < asc.length; i++) { const a = x(asc[i - 1]), b = x(asc[i]); s += `<text x="${(a + b) / 2}" y="30" text-anchor="middle" font-size="11" fill="var(--mute)">${stepWord(asc[i] - asc[i - 1])}</text>`; }
+  desc.forEach(c => { s += `<circle cx="${x(c)}" cy="44" r="5" fill="var(--card)" stroke="var(--ver)" stroke-width="1.6" stroke-dasharray="2 2"/>`; });
+  asc.forEach((c, i) => { const t = c % 1200 === 0, g = i === (m.ghammaz ?? 3); s += `<circle cx="${x(c)}" cy="44" r="${t || g ? 7 : 5.5}" fill="${t ? 'var(--lap)' : 'var(--card)'}" stroke="var(--lap)" stroke-width="2"/>`; });
+  return s + '</svg>';
+}
+function renderLib() {
+  $('#libList').innerHTML = D.families.map(f => {
+    const ms = D.maqamat.filter(m => m.fam === f.id);
+    return `<div class="fam"><h3>${esc(f.name)}</h3><span class="tag">${AR_DIG(ms.length)} ${ms.length > 2 ? 'مقامات' : 'مقام'}</span></div><div class="list">${ms.map(m => `<button class="item" data-open="${m.id}"><span class="ic">${esc(m.name.replace(/^ال/, '').slice(0, 1))}</span><span class="tx"><b>${esc(m.name)}</b><span>${m.main ? 'المقام الأصل' : 'فرع'} · ${esc((m.ajnas || []).map(j => j.name).join(' + '))}</span></span>${m.rare ? '<span class="tag">قليل في التلاوة</span>' : ''}</button>`).join('')}</div>`;
+  }).join('');
+}
+function openMaqam(id) {
+  const m = MQ[id]; if (!m) return; const par = m.parent ? MQ[m.parent] : null;
+  const kids = D.maqamat.filter(x => x.parent === m.id);
+  const degs = m.asc.map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join('');
+  const extra = (m.desc || []).filter(c => !m.asc.includes(c));
+  openSheet(`<div class="grab"></div><div class="between"><div><h2>${esc(m.name)}</h2><div class="row small mute" style="margin-top:4px"><span class="tag">${m.main ? 'مقام أصل' : 'فرع من ' + esc(par ? par.name : '')}</span><span>القرار النظري: ${esc(degName(m, 0))}</span></div></div><button class="x" data-close aria-label="إغلاق">×</button></div>
+   ${ladderSVG(m)}
+   <p class="small mute" style="margin:-4px 0 8px">الأرقام فوق الخط مسافات بالتون (¾ = ثلاثة أرباع تون). الدائرة الممتلئة القرار، والكبيرة الفارغة الغمّاز${extra.length ? '، والمنقّطة الحمراء درجة تظهر في النزول' : ''}.</p>
+   <div class="degs">${degs}</div>
+   ${extra.length ? `<p class="small" style="margin-top:6px">في النزول: ${extra.map(c => `<button class="chip" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}</button>`).join(' ')}</p>` : ''}
+   <div class="grid2" style="margin-top:12px"><button class="btn pri" data-playx="${m.id}:scale">▶ السلّم صعوداً ونزولاً</button><button class="btn" data-playx="${m.id}:sayr">▶ جملة السير</button><button class="btn" data-playx="${m.id}:jins1">▶ الجنس الأول</button><button class="btn voice" data-train="${m.id}">تدرّب عليه</button></div>
+   ${m.diff ? `<div class="note" style="margin-top:12px"><b>الفرق عن ${esc(par ? par.name : 'الأصل')}:</b> ${esc(m.diff)}</div>` : ''}
+   ${m.char ? `<h3 style="margin-top:14px">طابعه</h3><p>${esc(m.char)}</p>` : ''}
+   ${m.sayrText ? `<h3 style="margin-top:10px">سيره</h3><p>${esc(m.sayrText)}</p>` : ''}
+   ${(m.ajnas || []).length ? `<h3 style="margin-top:10px">أجناسه</h3><p>${m.ajnas.map(j => `<b>${esc(j.name)}</b> على ${esc(degName(m, m.asc[j.from]))}`).join('، ثم ')}.</p>` : ''}
+   ${m.note ? `<p class="small mute">${esc(m.note)}</p>` : ''}
+   ${kids.length ? `<h3 style="margin-top:10px">فروعه</h3><div class="row">${kids.map(k => `<button class="chip" data-open="${k.id}">${esc(k.name)}</button>`).join('')}</div>` : ''}
+   <p style="margin-top:14px"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent('مقام ' + m.name.replace(/^ال/, '') + ' تلاوة')}" target="_blank" rel="noopener">ابحث عن تلاوات بهذا المقام في يوتيوب ↗</a><br><span class="small mute">نتائج البحث غير مراجَعة؛ تأكّد من اسم المقام عند معلّم.</span></p>`);
+}
+function playPreview(id, kind) {
+  const m = MQ[id]; const ctx = AE.init(); AE.stopAll(); const tg = buildTargets(m, kind, 0.62);
+  AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(tg, S.qarar, ctx.currentTime + 0.6, 0.24);
+  const end = (tg.length ? tg[tg.length - 1].t1 : 1) + 1; clearTimeout(playPreview.h); playPreview.h = setTimeout(() => { AE.kill(bus); AE.droneOff(); }, end * 1000 + 600);
+}
+
+/* ================= الأذن ================= */
+const Q = { type: 'maqam', cur: null, pool: 'main' };
+const QT = [['maqam', 'ما المقام؟'], ['jins', 'ما الجنس؟'], ['pitch', 'أعلى أم أخفض؟'], ['branch', 'الأصل أم الفرع؟']];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; }
+function newQ() {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  let q;
+  if (Q.type === 'maqam') {
+    const pool = D.maqamat.filter(m => Q.pool === 'all' || m.main); const fc = Q.lesson && Q.lesson.focus && MQ[Q.lesson.focus]; const m = fc && Math.random() < 0.5 ? fc : pick(pool);
+    let others = shuffle(pool.filter(x => x !== m)).slice(0, 3); if (fc && m !== fc && !others.includes(fc)) others[0] = fc;
+    const opts = shuffle([m, ...others]);
+    q = { ask: 'استمع ثم اختر المقام', play: () => playPreview(m.id, Math.random() < 0.5 ? 'sayr' : 'scale'), opts: opts.map(x => [x.id, x.name]), ans: m.id, explain: `${m.name}: ${(m.ajnas || []).map(j => j.name).join(' + ')}` };
+  } else if (Q.type === 'jins') {
+    const j = pick(D.ajnas); const opts = shuffle([j, ...shuffle(D.ajnas.filter(x => x !== j)).slice(0, 3)]);
+    q = { ask: 'استمع إلى الجنس (صعوداً ونزولاً) ثم اختر اسمه', play: () => { const ctx = AE.init(); AE.stopAll(); const seq = [...j.c, ...j.c.slice(0, -1).reverse()]; AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(seq.map((c, i) => ({ c, t0: i * 0.6, t1: i * 0.6 + 0.6 })), S.qarar, ctx.currentTime + 0.5); setTimeout(() => { AE.kill(bus); AE.droneOff(); }, seq.length * 600 + 1400); }, opts: opts.map(x => [x.name, 'جنس ' + x.name]), ans: j.name, explain: `جنس ${j.name}: مسافاته ${j.c.slice(1).map((c, i) => stepWord(c - j.c[i])).join(' ثم ')} تون` };
+  } else if (Q.type === 'pitch') {
+    const base = pick([0, 200, 350, 500, 700]); const step = pick([100, 50, 50, 100, 25]); const dir = Math.random() < 0.5 ? 1 : -1;
+    q = { ask: `نغمتان: هل الثانية أعلى أم أخفض؟ (الفرق ${step === 100 ? 'نصف تون' : step === 50 ? 'ربع تون' : 'ثُمن تون، صعب'})`, play: () => { const ctx = AE.init(); AE.stopAll(); const bus = AE.seq([{ c: base, t0: 0, t1: 0.9 }, { c: base + dir * step, t0: 1.1, t1: 2 }], S.qarar, ctx.currentTime + 0.1); setTimeout(() => AE.kill(bus), 2600); }, opts: [['up', 'أعلى ↑'], ['down', 'أخفض ↓']], ans: dir > 0 ? 'up' : 'down', explain: 'ربع التون هو ما يميّز البياتي والرست والسيكاه والصبا عن غيرها.' };
+  } else {
+    const fams = D.maqamat.filter(m => m.main && D.maqamat.some(k => k.parent === m.id)); const par = pick(fams); const grp = [par, ...shuffle(D.maqamat.filter(k => k.parent === par.id)).slice(0, 3)]; const m = pick(grp);
+    q = { ask: `من عائلة ${par.name}: أيّ هذه تسمع؟`, play: () => playPreview(m.id, 'scale'), opts: shuffle(grp.slice()).map(x => [x.id, x.name]), ans: m.id, explain: m.diff || `${m.name}: ${(m.ajnas || []).map(j => j.name).join(' + ')}` };
+  }
+  Q.cur = q; renderQuiz(); setTimeout(() => q.play(), 150);
+}
+function renderQuiz(chosen) {
+  const q = Q.cur; const st = S.quiz;
+  $('#quizTypes').innerHTML = QT.map(([k, l]) => `<button class="chip ${k === Q.type ? 'on' : ''}" data-qt="${k}">${l}</button>`).join('') + (Q.type === 'maqam' ? `<button class="chip ${Q.pool === 'all' ? 'on' : ''}" data-pool>مع الفروع</button>` : '');
+  if (!q) { $('#quiz').innerHTML = `<p>اختر نوع التمرين ثم اضغط «ابدأ». النغمات تُعزف على قرارك (${AR_DIG(Math.round(S.qarar))} هرتز).</p><button class="btn pri" data-q="new">ابدأ</button>`; return; }
+  $('#quiz').innerHTML = `<div class="between"><b>${esc(q.ask)}</b><span class="small mute">${AR_DIG(st.r)}/${AR_DIG(st.n)}</span></div>
+   <div class="row" style="margin:10px 0"><button class="btn" data-q="again">▶ أعد الاستماع</button></div>
+   <div class="opts">${q.opts.map(([k, l]) => `<button class="opt ${chosen ? (k === q.ans ? 'right' : k === chosen ? 'wrong' : '') : ''}" data-ans="${esc(k)}" ${chosen ? 'disabled' : ''}>${esc(l)}</button>`).join('')}</div>
+   ${chosen ? `<p style="margin-top:10px">${chosen === q.ans ? '✓ أحسنت.' : '✗ ليس هذا.'} <span class="mute">${esc(q.explain)}</span></p><button class="btn pri" data-q="new">التالي</button>` : ''}`;
+}
+
+/* ================= الدروس ================= */
+function lessonList() { return D.lessons; }
+function stepDone(l, i) { return !!S.done[l.id + ':' + i]; }
+function lessonDone(l) { return l.steps.every((s, i) => s.optional || stepDone(l, i)); }
+function lessonOpen(idx) { const L = lessonList(); return idx === 0 || lessonDone(L[idx - 1]) || L[idx].free; }
+function renderLessons() {
+  const L = lessonList(); let done = 0, total = 0;
+  L.forEach(l => l.steps.forEach((s, i) => { if (!s.optional) { total++; if (stepDone(l, i)) done++; } }));
+  $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة`; $('#pathBar').style.width = (total ? done / total * 100 : 0) + '%';
+  $('#lessonList').innerHTML = L.map((l, i) => { const open = lessonOpen(i), fin = lessonDone(l); return `<button class="item ${fin ? 'done' : ''} ${open ? '' : 'lock'}" data-lesson="${i}"><span class="ic">${fin ? '✓' : AR_DIG(i + 1)}</span><span class="tx"><b>${esc(l.title)}</b><span>${esc(l.sub || '')}</span></span>${open ? '' : '<span class="tag">مقفل</span>'}</button>`; }).join('');
+}
+let pending = null;
+function openLesson(i) {
+  const l = lessonList()[i]; if (!lessonOpen(i)) { toast('أكمل الدرس السابق أولاً، أو افتحه من «المقامات» للاستماع.'); return; }
+  openSheet(`<div class="grab"></div><div class="between"><h2>${esc(l.title)}</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   ${l.intro ? `<p>${esc(l.intro)}</p>` : ''}
+   <div class="steps" style="margin-top:10px">${l.steps.map((s, k) => `<div class="step ${stepDone(l, k) ? 'done' : ''}"><span class="n">${stepDone(l, k) ? '✓' : AR_DIG(k + 1)}</span><div><b>${esc(s.t)}</b>${s.optional ? ' <span class="tag">اختياري</span>' : ''}<p class="small">${esc(s.d || '')}</p>
+   <div class="row">${stepAction(l, i, s, k)}<button class="chip" data-mark="${i}:${k}">${stepDone(l, k) ? 'إلغاء الإنجاز' : 'تمّ ✓'}</button></div>
+   ${s.a === 'range' ? '<div id="rangeOut" style="margin-top:8px"></div>' : ''}</div></div>`).join('')}</div>
+   ${l.tip ? `<div class="note" style="margin-top:12px">${esc(l.tip)}</div>` : ''}`);
+}
+function stepAction(l, i, s, k) {
+  const ref = `${i}:${k}`;
+  switch (s.a) {
+    case 'open': return `<button class="btn" data-open="${s.m}">افتح ${esc(MQ[s.m]?.name || '')}</button>`;
+    case 'listen': return `<button class="btn pri" data-playx="${s.m}:${s.ex || 'scale'}">▶ استمع</button>`;
+    case 'train': return `<button class="btn voice" data-ltrain="${ref}">تدرّب (النجاح ${AR_DIG(s.pass || 60)}٪)</button>`;
+    case 'quiz': return `<button class="btn" data-lquiz="${ref}">اختبر أذنك</button>`;
+    case 'branches': return D.maqamat.filter(x => x.parent === s.m).map(x => `<button class="chip" data-open="${x.id}">${esc(x.name)}</button>`).join('');
+    case 'range': return `<button class="btn voice" data-rangelive>ابدأ الاختبار (١٥ ثانية)</button>`;
+    case 'concept': return (s.play || []).map(p => `<button class="btn" data-ping="${p[0]}" data-ping2="${p[1] ?? ''}">${esc(p[2])}</button>`).join('');
+    default: return '';
+  }
+}
+function lessonProgress(pct) {
+  if (!pending) return; const l = lessonList()[pending.i], s = l.steps[pending.k];
+  if (T.m.id === s.m && T.kind === s.ex && pct >= (s.pass || 60)) { S.done[l.id + ':' + pending.k] = true; toast('أحسنت! أُنجزت خطوة «' + s.t + '» في ' + l.title); pending = null; renderLessons(); Store.save(); }
+}
+
+/* ================= الورقة السفلية والإعدادات ================= */
+function openSheet(html) { $('#pane').innerHTML = html; $('#sheet').classList.add('on'); $('#pane').scrollTop = 0; }
+function closeSheet() { $('#sheet').classList.remove('on'); }
+function openSettings() {
+  openSheet(`<div class="grab"></div><div class="between"><h2>صوتك والإعدادات</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <div class="card"><b>القرار (نغمة البداية لكل المقامات)</b>
+   <div class="between" style="margin-top:6px"><button class="btn" data-qstep="-50">−¼</button><div style="text-align:center"><div style="font-family:Amiri,serif;font-size:32px" id="qVal">${AR_DIG(Math.round(S.qarar))}</div><div class="small mute">هرتز · ${hzName(S.qarar)}</div></div><button class="btn" data-qstep="50">+¼</button></div>
+   <input type="range" id="qRange" min="${Math.round(1200 * Math.log2(70 / 55))}" max="${Math.round(1200 * Math.log2(440 / 55))}" step="50" value="${Math.round(1200 * Math.log2(S.qarar / 55))}" aria-label="القرار">
+   <div class="row"><button class="btn" data-hear="${S.qarar}">اسمع القرار</button><button class="chip" data-preset="110">رجل منخفض</button><button class="chip" data-preset="147">رجل متوسط</button><button class="chip" data-preset="220">امرأة منخفض</button><button class="chip" data-preset="294">امرأة متوسط</button></div>
+   <p class="small mute">لا تعرف قرارك؟ افتح الدرس الأول «صوتك وقرارك» في الدروس.</p></div>
+  <div class="card"><b>دقة التقييم</b><div class="row" style="margin-top:6px">${[['beg', 'مبتدئ ±٣٥ سنت'], ['mid', 'متوسط ±٢٢'], ['adv', 'متقدم ±١٤']].map(([k, l]) => `<button class="chip ${S.tol === k ? 'on' : ''}" data-tol="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card"><b>صوت الآلة</b><div class="row" style="margin-top:6px">${[['ney', 'ناي'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div></div>
+  <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p></details>
+  <button class="btn ghost" data-reset>مسح تقدّمي</button>`);
+}
+function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#qText').textContent = 'القرار ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'; const v = $('#qVal'); if (v) v.textContent = AR_DIG(Math.round(S.qarar)); Store.save(); }
+
+/* ================= التنقّل والأحداث ================= */
+function go(v) { document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
+function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
+  const d = b.dataset;
+  if (b.closest('#tabs')) return go(d.v);
+  if ('close' in d) return closeSheet();
+  if (d.open) return openMaqam(d.open);
+  if (d.ping) { AE.init(); AE.ping(+d.ping); if (d.ping2) setTimeout(() => AE.ping(+d.ping2), 1000); return; }
+  if (d.playx) { const [id, k] = d.playx.split(':'); return playPreview(id, k); }
+  if (d.train) { closeSheet(); go('train'); return setTrain(d.train, 'scale'); }
+  if (d.lesson) return openLesson(+d.lesson);
+  if ('rangelive' in d) return rangeLive();
+  if (d.mark) { const [i, k] = d.mark.split(':').map(Number); const l = lessonList()[i]; const key = l.id + ':' + k; S.done[key] = !S.done[key]; Store.save(); renderLessons(); return openLesson(i); }
+  if (d.ltrain) { const [i, k] = d.ltrain.split(':').map(Number); const s = lessonList()[i].steps[k]; pending = { i, k }; closeSheet(); go('train'); return setTrain(s.m, s.ex); }
+  if (d.lquiz) { const [i, k] = d.ltrain ? [] : d.lquiz.split(':').map(Number); const s = lessonList()[i].steps[k]; closeSheet(); go('ear'); Q.type = s.qt || 'maqam'; Q.pool = s.pool || 'main'; Q.lesson = { i, k, need: 4, got: 0, n: 0, focus: lessonList()[i].focus }; return newQ(); }
+  if (d.qt) { Q.type = d.qt; Q.cur = null; return renderQuiz(); }
+  if ('pool' in d) { Q.pool = Q.pool === 'all' ? 'main' : 'all'; Q.cur = null; return renderQuiz(); }
+  if (d.q === 'new') return newQ();
+  if (d.q === 'again') return Q.cur && Q.cur.play();
+  if (d.ans) { const ok = d.ans === Q.cur.ans; S.quiz.n++; if (ok) S.quiz.r++; if (Q.lesson) { Q.lesson.n++; if (ok) Q.lesson.got++; if (Q.lesson.got >= Q.lesson.need) { const l = lessonList()[Q.lesson.i]; S.done[l.id + ':' + Q.lesson.k] = true; toast('أحسنت! نجحت في اختبار الأذن لدرس ' + l.title); Q.lesson = null; renderLessons(); } } Store.save(); renderQuiz(d.ans); if (!ok) setTimeout(() => Q.cur.play(), 300); return; }
+  if (d.speed) { S.speed = +d.speed; Store.save(); renderAll(); return; }
+  if (d.tonic) return renderUpload(d.tonic);
+  if (b.id === 'bReplay') return replayUpload();
+  if (b.id === 'bOver') { stopSession(true); Chart.overview = true; return Chart.draw(); }
+  if (b.id === 'bListen') { if (T.sess && T.sess.mode === 'listen') return stopSession(true); return startPlayback('listen'); }
+  if (b.id === 'bLive') { if (T.sess && T.sess.mode === 'live') return stopSession(); return startLive(); }
+  if (b.id === 'qChip') return openSettings();
+  if (d.qstep) { setQarar(S.qarar * Math.pow(2, +d.qstep / 1200)); const r = $('#qRange'); if (r) r.value = Math.round(1200 * Math.log2(S.qarar / 55)); AE.init(); AE.ping(0, 0.7); return; }
+  if (d.preset) { setQarar(+d.preset); return openSettings(); }
+  if (d.hear) { AE.init(); const bus = AE.bus(); AE.note(+d.hear, AE.ctx.currentTime + 0.02, 1.4, bus); setTimeout(() => AE.kill(bus), 2000); return; }
+  if (d.setq) { setQarar(+d.setq); toast('اعتُمد القرار ' + AR_DIG(Math.round(+d.setq)) + ' هرتز لكل المقامات'); const l = lessonList()[0]; S.done[l.id + ':' + l.steps.findIndex(s => s.a === 'range')] = true; Store.save(); renderAll(); return; }
+  if (d.tol) { S.tol = d.tol; Store.save(); return openSettings(); }
+  if (d.inst) { S.inst = d.inst; Store.save(); return openSettings(); }
+  if ('reset' in d) { S.done = {}; S.best = {}; S.quiz = { r: 0, n: 0 }; Store.save(); renderAll(); closeSheet(); return toast('مُسح التقدّم'); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'qRange') setQarar(55 * Math.pow(2, +e.target.value / 1200)); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'tMaqam') return setTrain(t.value);
+  if (t.id === 'tEx') return setTrain(null, t.value);
+  if (t.id === 'fUp' && t.files[0]) { closeSheet(); analyseFile(t.files[0]); t.value = ''; return; }
+  if (t.id === 'fRange' && t.files[0]) { analyseFile(t.files[0], 'range'); t.value = ''; return; }
+});
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+/* ================= البدء ================= */
+$('#tMaqam').innerHTML = D.families.map(f => `<optgroup label="${esc(f.name)}">${D.maqamat.filter(m => m.fam === f.id).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+$('#tEx').innerHTML = EX.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+Store.load(); T.m = D.maqamat[0]; Chart.init(); renderAll(); setTrain(D.maqamat[0].id, 'scale');
+const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].includes(start) ? start : 'lessons');
+Store.remote();
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
+}
+</script>
+</body>
+</html>
