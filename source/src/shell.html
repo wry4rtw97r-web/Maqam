@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مدرّب المقامات</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="المقامات">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f4aa8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>/* ٦٫٣: جمع الأخطاء من أول لحظة لتقرير «فحص جهازي» */window.__errs=[];window.onerror=function(m,f,l,c,e){try{__errs.push((String(m)+' @'+String(f||'').split('/').pop()+':'+(l||0)+':'+(c||0)).slice(0,240));if(__errs.length>40)__errs.shift()}catch(x){}};addEventListener('unhandledrejection',function(ev){try{var r=ev.reason;__errs.push(('unhandledrejection: '+(r&&r.name?r.name+' ':'')+(r&&r.message?r.message:String(r))).slice(0,240));if(__errs.length>40)__errs.shift()}catch(x){}});</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: هادئ ومركّز، كدفتر تدريب عند شيخ المقامات؛ لا زخرفة زائدة.
+IDEA: مسطرة المقام: أسطر مرسومة لدرجات المقام كسطور صفحة مسطّرة، والصوت خطّ حبر يُكتب عليها.
+PICTURE: لوحة التدريب الحيّة: سطور الدرجات بأسمائها، وأشرطة المقام باللازوردي، وخطّ صوتك بالحبر القرمزي.
+COLOUR and TYPE: ورق أبيض، حبر داكن، لازوردي للمقام، قرمزي لصوتك؛ أميري للعناوين و IBM Plex Sans Arabic للواجهة.
+LAYOUT: هيكل تطبيق للجوال: رأس صغير، محتوى، شريط تبويب سفلي؛ اللوحة أول ما يُرى في التدريب.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#fdfcf8,#0d1220);--card:light-dark(#ffffff,#151b2c);--wash:light-dark(#eef2fb,#18213a);
+--ink:light-dark(#1d1b17,#ebe7dd);--mute:light-dark(#6a665d,#a3a6b3);--rule:light-dark(#e2ded3,#263049);
+--lap:light-dark(#1f4aa8,#8fb0ff);--lap2:light-dark(#c9d6f3,#2c3d6b);--ver:light-dark(#d23d22,#ff6b4f);--ver2:light-dark(#f7d5cc,#4a2220);
+--ok:light-dark(#1f4aa8,#8fb0ff);--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(20,30,60,.06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,"Segoe UI",Tahoma,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Amiri,"Noto Naskh Arabic",serif;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:30px}h2{font-size:24px}h3{font-size:19px}
+p{margin:.4em 0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lap);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.top h1{font-size:24px;flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid var(--rule);background:var(--card);font-size:14px;white-space:nowrap}
+.chip.on{background:var(--lap);color:var(--bg);border-color:var(--lap)}
+main{padding:14px 16px calc(96px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+nav.tabs{position:fixed;inset-inline:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;background:none;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--mute)}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--lap);font-weight:600}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:14px;box-shadow:var(--shadow);margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{min-height:46px;padding:8px 16px;border-radius:12px;border:1px solid var(--rule);background:var(--card);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--lap);border-color:var(--lap);color:var(--bg)}
+.btn.voice{background:var(--ver);border-color:var(--ver);color:#fff}
+.btn.ghost{background:none}
+.btn:disabled{opacity:.45}
+.btn svg{width:20px;height:20px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mute{color:var(--mute)}.small{font-size:13px}
+select{min-height:46px;border-radius:12px;border:1px solid var(--rule);background:var(--card);padding:6px 10px;font-size:16px;width:100%}
+label.tog{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+label.tog input{width:22px;height:22px;accent-color:var(--lap)}
+input[type=range]{width:100%;accent-color:var(--lap);height:32px}
+.fig{position:relative;height:clamp(270px,48vh,440px);border-radius:16px;overflow:hidden;background:var(--card);border:1px solid var(--rule);margin:10px 0}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.fig .over{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:Amiri,serif;font-size:72px;color:var(--lap)}
+.hint{position:absolute;top:10px;inset-inline-end:12px;background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:10px;padding:4px 10px;font-size:14px;font-weight:600}
+.score{display:flex;gap:12px;align-items:baseline}
+.score b{font-family:Amiri,serif;font-size:46px;line-height:1;color:var(--ver)}
+.degs{display:flex;flex-wrap:wrap;gap:6px}
+.deg{min-width:64px;min-height:56px;border-radius:12px;border:1px solid var(--rule);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px;font-size:14px;line-height:1.2}
+.deg small{font-size:12px;color:var(--mute)}
+.deg.t{border-color:var(--lap);box-shadow:inset 0 0 0 1px var(--lap)}
+.deg.g{border-style:dashed;border-color:var(--lap)}
+.deg.play{background:var(--lap);color:var(--bg);transform:scale(1.06);transition:transform .12s}.deg.play small{color:inherit}
+.btn.playing{box-shadow:0 0 0 3px var(--ver)}
+.ladder{width:100%;height:120px;display:block}
+.list{display:grid;gap:8px}
+.item{display:flex;align-items:center;gap:12px;width:100%;text-align:start;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid var(--rule);background:var(--card)}
+.item .ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--wash);color:var(--lap);font-family:Amiri,serif;font-size:20px;font-weight:700}
+.item.done .ic{background:var(--lap);color:var(--bg)}
+.item.lock{opacity:.55}
+.item .tx{flex:1}
+.item .tx b{display:block;font-size:16px}
+.item .tx span{font-size:13px;color:var(--mute)}
+.fam{margin:18px 0 8px;display:flex;align-items:baseline;gap:8px}
+.fam h3{font-size:21px}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--wash);color:var(--lap);white-space:nowrap}
+.tag.v{background:var(--ver2);color:var(--ver)}
+.sheet{position:fixed;inset:0;z-index:10;display:none;background:rgba(10,14,25,.45)}
+.sheet.on{display:block}
+.sheet .pane{position:absolute;inset-inline:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--rule);margin:0 auto 10px}
+.x{min-width:44px;min-height:44px;border:0;background:none;font-size:26px;line-height:1}
+.opts{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.opt{min-height:56px;border-radius:14px;border:1px solid var(--rule);background:var(--card);font-size:17px;font-weight:600}
+.opt.right{background:var(--lap);color:var(--bg);border-color:var(--lap)}
+.opt.wrong{background:var(--ver2);color:var(--ver);border-color:var(--ver)}
+.steps{counter-reset:s;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start}
+.step .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--wash);color:var(--lap);font-weight:700}
+.step.done .n{background:var(--lap);color:var(--bg)}
+.bar{height:10px;border-radius:5px;background:var(--wash);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--lap);width:0}
+.toast{position:fixed;inset-inline:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:12;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:15px;display:none}
+.toast.on{display:block}
+.note{border-inline-start:4px solid var(--lap);background:var(--wash);border-radius:10px;padding:10px 12px;font-size:15px}
+.note.v{border-color:var(--ver);background:var(--ver2)}
+.devs{display:grid;gap:6px;margin-top:8px}
+.dev{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}
+.dev .track{position:relative;height:14px;border-radius:7px;background:var(--wash)}
+.dev .track::after{content:"";position:absolute;inset-block:0;inset-inline-start:50%;width:2px;background:var(--lap)}
+.dev .track i{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;background:var(--ver);transform:translateX(50%)}
+.dev .v{text-align:left;direction:ltr;white-space:nowrap}
+a{color:var(--lap)}
+.grow{flex:1}
+.tuner{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:10px 12px;margin:0 0 10px}
+.tun-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:13px;color:var(--mute)}
+.tun-row b{display:block;font-family:Amiri,serif;font-size:24px;line-height:1.2;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tun-bar{position:relative;height:18px;margin-top:8px;border-radius:9px;background:linear-gradient(90deg,var(--ver2),var(--wash) 38%,var(--lap2) 50%,var(--wash) 62%,var(--ver2))}
+.tun-bar .z{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--lap)}
+.tun-bar i{position:absolute;top:-4px;width:6px;height:26px;border-radius:3px;background:var(--ver);left:calc(50% - 3px);transition:left .08s linear}
+.tun-lab{display:flex;justify-content:space-between;margin-top:2px}
+.chip.pain{border-color:var(--ver);color:var(--ver);font-weight:600}
+.badges{position:absolute;bottom:8px;inset-inline-end:76px;display:flex;gap:6px;pointer-events:none}
+.src{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.5}
+.axes{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule)}
+.axes h3{font-size:18px;margin-bottom:4px}
+.axes .unm{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--wash);color:var(--ink)}
+.evs{margin:4px 0;padding-inline-start:20px}
+.note.madd{margin-top:8px}
+ul.hl{margin:6px 0;padding-inline-start:22px}
+ol.wu{margin:6px 0 10px;padding-inline-start:22px;font-size:14px}
+ol.wu li{display:flex;justify-content:space-between;gap:8px}
+ol.wu li.on{font-weight:700;color:var(--lap)}ol.wu li.done{color:var(--mute);text-decoration:line-through}
+details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.btn.big{min-height:62px;font-size:19px;border-radius:16px;padding:8px 14px}
+.btn.big svg{width:24px;height:24px}
+.bigbtns{margin-top:2px}
+details.opts{padding:4px 14px 10px;margin-top:12px}
+details.opts summary{font-size:17px;gap:8px}
+details.opts summary::after{content:"▾";margin-inline-start:auto;color:var(--mute)}
+details.opts[open] summary::after{content:"▴"}
+details.opts>.note{margin:4px 0 8px}
+.trtop{margin-bottom:8px}
+.diagLink{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 12px;padding:8px 12px;border-radius:14px;border:1px dashed var(--lap);background:var(--wash);color:var(--ink);text-align:start;font-size:15px}
+.diagLink b{color:var(--lap)}.diagLink .grow{flex:1}
+.dgs{border:1px solid var(--rule);border-radius:14px;padding:10px 12px;margin:0 0 8px;background:var(--card)}
+.dgs.on{border-color:var(--lap);box-shadow:inset 0 0 0 1px var(--lap)}
+.dgb{flex:none;min-width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--wash);color:var(--lap)}
+.dgb.ok{background:var(--lap);color:var(--bg)}.dgb.bad{background:var(--ver);color:#fff}.dgb.warn{background:var(--ver2);color:var(--ver)}
+.dglive{text-align:center;padding:6px 0}
+.dgbig{font-family:Amiri,serif;font-size:40px;line-height:1.2;color:var(--ver)}
+#dgReport{display:block;width:100%;margin-top:4px;padding:8px;border-radius:10px;border:1px solid var(--rule);background:var(--wash);color:var(--ink);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;resize:vertical}
+#micMsg{margin:0 0 8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>مدرّب المقامات</h1>
+  <button class="chip" id="qChip" aria-label="القرار والإعدادات"><span id="qText">القرار</span></button>
+</header>
+<main>
+  <!-- الدروس -->
+  <section class="view" id="v-lessons">
+    <button class="diagLink" data-diag><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--lap)" stroke-width="1.8" aria-hidden="true" style="flex:none"><path d="M12 3a4 4 0 0 0-4 4v4a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path d="M19 4l2-2M21 7h2" stroke-linecap="round"/></svg><span class="grow"><b>فحص جهازي</b><br><span class="small mute">هل يعمل الصوت والميكروفون وتلاوات القرّاء في جوالك؟</span></span><span aria-hidden="true">←</span></button>
+    <div class="card"><div class="between"><div><h2>مسار المبتدئ</h2><p class="mute small" id="pathSum"></p></div></div><div class="bar" style="margin-top:8px"><i id="pathBar"></i></div></div>
+    <div class="note" id="startGuide" style="margin-bottom:12px"><b>ابدأ من هنا:</b> ١) الدرس الأول يفحص جوالك ويضبط الأداة على طبقة صوتك. ٢) في كل مقام: «اسمع» أولاً، ثم «ابدأ» واقرأ مع الأشرطة. ٣) استعمل سماعة أذن، وارفع صوت الجوال.</div>
+    <div class="list" id="lessonList"></div>
+  </section>
+  <!-- المقامات -->
+  <section class="view" id="v-lib">
+    <h2>المقامات وفروعها</h2>
+    <p class="mute small">اضغط على أي مقام لتسمعه وترى شكله وأجناسه.</p>
+    <div id="libList"></div>
+  </section>
+  <!-- التدريب -->
+  <section class="view" id="v-train">
+    <div class="row trtop"><button class="chip on" data-src="ex">تمارين المقام</button><button class="chip" data-src="qari">قلّد القارئ</button><span class="grow"></span><button class="chip" data-warm="short">إحماء</button><button class="chip pain" id="bPain" data-pain>ألم/بحة</button></div>
+    <div class="grid2" id="exBox">
+      <select id="tMaqam" aria-label="المقام"></select>
+      <select id="tEx" aria-label="التمرين"></select>
+    </div>
+    <div id="qariBox" hidden>
+      <div class="grid2"><select id="qReciter" aria-label="القارئ"></select><select id="qSurah" aria-label="السورة"></select></div>
+      <div class="grid2" style="margin-top:8px"><select id="qAyah" aria-label="الآية"></select><span></span></div>
+      <p id="ayahText" style="font-family:Amiri,serif;font-size:24px;line-height:1.9;text-align:center;margin:10px 0 0"></p>
+    </div>
+    <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint" id="hint" hidden></div><div class="over" id="count"></div><div class="badges"><span class="tag v" id="bApprox" hidden title="أعاد المتصفح إلغاء الصدى أو كبت الضجيج أو الكسب التلقائي مفعّلاً">قياس تقريبي</span><span class="tag v" id="bUnrel" hidden title="فحص الميكروفون: هبط المستوى أكثر من ٣ ديسيبل">القياس غير موثوق</span></div></div>
+    <div class="tuner" id="tuner" hidden><div class="tun-row"><span>المطلوب<b id="tuT">—</b></span><span>أنت<b id="tuU">—</b></span><span>الفرق<b id="tuC" dir="ltr">—</b></span></div><div class="tun-bar" dir="ltr"><span class="z"></span><i id="tuN"></i></div><div class="tun-lab small mute" dir="ltr"><span>−١٠٠</span><span>٠</span><span>+١٠٠</span></div></div>
+    <p class="small" id="earNote" hidden style="color:var(--ver);margin:0 0 8px">استعمل سماعة أذن: صوت النغمة من مكبّر الجوال قد يُحسب صوتاً لك.</p>
+    <p class="note v small" id="micMsg" role="status" hidden></p>
+    <div class="grid2 bigbtns">
+      <button class="btn pri big" id="bListen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>اسمع</button>
+      <button class="btn voice big" id="bLive"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>ابدأ</button>
+    </div>
+    <input type="file" id="fUp" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.mp4,.mov,.webm" hidden>
+    <div id="result"></div>
+    <details class="card opts" id="trainOpts"><summary>خيارات</summary>
+      <div class="note small" id="trainNote"></div>
+      <label class="tog"><input type="checkbox" id="oGuide">النغمة المرشدة أثناء «ابدأ» (مع سماعة أذن)</label>
+      <label class="tog"><input type="checkbox" id="oDrone" checked>نغمة القرار الثابتة (منخفضة أثناء «ابدأ»)</label>
+      <label class="tog" id="oFollowL"><input type="checkbox" id="oFollow" checked>انتظرني حتى أصيب الدرجة</label>
+      <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
+      <div id="rvTrain" style="margin-top:8px"></div>
+    </details>
+  </section>
+  <!-- الأذن -->
+  <section class="view" id="v-ear">
+    <h2>تدريب الأذن</h2>
+    <div class="row" id="quizTypes" style="margin:10px 0"></div>
+    <div class="card" id="quiz"></div>
+  </section>
+</main>
+<nav class="tabs" id="tabs">
+  <button data-v="lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-5a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h5z"/></svg>الدروس</button>
+  <button data-v="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18h16M4 13h16M4 8h16M8 8v10M16 4v14"/></svg>المقامات</button>
+  <button data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17c3-6 5-6 7-2s4 4 6-3 3-4 5-1"/></svg>التدريب</button>
+  <button data-v="ear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0"/><path d="M10 9a2 2 0 0 1 4 0"/></svg>الأذن</button>
+</nav>
+<div class="sheet" id="sheet"><div class="pane" id="pane"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<!--DATA-->
+<!--APP-->
+</body>
+</html>

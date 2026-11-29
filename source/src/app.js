@@ -1,0 +1,1890 @@
+{
+/* ================= أدوات عامة ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const D = window.MAQAM_DATA; const VERSION = '٦٫٣ — ٣٠ نوفمبر';
+const IS_LOCAL = location.hostname === 'localhost';
+const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
+const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
+const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ================= الحالة والحفظ ================= */
+const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'voice', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
+  healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, vrms: 0, lv: 0 };
+const TOL = { beg: 35, mid: 22, adv: 14 };
+const Store = {
+  ref: null, busy: false, t: 0,
+  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } if (S.inst === 'ney') S.inst = 'voice'; if (!Array.isArray(S.days)) S.days = []; fixState(); },
+  async remote() {
+    try {
+      if (!window.claude || typeof window.claude.use !== 'function') return;
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id(); if (!id) return;
+      this.ref = db.doc('data/users/' + id + '/progress');
+      const snap = await Promise.race([this.ref.get(), sleep(10000).then(() => null)]);
+      if (snap && snap.exists) { const d = snap.data(); if (d && typeof d === 'object') { Object.assign(S, JSON.parse(JSON.stringify(d))); if (!d.lv) S.lv = 0; fixState(); renderAll(); } }
+    } catch (e) { this.ref = null; }
+  },
+  save() {
+    clearTimeout(this.t);
+    this.t = setTimeout(async () => {
+      const body = JSON.parse(JSON.stringify(S));
+      try { localStorage.setItem('maqam-trainer-v1', JSON.stringify(body)); } catch (e) { }
+      if (this.ref && !this.busy) { this.busy = true; try { await this.ref.set(body); } catch (e) { } this.busy = false; }
+    }, 1200);
+  }
+};
+
+function fixState() {
+  // ٦٫٣: أُضيفت «فحص جهازي» خطوةً أولى في الدرس الأول، فتُزاح خطوات تقدّمه المحفوظة بواحدة
+  if (!S.lv) { const d = S.done && typeof S.done === 'object' ? S.done : (S.done = {}); const old = [0, 1, 2, 3].map(i => d['voice:' + i]); [0, 1, 2, 3].forEach(i => delete d['voice:' + i]); old.forEach((v, i) => { if (v) d['voice:' + (i + 1)] = v; }); S.lv = 2; }
+  if (!S.voiced || typeof S.voiced !== 'object') S.voiced = { day: '', sec: 0, cool: '' }; if (!S.maddCal || typeof S.maddCal !== 'object') S.maddCal = {}; if (!S.vis || typeof S.vis !== 'object') S.vis = {}; }
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+const GRADE = { 'ي': 'يقين', 'ط': 'اطمئنان', 'ظ': 'ظن' };
+// وسم المصدر والدرجة بجانب كل دعوى (ب١٠)
+const citeTag = c => c && c.src ? `<span class="src">المصدر: ${esc(c.src)}، ${esc(GRADE[c.grade] || c.grade)}</span>` : '';
+// جدول المدود وعبارة المشافهة: في كل شاشة تذكر المدّ (ب١٠)
+const maddNote = () => `<div class="note small madd" data-madd>${esc(D.madd.note)}${citeTag(D.madd.cite)}</div>`;
+const fmt1 = x => AR_DIG((Math.round(x * 10) / 10).toFixed(1)).replace('.', '٫');
+const fmt2 = x => AR_DIG((Math.round(x * 100) / 100).toFixed(2)).replace('.', '٫');
+const sgn = x => (x > 0 ? '+' : x < 0 ? '−' : '') + AR_DIG(Math.abs(Math.round(x)));
+
+/* ================= الأسماء والدرجات ================= */
+function noteName(abs) { // abs: cents from راست
+  const n = D.notes[String(Math.round(abs / 25) * 25)];
+  return n || '';
+}
+function westName(abs) {
+  const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const r = Math.round(abs / 50) * 50; const oct = Math.floor(r / 1200) + 4; const w = ((r % 1200) + 1200) % 1200;
+  if (w % 100 === 0) return names[w / 100] + oct;
+  const up = names[((w + 50) / 100) % 12]; return up.replace('♭', '') + '½♭' + oct;
+}
+function degName(m, c) { return noteName(m.tonicAbs + c); }
+function hzName(hz) { const abs = Math.round(1200 * Math.log2(hz / 261.6256) / 100) * 100; return westName(abs); }
+const stepWord = c => ({ 50: '¼', 100: '½', 150: '¾', 200: '١', 250: '١¼', 300: '١½', 350: '١¾', 400: '٢' }[Math.round(c / 50) * 50] || AR_DIG((c / 200).toFixed(2)));
+
+/* ================= محرّك الصوت ================= */
+const AE = {
+  ctx: null, out: null, buses: new Set(), droneBus: null, gen: 0, bad: false, hold: false, log: [],
+  // ٦٫٣: يُبنى السياق من جديد إن أوقفه iOS (interrupted/suspended) ولم يُستأنف
+  build() {
+    const C = window.AudioContext || window.webkitAudioContext;
+    const ctx = new C({ latencyHint: 'interactive' }); this.ctx = ctx; this.gen++; this.bad = false;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
+    this.out = ctx.createGain(); this.out.gain.value = 0.9; this.out.connect(comp); comp.connect(ctx.destination);
+    this.outAn = ctx.createAnalyser(); this.outAn.fftSize = 1024; comp.connect(this.outAn); this.outBuf = new Float32Array(1024); // مستوى ما يُعزف الآن
+    this.buses = new Set(); this.droneBus = null; this._noise = null; try { RV.cache.clear(); } catch (e) { }
+    ctx.onstatechange = () => this.changed(ctx);
+    this.note_('build ' + ctx.sampleRate);
+  },
+  note_(s) { this.log.push(Math.round(performance.now()) + 'ms ' + s); if (this.log.length > 30) this.log.shift(); },
+  init() {
+    if (!this.ctx) { this.build(); setSession(); this.unlock(); }
+    else if (this.ctx.state === 'closed' || (this.bad && MIC.all.size === 0)) this.recreate();
+    this.hold = false;
+    if (this.ctx.state !== 'running') this.resume();
+    if (MIC.all.size === 0) this.silOn();
+    return this.ctx;
+  },
+  // استئناف؛ وإن لم يعمل خلال ١٫٢ ث والصفحة ظاهرة عُلِّم السياق «معطوباً» فيُبنى من جديد عند أول لمسة
+  resume() {
+    const c = this.ctx; if (!c || c.state === 'running' || c.state === 'closed') return;
+    try { const p = c.resume(); if (p && p.catch) p.catch(() => { if (this.ctx === c) this.bad = true; }); } catch (e) { this.bad = true; }
+    clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.ctx === c && c.state !== 'running' && !document.hidden && !this.hold) { this.bad = true; this.note_('resume failed: ' + c.state); } }, 1200);
+  },
+  recreate() {
+    const old = this.ctx; this.note_('recreate (was ' + (old && old.state) + ')');
+    if (T.sess) stopSession(true);
+    try { if (old && old.state !== 'closed') old.close(); } catch (e) { }
+    this.build(); this.resume();
+  },
+  changed(c) {
+    if (c !== this.ctx) return; this.note_('state ' + c.state);
+    if (c.state === 'running') { this.bad = false; return; }
+    if (c.state === 'closed' || this.hold || document.hidden) return;
+    // iOS: «interrupted» (اتصال، Siri، تطبيق آخر) أو «suspended» بلا طلب منا
+    if (T.sess && T.sess.mode !== 'replay') toast('انقطع الصوت من الجهاز. اضغط أي زر ليعود، ثم «ابدأ» من جديد.', 5000);
+    this.resume();
+  },
+  // يُستدعى مع كل لمسة، وعند العودة إلى الصفحة
+  wake() { if (!this.ctx || this.hold) return; if (this.ctx.state === 'closed' || (this.bad && MIC.all.size === 0 && !T.sess)) return this.recreate(); this.resume(); if (MIC.all.size === 0 && !document.hidden) this.silOn(); },
+  unlock() {
+    try {
+      const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+      const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true; a.setAttribute('playsinline', ''); this.sil = a; this.silOn();
+    } catch (e) { }
+  },
+  // حلقة <audio> الصامتة (تُبقي صوت iOS على «تشغيل» مع زر الصامت): تتوقف ما دام الميكروفون مفتوحاً
+  silOn() { const a = this.sil; if (!a || MIC.all.size || this.hold) return; try { if (a.paused) a.play().catch(() => { }); } catch (e) { } },
+  silOff() { try { if (this.sil) this.sil.pause(); } catch (e) { } },
+  bus() { const g = this.ctx.createGain(); g.connect(this.out); this.buses.add(g); return g; },
+  kill(g, fade = 0.06) { if (!g) return; const t = this.ctx.currentTime; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); } catch (e) { } setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fade * 1000 + 120); this.buses.delete(g); },
+  stopAll() { for (const g of [...this.buses]) this.kill(g); this.droneOff(); },
+  noise() { if (this._noise) return this._noise; const n = this.ctx.sampleRate; const b = this.ctx.createBuffer(1, n, n); const d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (this._noise = b); },
+  // نغمة واحدة
+  note(f, t0, dur, bus, vol = 0.22, inst = S.inst) {
+    if (inst === 'reciter') { // صوت القارئ الحقيقي (TD-PSOLA)، وإلا فالصوت المركّب
+      const b = RV.buffer(f, dur);
+      if (b) { const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), v = vol * 2.6, end = t0 + dur; src.buffer = b; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.03); g.gain.setValueAtTime(v, Math.max(t0 + 0.03, end - 0.06)); g.gain.linearRampToValueAtTime(0.0001, end + 0.02); src.connect(g); g.connect(bus); src.start(t0); src.stop(end + 0.05); return; }
+      inst = 'voice';
+    }
+    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; g.connect(bus); lp.connect(g);
+    const end = t0 + dur;
+    if (inst === 'oud') {
+      // عود: نقرات متكررة (ريشة) مع تلاشٍ
+      const step = dur > 0.6 ? 0.16 : dur;
+      for (let s = t0; s < end - 0.02; s += step) {
+        const o = c.createOscillator(), o2 = c.createOscillator(), e = c.createGain(), f2 = c.createBiquadFilter();
+        o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.001;
+        f2.type = 'lowpass'; f2.frequency.setValueAtTime(4200, s); f2.frequency.exponentialRampToValueAtTime(700, s + 0.25);
+        const len = Math.min(step * 1.6, end - s + 0.25);
+        e.gain.setValueAtTime(0.0001, s); e.gain.exponentialRampToValueAtTime(vol * (s === t0 ? 1 : 0.7), s + 0.006); e.gain.exponentialRampToValueAtTime(0.0008, s + len);
+        o.connect(f2); o2.connect(e); f2.connect(e); e.connect(lp);
+        o.start(s); o2.start(s); o.stop(s + len + 0.05); o2.stop(s + len + 0.05);
+      }
+      lp.frequency.value = 5000; g.gain.value = 1;
+      return;
+    }
+    const vib = (osc, depth) => { const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t0); lg.gain.setValueAtTime(0, t0 + Math.min(0.25, dur * 0.3)); lg.gain.linearRampToValueAtTime(f * depth, t0 + Math.min(0.7, dur * 0.7)); lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t0); lfo.stop(end + 0.1); };
+    const env = v => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.09); g.gain.setValueAtTime(v, Math.max(t0 + 0.09, end - 0.12)); g.gain.linearRampToValueAtTime(0.0001, end + 0.06); };
+    if (inst === 'pure') {
+      // نغمة نقية: أوضح للأذن في تمييز ربع التون
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), m2 = c.createGain(); o1.type = 'sine'; o2.type = 'sine'; o1.frequency.value = f; o2.frequency.value = f * 2; m2.gain.value = 0.15;
+      o1.connect(lp); o2.connect(m2); m2.connect(lp); lp.frequency.value = 6000; vib(o1, 0.002); env(vol * 1.1);
+      [o1, o2].forEach(o => { o.start(t0); o.stop(end + 0.1); }); return;
+    }
+    // صوت بشري «آ»: مصدر حنجري ومرشّحات الصيغ الصوتية (formants) مع اهتزاز طبيعي وانزلاق خفيف عند البدء
+    const src = c.createOscillator(); src.type = 'sawtooth';
+    src.frequency.setValueAtTime(f * Math.pow(2, -30 / 1200), t0); src.frequency.exponentialRampToValueAtTime(f, t0 + 0.09); vib(src, 0.005);
+    const sc = f > 250 ? 1.17 : 1, pre = c.createGain(); src.connect(pre);
+    [[730, 8, 1], [1090, 10, 0.5], [2440, 14, 0.2], [3300, 16, 0.08]].forEach(([fr, q, a]) => { const bp = c.createBiquadFilter(), ga = c.createGain(); bp.type = 'bandpass'; bp.frequency.value = fr * sc; bp.Q.value = q; ga.gain.value = a * 1.6; pre.connect(bp); bp.connect(ga); ga.connect(g); });
+    lp.frequency.value = Math.min(1400, f * 3.2); const body = c.createGain(); body.gain.value = 0.32; pre.connect(lp); lp.disconnect(); lp.connect(body); body.connect(g);
+    env(vol * 4); src.start(t0); src.stop(end + 0.1);
+  },
+  droneOn(f, at, live) {
+    this.droneOff(); const c = this.ctx, t = at ?? c.currentTime;
+    const L = { low: 0.05, mid: 0.09, high: 0.15, off: 0 }, lvl = Math.min(L[S.dvol] ?? 0.09, live ? L.low : 1); // ٦٫٣: منخفضة أثناء «ابدأ»
+    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl), t + 0.8); bus.connect(this.out);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 750; lp.connect(bus);
+    [[f, 'triangle', 0.7], [f / 2, 'sine', 0.9], [f * 1.002, 'sine', 0.35], [f * 2, 'sine', 0.08]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); });
+    this.droneBus = bus;
+  },
+  droneOff() { if (this.droneBus) { const b = this.droneBus; this.droneBus = null; const t = this.ctx.currentTime; try { b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.3); } catch (e) { } setTimeout(() => { try { b.disconnect(); } catch (e) { } }, 450); } },
+  // تشغيل تسلسل: [{c,t0,t1}] بالنسبة لقرار hz
+  seq(targets, hz, startAt, vol = 0.22) {
+    const bus = this.bus();
+    targets.forEach(n => { if (n.c != null) this.note(hz * Math.pow(2, n.c / 1200), startAt + n.t0, Math.max(0.12, n.t1 - n.t0 - 0.03), bus, vol); });
+    return bus;
+  },
+  tick(at) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1400; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.08, at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06); o.connect(g); g.connect(this.out); o.start(at); o.stop(at + 0.08); },
+  ping(c, dur = 0.9) { this.init(); const bus = this.bus(); this.note(S.qarar * Math.pow(2, c / 1200), this.ctx.currentTime + 0.02, dur, bus); setTimeout(() => this.kill(bus, 0.2), dur * 1000 + 500); },
+  // انزلاق للإحماء والتبريد (ليس تلاوة، فتجوز النغمة): من f0 إلى f1 ثم يعود إن طُلب
+  glide(f0, f1, dur, back = true) {
+    this.init(); const c = this.ctx, bus = this.bus(), t0 = c.currentTime + 0.05, mid = back ? t0 + dur / 2 : t0 + dur, end = t0 + dur;
+    const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain(), lp = c.createBiquadFilter();
+    o.type = 'triangle'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 1800; g2.gain.value = 0.3;
+    [o, o2].forEach((x, i) => { const k = i ? 2 : 1; x.frequency.setValueAtTime(f0 * k, t0); x.frequency.exponentialRampToValueAtTime(f1 * k, mid); if (back) x.frequency.exponentialRampToValueAtTime(f0 * k, end); });
+    o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(bus);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.28, t0 + 0.15); g.gain.setValueAtTime(0.28, end - 0.2); g.gain.linearRampToValueAtTime(0.0001, end);
+    [o, o2].forEach(x => { x.start(t0); x.stop(end + 0.05); }); setTimeout(() => this.kill(bus, 0.1), dur * 1000 + 300);
+    (T.glides = T.glides || []).push({ from: f0, to: f1, back }); return bus;
+  }
+};
+
+/* ================= التمارين ================= */
+const EX = [
+  ['qarar', 'ثبّت القرار'], ['jins1', 'الجنس الأول'], ['jins2', 'الجنس الثاني'], ['scale', 'السلّم صعوداً ونزولاً'],
+  ['sayr', 'جملة السير'], ['holds', 'تثبيت الدرجات واحدة واحدة'], ['modul', 'الانتقال والمقارنة'], ['tabaqat', 'الطبقات: القرار والغمّاز والجواب'], ['tabaqatMY', 'سلّم الطبقات الماليزي'],
+  ['qafla', 'قفلة المقام'], ['breath', 'طول النَّفَس: مُدّ القرار أطول ما تستطيع'], ['madd246', 'تمرين ٢:٤:٦ للمدّ (تمرين زمن)'], ['free', 'حرّ: مرآة صوتك (اقرأ آية)']
+];
+const EXN = Object.fromEntries(EX);
+const SPEEDS = [[1.4, 'بطيء'], [1, 'متوسط'], [0.72, 'سريع']];
+function descOf(m) { return (m.desc || m.asc).slice().sort((a, b) => b - a); }
+function exNotes(m, kind) { // returns [[c|null, beats], ...]
+  const A = m.asc, j1 = A.slice(0, (m.j1 ?? 3) + 1), g = m.ghammaz ?? 3;
+  switch (kind) {
+    case 'qarar': return [[0, 3], [null, 1], [0, 3], [null, 1], [0, 2]];
+    case 'jins1': return [...j1.map(c => [c, 1]), ...j1.slice(0, -1).reverse().map(c => [c, 1]), [0, 2]];
+    case 'jins2': { const up = A.slice(g, Math.min(A.length, g + 5)); const dn = descOf(m).filter(c => c >= A[g] && c <= up[up.length - 1]).reverse(); return [...up.map(c => [c, 1]), ...dn.slice(0, -1).reverse().map(c => [c, 1]), [A[g], 2]]; }
+    case 'scale': { const up = [...A, ...(m.ext || [])], dn = [...(m.ext || []).slice().reverse(), ...descOf(m)]; return [...up.map(c => [c, 1]), [up[up.length - 1], 1], ...dn.slice(1).map(c => [c, 1]), [0, 1]]; }
+    case 'sayr': return (m.sayr && m.sayr.length ? m.sayr : [...A.slice(0, 5).map(c => [c, 1]), ...A.slice(0, 4).reverse().map(c => [c, 1])]).map(x => [x[0], x[1]]);
+    // ثلاث طبقات من سلّم المقام: القرار، ثم الغمّاز، ثم الجواب (آخر درجة: ١١٠٠ في الصبا)
+    case 'tabaqat': { const J = A[A.length - 1]; return [[0, 2], [A[g], 2], [J, 2], [A[g], 1], [0, 2]]; }
+    // السلّم الماليزي: قرار، نوا، جواب، جواب الجواب (إن كان في المدى المقيس)، نزول، قرار
+    case 'tabaqatMY': { const J = A[A.length - 1], jj = jjOK(m); return [[0, 2], [A[g], 2], [J, 2], ...(jj ? [[J + 1200, 2], [J, 1.5]] : [[A[g], 1.5]]), [0, 2]]; }
+    case 'qafla': return m.qafla ? m.qafla.seq.flatMap((ph, i) => [...ph.map((c, k) => [c, k === ph.length - 1 ? 2 : 1]), ...(i < m.qafla.seq.length - 1 ? [[null, 1]] : [])]) : [];
+    case 'holds': return [...A.flatMap(c => [[c, 2], [null, 0.6]]), [0, 2]];
+    case 'modul': { const [a, b] = modPair(m); const run = x => [...x.asc.map(c => [c, 0.8]), ...descOf(x).slice(1).map(c => [c, 0.8])]; return [...run(a), [null, 1.2], ...run(b), [null, 1.2], [0, 2]]; }
+    default: return [];
+  }
+}
+function rangeTopHz() { return S.rangeMax ? S.rangeMax[1] : S.rangeHz ? S.rangeHz[2] : null; }
+function jjOK(m) { const top = rangeTopHz(), J = m.asc[m.asc.length - 1]; return !!top && S.qarar * Math.pow(2, (J + 1200) / 1200) <= top; }
+const MODP = { bayati: 'saba', rast: 'nahawand', sikah: 'huzam', saba: 'bayati', ajam: 'nahawand', nahawand: 'kurd', hijaz: 'bayati', kurd: 'bayati' };
+function modPair(m) { return m.parent ? [MQ[m.parent], m] : [m, MQ[MODP[m.id]] || m]; }
+function buildTargets(m, kind, spb) {
+  let t = 0; const out = [];
+  for (const [c, b] of exNotes(m, kind)) { const d = b * spb; if (c != null) out.push({ c, t0: t, t1: t + d }); t += d; }
+  return out;
+}
+
+/* ================= اللوحة (المقام + صوتك) ================= */
+const Chart = {
+  cv: null, g: null, W: 0, H: 0, dpr: 1, gut: 70,
+  m: null, targets: [], voice: [], now: 0, win: 7, overview: false, dur: 0,
+  lo: -200, hi: 1400, tol: 45, hint: '', hideVoice: false,
+  init() { this.cv = $('#cv'); this.g = this.cv.getContext('2d'); const ro = new ResizeObserver(() => this.resize()); ro.observe(this.cv); this.ro = ro; this.resize(); },
+  resize() { const r = this.cv.getBoundingClientRect(); this.dpr = Math.min(3, window.devicePixelRatio || 1); this.W = r.width; this.H = r.height; this.cv.width = Math.max(1, r.width * this.dpr); this.cv.height = Math.max(1, r.height * this.dpr); this.gut = r.width < 420 ? 64 : 78; this.draw(); },
+  setup(m, targets, ref) {
+    this.m = m; this.targets = targets || []; this.ref = ref || null; this.voice = []; this.now = 0; this.overview = false;
+    const rc = (ref || []).filter(p => p.c != null).map(p => p.c).sort((a, b) => a - b);
+    const cs = [...m.asc, ...(m.desc || []), ...(m.ext || []), ...this.targets.map(t => t.c), ...(rc.length ? [rc[Math.floor(rc.length * 0.02)], rc[Math.floor(rc.length * 0.98)]] : [])];
+    this.lo = Math.min(-150, Math.min(...cs) - 120); this.hi = Math.max(1350, Math.max(...cs) + 120);
+    this.draw();
+  },
+  y(c) { const pad = 16; return pad + (this.hi - c) / (this.hi - this.lo) * (this.H - 2 * pad); },
+  plotW() { return this.W - this.gut; },
+  nowX() { return this.plotW() * 0.64; },
+  x(t) { if (this.overview) { const w = this.plotW() - 16; return 8 + w - (t / Math.max(1, this.dur)) * w; } return this.nowX() - (t - this.now) * (this.plotW() / this.win); },
+  css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); },
+  colors() { if (!this._c || this._ct !== document.documentElement.dataset.theme) { const s = getComputedStyle(this.cv); const probe = n => { this.cv.style.color = `var(${n})`; return getComputedStyle(this.cv).color; }; this._c = { bg: probe('--card'), ink: probe('--ink'), mute: probe('--mute'), rule: probe('--rule'), lap: probe('--lap'), lap2: probe('--lap2'), ver: probe('--ver'), wash: probe('--wash') }; this._ct = document.documentElement.dataset.theme; } return this._c; },
+  draw() {
+    const g = this.g; if (!g || !this.W) return; const C = this.colors(); const m = this.m;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.W, this.H);
+    if (!m) return;
+    const PW = this.plotW();
+    // سطور الدرجات
+    const degs = [];
+    const all = new Set(); [...m.asc, ...(m.desc || []), ...(m.ext || [])].forEach(c => { for (const o of [-1200, 0, 1200]) { const v = c + o; if (v >= this.lo + 20 && v <= this.hi - 20) all.add(v); } });
+    const ascSet = new Set(m.asc.map(c => ((c % 1200) + 1200) % 1200));
+    [...all].sort((a, b) => a - b).forEach(c => degs.push({ c, desc: !ascSet.has(((c % 1200) + 1200) % 1200), t: c % 1200 === 0, gm: c === m.asc[m.ghammaz ?? 3] }));
+    g.lineWidth = 1;
+    for (const d of degs) {
+      const y = Math.round(this.y(d.c)) + 0.5;
+      g.strokeStyle = d.t ? C.lap : d.gm ? C.lap : C.rule; g.globalAlpha = d.t ? 0.9 : d.gm ? 0.6 : 1; g.lineWidth = d.t ? 1.6 : 1;
+      g.setLineDash(d.desc ? [4, 5] : d.gm ? [8, 4] : []); g.beginPath(); g.moveTo(0, y); g.lineTo(PW, y); g.stroke();
+    }
+    g.setLineDash([]); g.globalAlpha = 1;
+    // خط القارئ المرجعي
+    if (this.ref) {
+      g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = C.lap2; g.globalAlpha = 0.9; g.beginPath(); let pen = false, lt = -9;
+      for (const p of this.ref) { const x = this.x(p.t); if (p.c == null || p.t - lt > 0.12 || x < -10 || x > PW + 10) { pen = false; lt = p.t; if (p.c == null) continue; } const y = this.y(clamp(p.c, this.lo, this.hi)); if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y); lt = p.t; }
+      g.stroke(); g.globalAlpha = 1;
+    }
+    // أشرطة المقام
+    for (const n of this.targets) {
+      const x1 = this.x(n.t1), x0 = this.x(n.t0); if (x0 < -10 || x1 > PW + 10) continue;
+      const tolPx = Math.abs(this.y(0) - this.y(tolFor(m, n.c).tol)); // سماحية الدرجة (أ٣): أضيق في الدرجة المميِّزة
+      const y = this.y(n.c), act = !this.overview && this.now >= n.t0 && this.now <= n.t1;
+      g.fillStyle = C.lap2; g.globalAlpha = act ? 0.95 : 0.6; rr(g, x1, y - tolPx, Math.max(2, x0 - x1 - 2), tolPx * 2, Math.min(8, tolPx)); g.fill();
+      g.globalAlpha = 1; g.fillStyle = C.lap; const bh = n.ok ? 9 : 5; rr(g, x1, y - bh / 2, Math.max(2, x0 - x1 - 2), bh, bh / 2); g.fill();
+      if (n.txt) { g.fillStyle = C.ink; g.font = '700 17px Amiri,serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(n.txt, (x0 + x1) / 2, y + tolPx + 18); }
+      if (n.hit != null && (this.overview || this.now > n.t1)) { g.fillStyle = n.hit >= 0.6 ? C.lap : C.ver; g.font = '600 12px "IBM Plex Sans Arabic",sans-serif'; g.textAlign = 'center'; g.fillText(AR_DIG(Math.round(n.hit * 100)) + '٪', (x0 + x1) / 2, y - tolPx - 5); }
+    }
+    // خط الصوت: أزرق حين يكون على الدرجة، وقرمزي حين يبتعد
+    g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+    let prev = null, lastT = -9, lastP = null;
+    for (const p of (this.hideVoice ? [] : this.voice)) { // محاولة بلا خط (ب٨)
+      if (!this.overview && p.t > this.now) break;
+      const x = this.x(p.t); if (x > PW + 4 || x < -4 || p.c == null || p.t - lastT > 0.13) { prev = null; lastT = p.t; if (p.c == null || x > PW + 4 || x < -4) continue; }
+      const y = this.y(clamp(p.c, this.lo, this.hi));
+      if (prev) { g.strokeStyle = p.ok ? C.lap : C.ver; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, y); g.stroke(); }
+      prev = [x, y]; lastT = p.t; lastP = p;
+    }
+    if (!this.overview) {
+      // خط الآن
+      const nx = this.nowX(); g.strokeStyle = C.ink; g.globalAlpha = 0.25; g.lineWidth = 1; g.beginPath(); g.moveTo(nx, 0); g.lineTo(nx, this.H); g.stroke(); g.globalAlpha = 1;
+      if (lastP && this.now - lastP.t < 0.18) { const y = this.y(clamp(lastP.c, this.lo, this.hi)); g.fillStyle = lastP.ok ? C.lap : C.ver; g.globalAlpha = 0.25; g.beginPath(); g.arc(nx, y, 13, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(nx, y, 6.5, 0, 7); g.fill(); }
+      // نسبة الإصابة الحية ومستوى الميكروفون
+      if (this.live) {
+        const L = this.live; g.textAlign = 'left'; g.textBaseline = 'top';
+        if (L.n > 10 && !this.hideVoice) { g.fillStyle = C.lap; g.font = '700 22px Amiri,serif'; g.fillText(AR_DIG(Math.round(L.ok / L.n * 100)) + '٪', 10, this.H - 46); }
+        const lv = clamp((20 * Math.log10(L.level + 1e-6) + 60) / 50, 0, 1);
+        g.fillStyle = C.wash; rr(g, 10, this.H - 16, 64, 6, 3); g.fill(); g.fillStyle = lv > 0.15 ? C.lap : C.mute; rr(g, 10, this.H - 16, Math.max(6, 64 * lv), 6, 3); g.fill();
+      }
+    }
+    // عمود الأسماء
+    g.fillStyle = C.bg; g.fillRect(PW, 0, this.gut, this.H); g.strokeStyle = C.rule; g.beginPath(); g.moveTo(PW + 0.5, 0); g.lineTo(PW + 0.5, this.H); g.stroke();
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    let lastY = -99;
+    for (const d of degs.slice().reverse()) {
+      const y = this.y(d.c); if (Math.abs(y - lastY) < 13) continue; lastY = y;
+      const nm = degName(m, d.c) || westName(m.tonicAbs + d.c);
+      g.fillStyle = d.t ? C.lap : d.desc ? C.mute : C.ink;
+      g.font = (d.t || d.gm ? '700 ' : '500 ') + (this.W < 420 ? 12 : 13) + 'px "IBM Plex Sans Arabic",sans-serif';
+      g.fillText(nm, this.W - 6, y);
+    }
+  }
+};
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ================= التقييم ================= */
+const cOf = (hz, ref) => 1200 * Math.log2(hz / ref);
+function foldNear(c, ref) { while (c - ref > 600) c -= 1200; while (ref - c > 600) c += 1200; return c; }
+/* السماحية بحسب الدرجة (أ٣): الدرجة المميِّزة (لها بديل على ٥٠ سنتاً أو أقل في مقام آخر) سماحيتها min(TOL,25) */
+const TOL_DIST = 25;
+function tolFor(m, c) {
+  const r = Math.round(c), dist = (m && m.dist) || {}; let alts = dist[r];
+  if (!alts) { let k = ((r % 1200) + 1200) % 1200; if (k === 0 && r !== 0 && dist[1200]) k = 1200; alts = (dist[k] || []).map(a => a + r - k); }
+  return { tol: alts.length ? Math.min(TOL[S.tol], TOL_DIST) : TOL[S.tol], alts };
+}
+// صواب إن وقع ضمن سماحية الهدف وكان أقرب إلى الهدف منه إلى كل بديل
+function okAt(m, tgt, v) { const { tol, alts } = tolFor(m, tgt); const d = Math.abs(v - tgt); return d <= tol && alts.every(a => Math.abs(v - a) > d); }
+// يُحكم على وسيط نافذة ٣٠٠ م ث لا على إطار واحد
+function scoreTargets(targets, voice, m) {
+  let tot = 0, hitSum = 0; const per = [];
+  for (const n of targets) {
+    const a = n.t0 + Math.min(0.22, (n.t1 - n.t0) * 0.3), fr = voice.filter(p => p.c != null && p.t >= a && p.t <= n.t1);
+    const devs = fr.map(p => foldNear(p.c, n.c) - n.c); let good = 0;
+    for (let j = 0, k = 0; j < fr.length; j++) { while (fr[k].t < fr[j].t - 0.3) k++; if (okAt(m, n.c, n.c + median(devs.slice(k, j + 1)))) good++; }
+    const hit = fr.length ? good / Math.max(fr.length, Math.round((n.t1 - a) / 0.02 * 0.5)) : 0;
+    n.hit = Math.min(1, hit); n.dev = devs.length ? median(devs) : null; n.okd = n.hit >= 0.5;
+    const w = n.t1 - n.t0; tot += w; hitSum += n.hit * w; per.push(n);
+  }
+  return { score: tot ? hitSum / tot : 0, per };
+}
+function median(a) { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; }
+// مقاطع النغمات الثابتة من التسجيل
+function segments(voice, minDur = 0.14) {
+  const out = []; let cur = null;
+  const flush = () => { if (cur && cur.t1 - cur.t0 >= minDur) { cur.c = median(cur.v); out.push(cur); } cur = null; };
+  for (const p of voice) {
+    if (p.c == null) { if (cur && p.t - cur.t1 > 0.09) flush(); continue; }
+    if (cur && Math.abs(p.c - median(cur.v.slice(-6))) < 70) { cur.v.push(p.c); cur.t1 = p.t; }
+    else { flush(); cur = { t0: p.t, t1: p.t, v: [p.c] }; }
+  }
+  flush(); return out;
+}
+// محاذاة أشرطة المقام على مقاطع التسجيل بالبرمجة الديناميكية
+function alignTargets(tg, sg) {
+  const n = tg.length, m = sg.length, INF = 1e9; const Dm = []; const B = [];
+  for (let i = 0; i <= n; i++) { Dm.push(new Float64Array(m + 1).fill(INF)); B.push(new Int8Array(m + 1)); }
+  Dm[0][0] = 0;
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+    const v = Dm[i][j]; if (v >= INF) continue;
+    if (i < n && j < m) { const c = Math.min(Math.abs(foldNear(sg[j].c, tg[i].c) - tg[i].c), 400) / 100; if (v + c < Dm[i + 1][j + 1]) { Dm[i + 1][j + 1] = v + c; B[i + 1][j + 1] = 1; } }
+    if (j < m && v + 1.1 < Dm[i][j + 1]) { Dm[i][j + 1] = v + 1.1; B[i][j + 1] = 2; } // مقطع زائد
+    if (i < n && v + 1.6 < Dm[i + 1][j]) { Dm[i + 1][j] = v + 1.6; B[i + 1][j] = 3; } // نغمة فائتة
+  }
+  const map = new Array(n).fill(null); let i = n, j = m;
+  while (i > 0 || j > 0) { const b = B[i][j]; if (b === 1) { map[i - 1] = j - 1; i--; j--; } else if (b === 2) j--; else if (b === 3) i--; else break; }
+  return map;
+}
+// تقدير المقام من تسجيل حرّ (مخطط توزيع الدرجات)
+function guessMaqam(voice, tonicHz) {
+  const bins = new Float64Array(120); let tot = 0;
+  for (const p of voice) if (p.c != null) { const c = ((p.cAbs - 1200 * Math.log2(tonicHz / 55)) % 1200 + 1200) % 1200; bins[Math.round(c / 10) % 120] += 1; tot++; }
+  if (tot < 40) return [];
+  const sm = new Float64Array(120); for (let i = 0; i < 120; i++) for (let k = -4; k <= 4; k++) sm[i] += bins[(i + k + 120) % 120] * Math.exp(-k * k / 8);
+  const res = [];
+  for (const m of D.maqamat) {
+    const tp = new Float64Array(120); const ds = new Set([...m.asc, ...(m.desc || [])].map(c => ((c % 1200) + 1200) % 1200));
+    ds.forEach(c => { for (let k = -5; k <= 5; k++) tp[(Math.round(c / 10) + k + 120) % 120] += Math.exp(-k * k / 10); });
+    let ab = 0, aa = 0, bb = 0; for (let i = 0; i < 120; i++) { ab += sm[i] * tp[i]; aa += sm[i] * sm[i]; bb += tp[i] * tp[i]; }
+    res.push({ m, s: ab / Math.sqrt(aa * bb) });
+  }
+  return res.sort((a, b) => b.s - a.s).slice(0, 3);
+}
+
+/* ================= تحليلات مقيسة (الصوت والنغم) ================= */
+function biquadLP(fc, fs, Q) { const w = 2 * Math.PI * fc / fs, cs = Math.cos(w), al = Math.sin(w) / (2 * Q), a0 = 1 + al; return { b0: (1 - cs) / 2 / a0, b1: (1 - cs) / a0, b2: (1 - cs) / 2 / a0, a1: -2 * cs / a0, a2: (1 - al) / a0 }; }
+function biq(x, f) { const y = new Float64Array(x.length); let x1 = x[0], x2 = x[0], y1 = x[0], y2 = x[0]; for (let i = 0; i < x.length; i++) { const v = f.b0 * x[i] + f.b1 * x1 + f.b2 * x2 - f.a1 * y1 - f.a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; }
+function filtfilt(x, fl) { const P = 60, n = x.length; let y = new Float64Array(n + 2 * P); for (let i = 0; i < y.length; i++) y[i] = x[clamp(i - P, 0, n - 1)]; for (let pass = 0; pass < 2; pass++) { for (const f of fl) y = biq(y, f); y.reverse(); } return y.subarray(P, P + n); }
+function peakdet(y, a, b, delta) { const out = []; let mx = -Infinity, mn = Infinity, mxi = a, mni = a, lookMax = true; for (let i = a; i < b; i++) { const v = y[i]; if (v > mx) { mx = v; mxi = i; } if (v < mn) { mn = v; mni = i; } if (lookMax) { if (v < mx - delta) { out.push({ i: mxi, v: mx, max: true }); mn = v; mni = i; lookMax = false; } } else if (v > mn + delta) { out.push({ i: mni, v: mn, max: false }); mx = v; mxi = i; lookMax = true; } } return out; }
+const AN = {
+  // تثبيت: فترة ≥ dur ث يبقى فيها الصوت ضمن span سنت (لطرفي المدى والطبقات)
+  holds(voice, dur = 0.5, span = 50, gap = 0.07) {
+    const v = voice.filter(p => p.c != null), out = []; let i = 0;
+    while (i < v.length) {
+      let j = i, lo = v[i].c, hi = v[i].c;
+      while (j + 1 < v.length && v[j + 1].t - v[j].t <= gap && Math.max(hi, v[j + 1].c) - Math.min(lo, v[j + 1].c) <= span) { j++; lo = Math.min(lo, v[j].c); hi = Math.max(hi, v[j].c); }
+      if (v[j].t - v[i].t >= dur) { out.push({ t0: v[i].t, t1: v[j].t, c: median(v.slice(i, j + 1).map(p => p.c)) }); i = j + 1; } else i++;
+    }
+    return out;
+  },
+  // الختام (أ٤): وسيط آخر ٥٠٠ م ث مستقرة
+  finale(voice) { const sg = segments(voice, 0.25); if (!sg.length) return null; const L = sg[sg.length - 1]; const fr = voice.filter(p => p.c != null && p.t >= Math.max(L.t0, L.t1 - 0.5) && p.t <= L.t1); return fr.length ? median(fr.map(p => p.c)) : L.c; },
+  finaleHtml(fc) {
+    if (fc == null) return '';
+    if (Math.abs(fc) <= 25) return '<p class="small" data-fin="ok">✓ ختام صحيح: على القرار.</p>';
+    if (Math.abs(fc - 1200) <= 25) return '<p class="small" data-fin="jawab" style="color:var(--ver)"><b>اختم على القرار لا الجواب.</b> انتهيتَ على الجواب.</p>';
+    return `<p class="small" data-fin="off">الختام على ${sgn(fc)} سنت من القرار، لا عليه.</p>`;
+  },
+  // النشاز (أ٧): نغمة مستقرة ٢٥٠ م ث فأكثر خارج سماحية أقرب درجة
+  offEvents(voice, m) {
+    const v = voice.filter(p => p.c != null), ev = [], md = []; let run = null;
+    const close = () => { if (run && run.t1 - run.t0 >= 0.25) ev.push({ t: run.t0, dur: run.t1 - run.t0, deg: run.deg, dev: median(run.d) }); run = null; };
+    for (let j = 0, k = 0, b = 0; j < v.length; j++) {
+      while (v[k].t < v[j].t - 0.3) k++; md[j] = median(v.slice(k, j + 1).map(p => p.c));
+      while (v[b].t < v[j].t - 0.15) b++; const stable = v[j].t - v[k].t >= 0.2 && Math.abs(md[j] - md[b]) <= 20;
+      const deg = nearestDeg(m, md[j]), off = stable && !okAt(m, deg, md[j]);
+      if (run && (v[j].t - run.t1 > 0.07 || !off || deg !== run.deg)) close();
+      if (off) { if (!run) run = { t0: v[j].t, t1: v[j].t, deg, d: [] }; run.t1 = v[j].t; run.d.push(md[j] - deg); }
+    }
+    close(); return ev;
+  },
+  // مقاطع مجهورة من مسار الطبقة (للقارئ): تُسدّ الفجوات الأقصر من gap
+  runs(track, gap = 0.06) { const out = []; let r = null; for (const p of track) { if (p.c == null) continue; if (r && p.t - r.t1 <= gap + 0.025) r.t1 = p.t; else { if (r) out.push(r); r = { t0: p.t, t1: p.t }; } } if (r) out.push(r); return out.filter(x => x.t1 - x.t0 >= 0.06); },
+  pauses(runs, minGap) { const out = []; for (let i = 1; i < runs.length; i++) if (runs[i].t0 - runs[i - 1].t1 >= minGap) out.push({ t0: runs[i - 1].t1, t1: runs[i].t0 }); return out; },
+  // الاتساق (ب٣): الوسيط ومعامل الاختلاف، ويُعلَّم ما يحيد عن الوسيط أكثر من ١٥٪
+  consistency(ds) {
+    const vals = ds.map(x => x.d), med = median(vals), mean = vals.reduce((a, b) => a + b, 0) / vals.length, sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+    return { med, cv: mean ? sd / mean : 0, items: ds.map(x => ({ ...x, r: x.d / med, flag: Math.abs(x.d - med) / med > 0.15 })) };
+  },
+  // الاهتزاز (ب٥): من المسار الخام، مرشح ١٠ هرتز، القمم والقيعان، وتُسقط الدورة الأولى
+  vib(track) {
+    const pts = (track || []).filter(p => p.c != null); if (pts.length < 20) return null;
+    const runs = []; let cur = [pts[0]]; for (let i = 1; i < pts.length; i++) { if (pts[i].t - pts[i - 1].t > 0.07) { runs.push(cur); cur = []; } cur.push(pts[i]); } runs.push(cur);
+    const fs = 100, L10 = [biquadLP(10, fs, 0.5412), biquadLP(10, fs, 1.3066)], LT = [biquadLP(1.5, fs, 0.7071)], per = [], ext = []; let sustained = 0;
+    for (const r of runs) {
+      if (r[r.length - 1].t - r[0].t < 0.8) continue;
+      const mdn = median(r.map(p => p.c)), rr = r.filter(p => Math.abs(p.c - mdn) < 600); if (rr.length < 10) continue;
+      const t0 = rr[0].t, n = Math.floor((rr[rr.length - 1].t - t0) * fs) + 1, x = new Float64Array(n);
+      // إعادة العيّنات إلى ١٠٠ هرتز باستيفاء تكعيبي (Catmull-Rom) كي لا تُقصّ القمم
+      for (let i = 0, j = 0; i < n; i++) { const t = t0 + i / fs; while (j < rr.length - 2 && rr[j + 1].t < t) j++; const a = rr[j], b = rr[j + 1] || a, p0 = (rr[j - 1] || a).c, p3 = (rr[j + 2] || b).c, u = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0;
+        x[i] = 0.5 * (2 * a.c + (b.c - p0) * u + (2 * p0 - 5 * a.c + 4 * b.c - p3) * u * u + (3 * a.c - p0 - 3 * b.c + p3) * u * u * u); }
+      const x10 = filtfilt(x, L10), tr = filtfilt(x10, LT), y = x10.map((v, i) => v - tr[i]);
+      for (let a = 0, i = 1; i <= n; i++) {
+        if (i < n && Math.abs(tr[i] - tr[i - 1]) * fs < 200) continue;
+        if ((i - a) / fs >= 0.8) {
+          sustained++; const ex = peakdet(y, a, i, 4).slice(2).map(e => { // تُسقط الدورة الأولى، ويُدقَّق موضع كل قمة وقاع بقطع مكافئ
+            const y0 = y[e.i - 1], y2 = y[e.i + 1]; if (y0 == null || y2 == null) return e; const den = y0 - 2 * e.v + y2; if (!den) return e; const dl = clamp(0.5 * (y0 - y2) / den, -0.5, 0.5); return { i: e.i + dl, v: e.v - 0.25 * (y0 - y2) * dl }; });
+          for (let k = 1; k < ex.length; k++) { per.push((ex[k].i - ex[k - 1].i) / fs); ext.push(Math.abs(ex[k].v - ex[k - 1].v) / 2); } // أنصاف الدورات
+        }
+        a = i;
+      }
+    }
+    if (!sustained) return null;
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    if (per.length < 3 || mean(ext) < 10) return { n: sustained, label: 'لا اهتزاز' };
+    const mp = mean(per), cv = Math.sqrt(mean(per.map(p => (p - mp) ** 2))) / mp, rate = 1 / (2 * mp); let e = mean(ext);
+    // تصحيح تخميد نافذة YIN: تقدير الطبقة متوسط على نافذة طولها win + دورة واحدة، فيُضعف المدى بعامل sinc
+    if (track.win) { const f0 = track.tonicHz ? track.tonicHz * Math.pow(2, median(pts.map(p => p.c)) / 1200) : 0, x = Math.PI * rate * (track.win + (f0 ? 1 / f0 : 0)), k = Math.sin(x) / x; if (k > 0.6) e /= k; }
+    return { n: sustained, rate, ext: e, cv, label: rate < 4 ? 'بطيء' : cv > 0.12 ? 'غير منتظم' : 'منتظم' };
+  },
+  vibText(v) { return !v ? 'لا مدود ثابتة (٠٫٨ ث فأكثر) لقياسه' : v.rate == null ? `<b>${v.label}</b>` : `<b>${v.label}</b>، المعدل ${fmt1(v.rate)} هرتز، المدى ±${AR_DIG(Math.round(v.ext))} سنت`; },
+  // الإجهاد (ب٩): نسبة الصوت في أعلى ٢٠٠ سنت من المدى المقيس
+  strain(absC, hiHz) { if (!hiHz) return null; const top = 1200 * Math.log2(hiHz / 55) - 200, v = absC.filter(c => c != null); if (v.length < 30) return null; return v.filter(c => c >= top).length / v.length; },
+  // المساحة بسلّم اللائحة الإيرانية (ب١): round(سنت/1200×7)+1
+  rangeGrade(loHz, hiHz) { const cents = 1200 * Math.log2(hiHz / loHz), deg = Math.round(cents / 1200 * 7) + 1, tb = [[15, 4], [14, 3.5], [13, 3], [12, 2.5], [11, 2], [8, 1]]; return { cents, deg, grade: (tb.find(([d]) => deg >= d) || [0, 0])[1] }; },
+  // ركوز الافتتاح: أكثر النغمات المنخفضة الثابتة مكثاً في أول ٢٠ ث
+  rukuz(voice) { const v = voice.filter(p => p.c != null); if (!v.length) return null; const sg = segments(voice.filter(p => p.t <= v[0].t + 20), 0.25); if (!sg.length) return null; const lo = Math.min(...sg.map(x => x.c)), cand = sg.filter(x => x.c <= lo + 350), bins = {}; cand.forEach(x => { const k = Math.round(x.c / 50) * 50; bins[k] = (bins[k] || 0) + (x.t1 - x.t0); }); const k = +Object.keys(bins).sort((a, b) => bins[b] - bins[a])[0]; return median(cand.filter(x => Math.abs(x.c - k) <= 50).map(x => x.c)); },
+  // الافتتاح والختام (ب٧): المقام المقدَّر لأول ٢٠ ث ولآخر ١٥ ث
+  openClose(voice, tonicHz) {
+    const v = voice.filter(p => p.c != null); if (v.length < 80) return null; const ta = v[0].t, tb = v[v.length - 1].t, ab = p => ({ ...p, cAbs: p.c + 1200 * Math.log2(tonicHz / 55) });
+    const g1 = guessMaqam(v.filter(p => p.t <= ta + 20).map(ab), tonicHz)[0], g2 = guessMaqam(v.filter(p => p.t >= tb - 15).map(ab), tonicHz)[0];
+    return g1 && g2 ? { a: g1.m, b: g2.m, same: g1.m.fam === g2.m.fam } : null;
+  }
+};
+
+/* ================= جلسة التدريب ================= */
+const T = { m: null, kind: 'scale', sess: null, raf: 0, att: {}, maddSess: {}, qflSess: [], glides: [] };
+function curTargets() { return buildTargets(T.m, T.kind, S.speed); }
+function setTrain(id, kind) {
+  if (id && MQ[id]) T.m = MQ[id]; if (kind) T.kind = kind;
+  $('#tMaqam').value = T.m.id; $('#tEx').value = T.kind;
+  stopSession(); Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); $('#result').innerHTML = ''; trainNote();
+}
+function trainNote() {
+  const live = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const mp = modPair(T.m);
+  $('#trainNote').innerHTML = T.kind === 'modul' ? `تبدأ بـ<b>${esc(mp[0].name)}</b> صعوداً ونزولاً، ثم تنتقل على القرار نفسه إلى <b>${esc(mp[1].name)}</b>. انتبه للدرجات التي تتغيّر: هي سرّ الفرق بينهما.`
+    : T.kind === 'tabaqat' ? `ثلاث طبقات من سلّم ${esc(T.m.name)}: القرار، ثم الغمّاز (${dname(T.m.asc[T.m.ghammaz ?? 3])})، ثم الجواب (${dname(T.m.asc[T.m.asc.length - 1])})، ثم العودة. ثبّت كل طبقة نصف ثانية فأكثر. القرار صوتك الصدري الطبيعي، ولا تصعد بالصوت المستعار (الرفيع) فهو لا يُستعمل في التلاوة.` + (S.rangeHz && S.qarar * 2 > S.rangeHz[2] ? ' <b style="color:var(--ver)">الجواب فوق مداك المريح الآن: اخفض القرار من زر «القرار».</b>' : '') + citeTag({ src: 'م٦، م٧ (ثلاث طبقات)', grade: 'ط' })
+    : T.kind === 'tabaqatMY' ? 'سلّم الطبقات الماليزي: قرار، ثم نوا (الطبقة الوسطى)، ثم جواب، ثم جواب الجواب إن كان في مداك المقيس، ثم نزول، ثم قرار. ' + (jjOK(T.m) ? '' : '<b>جواب الجواب أُسقط هنا</b> لأنه فوق مداك المقيس أو لم يُقَس مداك بعد (اختياري). ') + citeTag({ src: 'M2، M3', grade: 'ط' })
+    : T.kind === 'qafla' ? (T.m.qafla ? `<span class="tag">${esc(T.m.qafla.label)}</span> ثلاث جمل نازلة تنتهي إلى القرار: ${T.m.qafla.seq.map(ph => ph.map(c => dname(c)).join(' ← ')).join(' ثم ')}. ليست نصّاً في التلاوة؛ والقارئ قد يقفل بغيرها.${citeTag(T.m.qafla.cite)}` : '<b data-noqafla>لا قفلة منصوصة؛ خذها من القارئ.</b> لم نجد في مراجعنا قفلة مكتوبة لهذا المقام. افتح «قلّد القارئ» واستمع إلى ختام الآية، ثم قلّده.')
+    : T.kind === 'madd246' ? `<span class="tag">تمرين زمن</span> قل «قَا» معزولة بحركتين، ثم توقّف، ثم بأربع، ثم توقّف، ثم بستّ. كرّره بثلاث سرعات من شريط «السرعة». تعرض الأداة النسبة بين مدّاتك فقط، ولا زمن ثابت للحركة.${maddOK() ? '' : ` <b style="color:var(--ver)">معطّل: ${maddOffWhy()}.</b>`}` + maddNote()
+    : T.kind === 'breath' ? 'خذ نفَساً عميقاً من البطن، ثم مُدّ «آ» على القرار بصوت هادئ ثابت أطول ما تستطيع دون إجهاد. تنتهي المحاولة إذا انقطع صوتك ٠٫٣ ثانية، وتُجرى ثلاث محاولات بينها دقيقة وتُعتمد أطولها.'
+    : T.kind === 'holds' ? 'مُدّ كل درجة ثانيتين حتى يصير خطّك أزرق ثابتاً، ثم انتقل. هذا أهم تمرين لضبط ربع التون.'
+    : T.kind === 'free'
+    ? 'لا تُعزف نغمة أثناء تلاوتك، بل تُسمَع نغمة القرار مرة قبل البدء فقط. التمرين الحرّ: اقرأ آية بالمقام الذي اخترته، والأداة ترسم خطّك فوق سطور درجاته، ثم تقدّر أقرب مقام لتسجيلك، ومقام افتتاحك وختامك.'
+    : 'اضغط <b>ابدأ</b>: بعد العدّ تتحرك أشرطة المقام نحو الخط، واقرأ معها. خطّك يصير <b style="color:var(--lap)">أزرق</b> حين تصيب الدرجة و<b style="color:var(--ver)">أحمر</b> حين تبتعد. مع «انتظرني» لا ينتقل المقام إلى الدرجة التالية حتى تصيب الحالية. استعمل سماعة أذن ليسمع الميكروفون صوتك وحده.';
+}
+function setBtns(mode) {
+  const L = $('#bListen'), V = $('#bLive');
+  L.lastChild.textContent = mode === 'listen' ? 'إيقاف' : 'اسمع';
+  V.lastChild.textContent = mode === 'live' ? 'إيقاف' : 'ابدأ';
+  L.disabled = mode === 'live' || mode === 'busy'; V.disabled = mode === 'listen' || mode === 'busy';
+}
+function stopSession(keep) {
+  cancelAnimationFrame(T.raf); const s = T.sess; T.sess = null;
+  if (s) {
+    [s.bus, s.gbus].forEach(b => b && AE.kill(b));
+    if (s.src) try { s.src.stop(); } catch (e) { }
+    if (s.audio) try { s.audio.pause(); } catch (e) { }
+    if (s.rec && s.rec.state !== 'inactive') saveRec(s);
+    if (s.stream) { s.stream.getTracks().forEach(t => t.stop()); MIC.all.delete(s.stream); }
+    if (s.micNode) try { s.micNode.disconnect(); } catch (e) { }
+    if (s.wl) try { s.wl.release(); } catch (e) { }
+    if (s.stream) micClosed();
+  }
+  Chart.live = null; Chart.hideVoice = false; if (AE.ctx) AE.droneOff(); const en = $('#earNote'); if (en) en.hidden = true; const mm = $('#micMsg'); if (mm) mm.hidden = true; const tu = $('#tuner'); if (tu) tu.hidden = true; $('#count').textContent = ''; $('#hint').hidden = true; setBtns('');
+  if (s && s.mode === 'live' && !keep) finishLive(s);
+}
+function startPlayback(mode, opts = {}) { // mode: listen | live
+  const ctx = AE.init(); stopSession(true);
+  const qari = T.src === 'qari' && T.qari && T.qari.ref ? T.qari : null;
+  const madd = T.kind === 'madd246' && !qari;
+  const targets = qari || T.kind === 'free' ? [] : curTargets();
+  targets.forEach(n => { n.d = n.t1 - n.t0; n.ext = 0; });
+  Chart.tol = TOL[S.tol]; Chart.setup(T.m, targets, qari ? qari.ref : null);
+  const lead = 2.2, t0 = ctx.currentTime + lead, follow = mode === 'live' && S.follow && targets.length > 0;
+  const s = { mode, t0, targets, voice: [], breath: T.kind === 'breath' && !qari, madd, end: qari ? qari.dur + 0.8 : targets.length ? targets[targets.length - 1].t1 + 0.8 : 300, ref: qari ? qari.ref : null, follow, cur: 0, hold: 0, ok: 0, n: 0, raw: [], rawTr: [], win: [], longs: [], vsec: 0, ...opts };
+  // ب٨: بعد كل ثلاث محاولات محاولة بلا خط صوت
+  if (mode === 'live' && (targets.length || qari)) { const key = qari ? 'qari:' + qari.key : T.m.id + ':' + T.kind; T.att[key] = (T.att[key] || 0) + 1; s.visKey = key; s.hidden = T.att[key] % 3 === 0; }
+  Chart.hideVoice = !!s.hidden;
+  const quran = !!qari || T.kind === 'free'; // ضابط: لا تُصاحَب تلاوة القرآن بنغمة
+  // ٦٫٣: النغمة الثابتة منخفضة أثناء «ابدأ»، والنغمة المرشدة مطفأة فيه ما لم يفعّلها المستخدم من «خيارات»
+  if ($('#oDrone').checked && !quran && !madd && S.dvol !== 'off') { AE.droneOn(S.qarar, ctx.currentTime + 0.05, mode === 'live'); s.drone = true; }
+  const guide = mode === 'listen' || !!S.guideLive;
+  s.cues = []; s.leakN = 0; s.cleanR = []; s.lvH = []; s.hv = 0; s.hl = 0; s.sr = s.sr || ctx.sampleRate;
+  s.vrms = clamp(S.vrms > 0 ? S.vrms : 0.05, 0.003, 0.3); // صوتك المصوَّت الجاري: يبدأ من آخر قياس لصوتك (أو قيمة نموذجية)
+  if (quran) { AE.ping(0, 1.2); } // نغمة القرار مرة قبل التلاوة فقط
+  if (!quran && !follow && guide) s.bus = AE.seq(targets, S.qarar, t0, mode === 'listen' ? 0.24 : 0.12);
+  if (follow) s.gbus = AE.bus();
+  s.guideOn = guide;
+  s.guard = mode === 'live' && !quran && (s.drone || (targets.length > 0 && guide));
+  const en = $('#earNote'); if (en) en.hidden = !s.guard;
+  const mm = $('#micMsg'); if (mm) { mm.hidden = true; mm.textContent = ''; }
+  if (s.guard && !S.earHinted) { S.earHinted = true; Store.save(); toast('نصيحة: استعمل سماعة أذن، فصوت النغمة من مكبّر الجوال يدخل الميكروفون ويصعّب المطابقة.', 7000); }
+  if (!quran) for (let k = 0; k < 3; k++) AE.tick(t0 - 2 + k);
+  if (mode === 'live') { T.lastRec = null; Chart.live = { ok: 0, n: 0, level: 0 }; if (s.rec) { try { s.rec.start(); s.recAt = ctx.currentTime; } catch (e) { s.rec = null; } } }
+  T.sess = s; setBtns(mode);
+  const loop = () => {
+    if (T.sess !== s) return;
+    const t = ctx.currentTime - s.t0, dt = Math.min(0.1, Math.max(0, t - (s.lastT ?? t))); s.lastT = t; Chart.now = t;
+    $('#count').textContent = t < 0 ? AR_DIG(Math.ceil(-t)) : '';
+    if (s.mode === 'live') liveFrame(s, t, dt);
+    Chart.voice = s.voice; Chart.draw();
+    if (t > s.end) { stopSession(); return; }
+    T.raf = requestAnimationFrame(loop);
+  };
+  T.raf = requestAnimationFrame(loop);
+}
+// حفظ تسجيل الجلسة المباشرة لتسمع أداءك مع اللوحة
+function saveRec(s) {
+  const meta = { targets: s.targets, voice: s.voice, off: (s.recAt || s.t0) - s.t0, m: T.m, kind: T.kind };
+  s.rec.onstop = async () => {
+    try {
+      const blob = new Blob(s.chunks, { type: s.rec.mimeType || 'audio/mp4' }); const ab = await blob.arrayBuffer();
+      const buf = await new Promise((res, rej) => { const p = AE.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+      T.lastRec = { buf, ...meta }; const b = document.getElementById('bHearMe'); if (b) b.hidden = false;
+    } catch (e) { }
+  };
+  try { s.rec.stop(); } catch (e) { }
+}
+function replayLive() {
+  const L = T.lastRec; if (!L) return; const ctx = AE.init(); stopSession(true);
+  Chart.overview = false; Chart.targets = L.targets; Chart.voice = L.voice;
+  const src = ctx.createBufferSource(); src.buffer = L.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.1; src.start(st);
+  const s = { mode: 'replay', src, bus, end: L.buf.duration + 0.2 }; T.sess = s; setBtns('busy');
+  const loop = () => { if (T.sess !== s) return; const el = ctx.currentTime - st; Chart.now = el + L.off; Chart.draw(); if (el > s.end) { stopSession(true); return; } T.raf = requestAnimationFrame(loop); };
+  T.raf = requestAnimationFrame(loop);
+}
+const MIC = { all: new Set(), gen: 0, err: null };
+// ٦٫٣: جلسة الصوت في iOS: «تشغيل وتسجيل» ما دام الميكروفون مفتوحاً، و«تشغيل» فيما عدا ذلك
+function setSession() { try { if (navigator.audioSession) navigator.audioSession.type = MIC.all.size ? 'play-and-record' : 'playback'; } catch (e) { } }
+function micClosed() { if (MIC.all.size) return; setSession(); AE.silOn(); setTimeout(() => AE.wake(), 250); }
+function stopMic(mic) { if (!mic) return; try { mic.stream.getTracks().forEach(t => t.stop()); } catch (e) { } MIC.all.delete(mic.stream); try { mic.micNode.disconnect(); } catch (e) { } micClosed(); }
+function badges() { const a = $('#bApprox'), u = $('#bUnrel'); if (a) a.hidden = !T.micApprox; if (u) u.hidden = !(S.micCheck && S.micCheck.reliable === false); }
+const logErr = (where, e) => { try { (window.__errs = window.__errs || []).push((where + ': ' + (e && e.name ? e.name + ' ' : '') + (e && e.message || e || '')).slice(0, 240)); if (window.__errs.length > 40) window.__errs.shift(); } catch (x) { } };
+async function openMic(opt = {}) {
+  let ctx = AE.init();
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { MIC.err = { name: 'NoMediaDevices' }; if (!opt.quiet) noMic(); return null; }
+  let stream;
+  AE.silOff(); try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) { }
+  // خ٨ وأ١: صوت خام: لا إلغاء صدى ولا كبت ضجيج ولا ضبط تلقائي للكسب
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { MIC.err = e; logErr('getUserMedia', e); micClosed(); if (!opt.quiet) noMic(e); return null; }
+  MIC.err = null; MIC.all.add(stream); setSession();
+  // iOS قد يوقف السياق عند فتح الميكروفون: يُستأنف، وإن تعذّر يُبنى من جديد (الالتقاط يرفع قيد التشغيل التلقائي)
+  if (ctx.state !== 'running') { try { await Promise.race([ctx.resume(), sleep(700)]); } catch (e) { } if (ctx.state !== 'running' && ctx.state !== 'closed') { AE.recreate(); ctx = AE.ctx; try { await Promise.race([ctx.resume(), sleep(700)]); } catch (e) { } } }
+  if (ctx.state === 'closed') { AE.recreate(); ctx = AE.ctx; }
+  // إن أعاد المتصفح أياً من الخصائص الثلاث مفعّلة فالقياس تقريبي
+  let st = {}, tr = null; try { tr = stream.getAudioTracks()[0]; st = (tr && tr.getSettings && tr.getSettings()) || {}; } catch (e) { }
+  T.micSettings = st; T.micApprox = ['echoCancellation', 'noiseSuppression', 'autoGainControl'].some(k => st[k] === true); badges();
+  const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; src.connect(an);
+  const an2 = ctx.createAnalyser(); an2.fftSize = 8192; an2.smoothingTimeConstant = 0; src.connect(an2);
+  let rec = null; const chunks = [];
+  try { if (window.MediaRecorder) { rec = new MediaRecorder(stream); rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); }; } } catch (e) { rec = null; }
+  // المحلّل يعمل بمعدّل السياق الفعلي (لا يُفترض ٤٨ ك هرتز)
+  const sr = ctx.sampleRate;
+  // iOS يوقف الميكروفون حين تُترك الصفحة أو يأتي اتصال
+  if (tr) tr.onended = () => { if (T.sess && T.sess.stream === stream) { stopSession(); toast('توقّف الميكروفون من الجهاز. اضغط «ابدأ» من جديد.', 5000); } };
+  return { stream, micNode: src, an, an2, buf2: new Float32Array(8192), rec, chunks, sr, trackSr: st.sampleRate || null, fac: Math.max(1, Math.round(sr / 16000)), buf: new Float32Array(2048), dec: null, hist: [], nf: 0.002, folded: 0 };
+}
+async function startLive() {
+  if (needHealth(startLive)) return; // أ٢: لا جلسة قبل الإقرار
+  if (S.micCheck == null) return micCheckSheet(startLive); // أ١: فحص الموثوقية في أول تشغيل
+  if (T.src !== 'qari') {
+    if (T.kind === 'qafla' && !T.m.qafla) return toast('لا قفلة منصوصة؛ خذها من القارئ.');
+    if (T.kind === 'madd246' && !maddOK()) { if (S.micCheck && S.micCheck.reliable === false) return toast('القياس غير موثوق في هذا الجهاز، فعُطّل تمرين ٢:٤:٦. أعد فحص الميكروفون من الإعدادات.'); toast('تمرين ٢:٤:٦ يحتاج فحص الميكروفون أولاً.'); return micCheckSheet(startLive, true); }
+    if (T.kind === 'breath') { const B = S.breathSet, w = B && B.list.length < 3 ? 60 - (Date.now() - B.last) / 1000 : 0; if (w > 0) return toast('استرح دقيقة بين المحاولات: بقي ' + AR_DIG(Math.ceil(w)) + ' ثانية'); }
+  }
+  const mic = await openMic(); if (!mic) return; try { if (navigator.wakeLock) mic.wl = await navigator.wakeLock.request('screen'); } catch (e) { } startPlayback('live', mic);
+}
+// اختبار المدى مباشرة: ١٥ ثانية
+async function rangeLive() {
+  if (needHealth(() => { openLesson(0); rangeLive(); })) return;
+  const out = $('#rangeOut'); const mic = await openMic(); if (!mic) return; const gen = MIC.gen;
+  const pts = [], t0 = performance.now(), DUR = 15000; let last = t0;
+  const step = () => {
+    if (gen !== MIC.gen) { stopMic(mic); return; }
+    const now = performance.now(), el = now - t0, dt = Math.min(0.1, (now - last) / 1000); last = now;
+    mic.an.getFloatTimeDomainData(mic.buf); mic.dec = Pitch.decimate(mic.buf, mic.fac, mic.dec);
+    const r = Pitch.rms(mic.dec); let f = null;
+    if (r > Math.max(0.004, mic.nf * 2)) { const y = Pitch.yin(mic.dec, mic.sr / mic.fac, 60, 1100, 0.15); if (y && y.conf > 0.8) f = y.f; } // ثقة كشف عالية
+    if (f == null) mic.nf = mic.nf * 0.95 + Math.min(r, 0.05) * 0.05; else { pts.push({ t: el / 1000, cAbs: 1200 * Math.log2(f / 55) }); addVoiced(dt); }
+    if (out) out.innerHTML = `<div class="card"><b>${f ? 'النغمة الآن: ' + AR_DIG(Math.round(f)) + ' هرتز' : 'اقرأ أو مُدّ «آآآ»…'}</b><p class="small mute" style="margin:4px 0">ثبّت نصف ثانية على أخفض نغمة مريحة، ثم انزلق، وثبّت نصف ثانية على أعلاها.</p><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, el / DUR * 100)}%"></i></div></div>`;
+    if (el < DUR && document.getElementById('rangeOut')) requestAnimationFrame(step);
+    else { stopMic(mic); if (document.getElementById('rangeOut')) rangeResult(pts); }
+  };
+  requestAnimationFrame(step);
+}
+/* ===== كشف الإجهار بدقة العيّنة (للمدود والوقفات): تُسدّ الفجوات < ٦٠ م ث ===== */
+// يُقرأ من محلّل ثانٍ بذاكرة أطول (٨١٩٢ عيّنة) فلا تضيع عيّنات إن تأخّر إطار. والعيّنات الصفرية تماماً انقطاعٌ في نقل الصوت لا صمت، فتُطرح من مدة المقطع
+function vadStep(s, t) {
+  const sr = s.sr || AE.ctx.sampleRate, x = s.buf2 || s.buf, N = x.length, B = 128;
+  if (s.an2) s.an2.getFloatTimeDomainData(x);
+  const v = s.vad || (s.vad = { on: false, t0: 0, last: -9, scan: -1e9, pk: 0, nf: 0.0015, runs: [], z: 0, zp: 0, zEnd: -9 });
+  for (let k = 0; k + B <= N; k += B) {
+    const b1 = t - (N - k - B) / sr, b0 = b1 - B / sr; if (b1 <= v.scan) continue;
+    let mx = 0; for (let i = k; i < k + B; i++) { const a = x[i] < 0 ? -x[i] : x[i]; if (a > mx) mx = a; }
+    if (b1 < 0) { v.nf = v.nf * 0.95 + Math.min(mx, 0.05) * 0.05; continue; } // العدّ التنازلي: يُتعلَّم فيه ضجيج الخلفية فقط
+    const thr = Math.max(0.006, v.nf * 4, v.pk * 0.08);
+    // العيّنات الصفرية تماماً انقطاع في النقل لا صمت: لا تُنهي المقطع، وتُطرح مدتها إن استمر الصوت بعدها
+    if (mx === 0) { if (v.on && b0 >= v.zEnd - 1e-6) { v.zp += B / sr; v.zEnd = b1; } continue; }
+    if (mx > thr) { if (!v.on) { v.on = true; v.t0 = Math.max(0, b0); v.z = 0; v.zp = 0; } v.z += v.zp; v.zp = 0; v.last = b1; v.pk = Math.max(v.pk * 0.9999, mx); }
+    else if (!v.on) v.nf = v.nf * 0.98 + Math.min(mx, 0.05) * 0.02;
+    else if (b1 - v.last - v.zp > SEG.bridge) { v.on = false; v.zp = 0; vadPush(v); }
+  }
+  v.scan = t;
+}
+function vadPush(v) { const z = Math.min(v.z, Math.max(0, v.last - v.t0)); if (v.last - v.t0 - z >= 0.04) v.runs.push({ t0: v.t0, t1: v.last, z }); }
+function vadFlush(s) { const v = s.vad; if (v && v.on) { v.on = false; vadPush(v); } }
+const rdur = r => r.t1 - r.t0 - (r.z || 0); // مدة المقطع بلا انقطاعات النقل
+function isVoiced(s, r) { for (let i = s.voice.length - 1; i >= 0; i--) { const p = s.voice[i]; if (p.t < r.t0) break; if (p.c != null && p.t <= r.t1 + 0.05) return true; } return false; }
+// ثوابت التقطيع (من الخطة): لا يُقارَن بها مدّ المستخدم، بل تفصل المقاطع بعضها عن بعض
+const SEG = { bridge: 0.06, pause: 0.25, min: 0.08 };
+function validRuns(s) { const v = s.vad; return v ? v.runs.filter(r => r.t1 > 0 && rdur(r) >= SEG.min && isVoiced(s, r)) : []; }
+// آخر مقطع قبل كل وقفة (صمت ٢٥٠ م ث فأكثر)
+function pauseRuns(s, tNow, ended) { const rs = validRuns(s), v = s.vad; return rs.filter((r, i) => { const nx = rs[i + 1]; if (nx) return nx.t0 - r.t1 >= SEG.pause; return ended || (!v.on && tNow - r.t1 >= SEG.pause); }); }
+// قياس المدود يعمل بعد فحص ميكروفون موثوق فقط (فحص متخطّى ⇒ معطّل)
+function maddOK() { return !!(S.micCheck && S.micCheck.reliable === true); }
+function maddOffWhy() { return S.micCheck && S.micCheck.reliable === false ? 'القياس غير موثوق في هذا الجهاز (فحص الميكروفون)' : 'لم يُجرَ فحص الميكروفون بعد (الإعدادات ← فحص الميكروفون)، وقياس المدود يحتاج صوتاً خاماً ثابت المستوى'; }
+function maxD6() { const v = Object.values(S.maddCal || {}).map(x => x && x.d6).filter(x => x > 0); return v.length ? Math.max(...v) : null; }
+function playingNow(s, t) { const out = []; if (s.drone) out.push(0); if (s.bus) for (const n of s.targets) if (t >= n.t0 - 0.05 && t <= n.t1 + 0.15) out.push(n.c); for (const n of s.cues) if (t >= n.t - 0.05 && t <= n.t + n.d + 0.15) out.push(n.c); return out; }
+function addVoiced(dt) { const k = dayKey(); if (S.voiced.day !== k) S.voiced = { day: k, sec: 0, cool: '' }; S.voiced.sec += dt; }
+function reward(s, t) { if (!s.hidden) s.flash = { txt: '✓ أحسنت', until: t + 0.7 }; }
+function nearestDeg(m, c) { let best = null; for (const d of [...m.asc, ...(m.desc || []), ...(m.ext || [])]) for (const o of [-1200, 0, 1200]) { const v = d + o; if (best == null || Math.abs(c - v) < Math.abs(c - best)) best = v; } return best; }
+// ٦٫٣: «أسمعك لكن…» / «لا يصلني صوت»: بعد ٤ ثوانٍ بلا إطار مصوَّت
+const DB50 = Math.pow(10, -50 / 20), DB60 = Math.pow(10, -60 / 20);
+function micHints(s, t, r, voiced) {
+  if (t < 0) { s.hv = 0; s.hl = 0; return; }
+  if (voiced) s.hv = t; if (r >= DB60) s.hl = t;
+  s.lvH.push({ t, r }); while (s.lvH.length && s.lvH[0].t < t - 4) s.lvH.shift();
+  const el = $('#micMsg'); if (!el) return; let msg = '';
+  if (t - s.hl >= 4) msg = 'لا يصلني صوت: تحقق من إذن الميكروفون (الإعدادات ← Safari ← الميكروفون)';
+  else if (t - s.hv >= 4 && median(s.lvH.map(x => x.r)) > DB50) msg = 'أسمعك لكن لا أميّز النغمة: اقترب واقرأ بصوت ممتد';
+  if (msg) s.hintSeen = msg;
+  if (el.textContent !== msg) el.textContent = msg; el.hidden = !msg;
+}
+function liveFrame(s, t, dt) {
+  s.an.getFloatTimeDomainData(s.buf); vadStep(s, t); s.dec = Pitch.decimate(s.buf, s.fac, s.dec);
+  const r = Pitch.rms(s.dec); let c = null, raw = null;
+  // البوابة: حدّ مطلق وضجيج الخلفية (يُقدَّر من الإطارات التي لا طبقة فيها فقط)
+  if (r > Math.max(0.004, s.nf * 2)) { const y = Pitch.yin(s.dec, s.sr / s.fac, 65, 1000, 0.15); if (y && y.conf > 0.72) raw = c = cOf(y.f, S.qarar); }
+  const pitched = raw != null;
+  // ٦٫٣: لا «تعلّم تسرّب» تلقائياً. يُهمل الإطار تسرّباً من المكبّر فقط إن طابقت طبقته نغمةً تُعزف الآن
+  // وكان مستواه دون نصف مستوى صوتك المصوَّت الجاري (s.vrms: من فحص الميكروفون أو جلساتك، ويتحدّث مع كل إطار مقبول)
+  let match = false;
+  if (s.guard && raw != null) {
+    const pl = playingNow(s, t); match = pl.some(p => Math.abs(foldNear(raw, p) - p) <= 30);
+    if (match && r < 0.5 * s.vrms) { c = raw = null; s.leakN++; }
+  }
+  if (raw != null) { s.lastPitchT = t; s.vrms = s.vrms * 0.95 + r * 0.05; if (!match && t >= 0) s.cleanR.push(r); }
+  if (!pitched) s.nf = s.nf * 0.95 + Math.min(r, 0.05) * 0.05;
+  if (s.mode === 'live') micHints(s, t, r, raw != null);
+  if (Chart.live) Chart.live.level = r;
+  let cr = null; // بعد تصحيح الأوكتاف وقبل الوسيط (المسار الخام للاهتزاز)
+  if (c != null) {
+    const prev = s.hist.length ? s.hist[s.hist.length - 1] : null;
+    if (prev != null) { if (Math.abs(c - prev - 1200) < 150) c -= 1200; else if (Math.abs(c - prev + 1200) < 150) c += 1200; }
+    if (c > Chart.hi + 300 || c < Chart.lo - 300) { const f = foldNear(c, (Chart.hi + Chart.lo) / 2); s.folded++; c = f; }
+    cr = c; s.hist.push(c); if (s.hist.length > 5) s.hist.shift(); c = median(s.hist);
+  } else s.hist.length = 0;
+  const qa = 1200 * Math.log2(S.qarar / 55), cAbs = c == null ? null : c + qa;
+  // أ٥: يُعدّ زمن الإطارات المصوَّتة وحده
+  if (t >= 0) { s.rawTr.push({ t, c: cr }); if (c != null) { s.vsec += dt; addVoiced(dt); } }
+  const h = $('#hint');
+  // ب٤: تمرين ٢:٤:٦ — ثلاثة مقاطع «قَا» تفصلها وقفات
+  if (s.madd) {
+    if (t >= -0.3) s.voice.push({ t, c, cAbs, ok: c != null });
+    if (t < 0) return;
+    const done = pauseRuns(s, t).length;
+    h.hidden = false; h.style.color = 'var(--lap)';
+    h.textContent = s.vad.on ? 'أسمعك…' : ['١) قل «قَا» بحركتين', '٢) الآن «قَا» بأربع حركات', '٣) الآن «قَا» بستّ حركات', 'تمّ'][Math.min(3, done)];
+    if (done >= 3) s.end = Math.min(s.end, t); // مرة واحدة؛ فلا يُؤجَّل الإنهاء كل إطار
+    return;
+  }
+  // طول النفس: صوت متصل، والانقطاع ٠٫٣ ث ينهي المحاولة (خ٩)
+  if (s.breath && t >= 0) {
+    if (c != null && !s.bDone) { if (s.bStart == null) s.bStart = t; s.bLast = t; }
+    h.hidden = false; h.style.color = 'var(--lap)';
+    h.textContent = s.bStart == null ? 'خذ نفَساً عميقاً ثم مُدّ «آ» على القرار' : fmt1((s.bLast || t) - s.bStart) + ' ثانية';
+    if (s.bStart != null && !s.bDone && t - s.bLast > 0.3) { s.bDone = true; s.end = t; }
+    s.voice.push({ t, c, cAbs, ok: c != null && Math.abs(foldNear(c, 0)) <= TOL[S.tol] * 2 }); return;
+  }
+  // نافذة ٣٠٠ م ث: يُحكم على وسيطها لا على إطار واحد (أ٣)
+  if (c != null) s.win.push({ t, c });
+  while (s.win.length && s.win[0].t < t - 0.3) s.win.shift();
+  const wmed = X => median(s.win.map(p => foldNear(p.c, X)));
+  // الدرجة المطلوبة الآن
+  let act = null;
+  if (s.follow) {
+    const tg = s.targets[s.cur];
+    if (tg && t >= tg.t0) {
+      act = tg;
+      if (!tg.cued && s.guideOn) { tg.cued = true; s.cues.push({ t, c: tg.c, d: Math.min(0.9, tg.d), pre: t - (s.lastPitchT ?? -9) > 0.15 }); AE.note(S.qarar * Math.pow(2, tg.c / 1200), AE.ctx.currentTime + 0.01, Math.min(0.9, tg.d), s.gbus, 0.14); }
+      if (c != null && s.win.length && okAt(T.m, tg.c, wmed(tg.c))) s.hold += dt;
+      const need = clamp(tg.d * 0.4, 0.35, 1.4);
+      if (s.hold >= need) { tg.ok = true; s.cur++; s.hold = 0; reward(s, t); }
+      else if (t > tg.t1 - 0.05) {
+        const sh = t - (tg.t1 - 0.05); tg.ext += sh;
+        if (tg.ext > 8) { tg.skip = true; s.cur++; s.hold = 0; }
+        else { tg.t1 += sh; for (let j = s.cur + 1; j < s.targets.length; j++) { s.targets[j].t0 += sh; s.targets[j].t1 += sh; } s.end += sh; }
+      }
+    }
+  } else {
+    act = s.targets.find(n => t >= n.t0 && t <= n.t1) || null;
+    if (s.pAct && s.pAct !== act && s.pAct._n > 5 && s.pAct._ok / s.pAct._n >= 0.6) reward(s, t); // إعلام فوري مع مكافأة
+    s.pAct = act;
+  }
+  // التقييم اللحظي
+  let ok, d = null, name = '';
+  if (c != null) {
+    if (act) { const md = wmed(act.c); d = md - act.c; ok = okAt(T.m, act.c, md); name = degName(T.m, act.c); s.raw.push(raw - act.c); if (s.raw.length > 4000) s.raw.shift(); act._n = (act._n || 0) + 1; if (ok) act._ok = (act._ok || 0) + 1; }
+    else if (s.ref) { const r = refNear(s.ref, t, c, 0.7); if (r != null) { const raw0 = foldNear(c, r) - r; s.kd = s.kd || []; s.kd.push(raw0); if (s.kd.length > 150) s.kd.shift(); const k = clamp(median(s.kd), -300, 300); s.kcur = k; d = raw0 - k; ok = Math.abs(d) <= TOL[S.tol]; const nd = nearestDeg(T.m, r); name = degName(T.m, nd) || 'مع القارئ'; } }
+    else if (!s.targets.length) { const md = median(s.win.map(p => p.c)), nd = nearestDeg(T.m, md); d = md - nd; ok = okAt(T.m, nd, md); name = degName(T.m, nd) || westName(T.m.tonicAbs + nd); }
+  }
+  if (t >= 0 && (act || !s.targets.length) && c != null && Chart.live) { Chart.live.n++; if (ok) Chart.live.ok++; }
+  if (t >= -0.3) s.voice.push({ t, c: s.ref && c != null ? c - (s.kcur || 0) : c, ok, cAbs });
+  tune(s, act, c, d, ok, name);
+  if (s.flash && t < s.flash.until) { h.hidden = false; h.textContent = s.flash.txt; h.style.color = s.flash.warn ? 'var(--ver)' : 'var(--lap)'; return; }
+  if (s.hidden) { h.hidden = false; h.textContent = 'محاولة بلا خط: اعتمد على أذنك'; h.style.color = 'var(--mute)'; return; }
+  if (d != null) {
+    h.hidden = false; const cents = (d > 0 ? '+' : '') + Math.round(d) + '¢';
+    h.textContent = s.ref ? (ok ? 'مع القارئ ✓' : (d > 0 ? 'اخفض ↓ ' : 'ارفع ↑ ') + cents) : !s.targets.length ? `${name} ${cents}` : ok ? `${name} ✓` : `${name}: ${d > 0 ? 'اخفض ↓' : 'ارفع ↑'} ${cents}`;
+    h.style.color = ok ? 'var(--lap)' : 'var(--ver)';
+  } else if (act && s.follow) { h.hidden = false; h.textContent = 'أنتظرك على ' + degName(T.m, act.c); h.style.color = 'var(--mute)'; }
+  else h.hidden = true;
+}
+// «موالف» كبير: الدرجة المطلوبة، ودرجتك، والفرق بالسنت، وإبرة
+function tune(s, act, c, d, ok, name) {
+  const el = $('#tuner'); if (!el) return; if (s.madd || s.breath || t0hidden(s)) { el.hidden = true; return; } el.hidden = false;
+  if (s.hidden) { $('#tuT').textContent = act ? degName(T.m, act.c) : '—'; $('#tuU').textContent = '—'; $('#tuC').textContent = 'بلا خط'; $('#tuN').style.opacity = 0; return; }
+  const tgt = act ? degName(T.m, act.c) : s.ref ? 'خط القارئ' : name || '—', cur = c == null ? '—' : dname(nearestDeg(T.m, s.ref ? c - (s.kcur || 0) : c));
+  $('#tuT').textContent = tgt; $('#tuU').textContent = cur; $('#tuC').textContent = d == null ? '—' : (d > 0 ? '+' : d < 0 ? '−' : '') + AR_DIG(Math.abs(Math.round(d))) + '¢ ' + (ok ? '✓' : d > 0 ? '↓' : '↑');
+  const n = $('#tuN'); n.style.opacity = d == null ? 0.25 : 1; n.style.left = `calc(${50 + clamp(d || 0, -100, 100) / 2}% - 3px)`; n.style.background = ok ? 'var(--lap)' : 'var(--ver)';
+}
+const t0hidden = s => s.mode !== 'live';
+function finishLive(s) {
+  if (IS_LOCAL) window.__last = s;
+  vadFlush(s); T.lastVoiced = s.vsec; if (s.cleanR && s.cleanR.length >= 30) S.vrms = clamp(median(s.cleanR), 0.003, 0.3); Store.save(); s.rawTr.win = s.buf.length / 2 / (s.sr || AE.ctx.sampleRate); s.rawTr.tonicHz = S.qarar;
+  if (s.breath) breathResult(s);
+  else if (s.madd) maddResult(s);
+  else if (s.ref) qariResult(s);
+  else if (!s.targets.length) { showFreeResult(s.voice.map(p => ({ ...p, cAbs: p.c == null ? null : p.cAbs ?? p.c + 1200 * Math.log2(S.qarar / 55) })), S.qarar, null, { raw: s.rawTr, s }); }
+  else {
+    // في وضع «انتظرني» يُقاس ضبطك بعد وصولك إلى الدرجة، لا وقت الانتظار
+    if (s.follow) s.targets.forEach(n => { const a = s.voice.find(p => p.c != null && p.t >= n.t0 && p.t <= n.t1 && Math.abs(foldNear(p.c, n.c) - n.c) < 60); if (a) n.s0 = Math.max(n.t0, a.t - 0.22); });
+    const sc = s.targets.map(n => ({ c: n.c, t0: n.s0 ?? n.t0, t1: n.t1 }));
+    const r = scoreTargets(sc, s.voice, T.m);
+    s.targets.forEach((n, i) => { n.hit = n.skip ? Math.min(sc[i].hit, 0.3) : sc[i].hit; n.dev = sc[i].dev; n.okd = n.hit >= 0.5; }); r.per = s.targets;
+    Chart.targets = s.targets; Chart.draw(); showScore(r, { voice: s.voice, raw: s.rawTr, s });
+  }
+  let extra = `<div class="row" style="margin-top:8px"><button class="btn voice" data-again>أعد التمرين</button>${s.rec ? '<button class="btn" id="bHearMe" hidden>اسمع أداءك مع اللوحة</button>' : ''}</div>`;
+  if (s.raw.length > 40) {
+    const md = median(s.raw);
+    if (Math.abs(md) > 900) { const f = md > 0 ? 2 : 0.5; extra += `<div class="note" style="margin-top:8px">صوتك كان ${md > 0 ? 'أعلى' : 'أخفض'} من القرار بأوكتاف تقريباً، فالقرار لا يناسب طبقتك. <button class="chip" data-octfix="${f}">اجعل القرار ${AR_DIG(Math.round(S.qarar * f))} هرتز</button></div>`; }
+  }
+  const card = $('#result .card'); if (card && !s.breath && !s.ref && !s.madd) card.insertAdjacentHTML('beforeend', extra);
+  coolCheck();
+}
+function noMic(e) {
+  openSheet(`<div class="grab"></div><div class="between"><h2>الميكروفون غير متاح هنا</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <p>داخل تطبيق Claude لا يُسمح للصفحات بفتح الميكروفون. التدريب المباشر يعمل حين تفتح الأداة من أيقونتها على الشاشة الرئيسية أو من رابطها: https://wry4rtw97r-web.github.io/Maqam/ — وإن رفض الجوال الإذن فافتح إعدادات Safari ← الميكروفون ← اسمح.</p>
+  <p class="small mute">${e && e.name ? 'سبب المتصفح: ' + esc(e.name) : ''}</p>
+  <div class="row"><button class="btn pri" data-diag>فحص جهازي</button></div>
+  <details><summary>بديل مؤقت: تحليل مقطع مسجّل</summary><p class="small">إن احتجت الآن فقط: اختر مقطعاً صوتياً لك، فيتحرك خطّك فوق المقام أثناء إعادة تشغيله.</p><label class="btn" for="fUp">اختر مقطعاً</label></details>`);
+}
+function markDay() { const d = new Date(); const k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (!S.days.includes(k)) { S.days.push(k); if (S.days.length > 90) S.days.shift(); Store.save(); renderLessons(); } }
+function streak() { let n = 0; const d = new Date(); const key = x => x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); if (!S.days.includes(key(d))) d.setDate(d.getDate() - 1); while (S.days.includes(key(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
+/* ===== التقرير: محوران مقيسان (الصوت والنغم) ومحور غير مقيس (أ٨) ===== */
+const UNMEASURED = 'النص (التجويد والوقف، ٥٠–٦٠٪ من الدرجة في اللوائح): غير مقيس، يُعرض على شيخ.';
+function report(parts) { return `<div class="axes"><h3>الصوت والنغم: المقيس</h3>${parts.filter(Boolean).join('')}<p class="small unm" data-unmeasured>${UNMEASURED}</p></div>`; }
+const dname = c => esc(degName(T.m, c) || westName(T.m.tonicAbs + c));
+function offHtml(voice) {
+  const ev = AN.offEvents(voice, T.m); T.lastOff = ev;
+  return ev.length ? `<p class="small" data-off="${ev.length}"><b>النشاز:</b> ${AR_DIG(ev.length)} (نغمة مستقرة ربع ثانية فأكثر خارج سماحية أقرب درجة)</p><ul class="small evs">${ev.slice(0, 8).map(e => `<li>عند ${fmt1(e.t)} ث: ${sgn(e.dev)} سنت عن ${dname(e.deg)}</li>`).join('')}</ul>`
+    : '<p class="small" data-off="0"><b>النشاز:</b> لا شيء؛ لم تثبت نغمة ربع ثانية خارج سماحية الدرجات.</p>';
+}
+function vibHtml(raw, refRaw) { const v = AN.vib(raw); T.lastVib = v; let x = ''; if (refRaw !== undefined) { const rv = AN.vib(refRaw); T.lastVibRef = rv; x = `، وعند القارئ: ${AN.vibText(rv)}`; } return `<p class="small" data-vib><b>الاهتزاز على المدود:</b> ${AN.vibText(v)}${x}</p>`; }
+function strainHtml(voice) { const f = AN.strain(voice.map(p => p.cAbs), rangeTopHz()); T.lastStrain = f; return f != null && f > 0.2 ? `<p class="note v small" data-strain><b>اخفض القرار:</b> ${AR_DIG(Math.round(f * 100))}٪ من صوتك كان في أعلى ٢٠٠ سنت من مداك المقيس، والتكلّف يُخصم عند الحكّام.</p>` : ''; }
+function visHtml(s, pct) {
+  const V = S.vis[s.visKey] = S.vis[s.visKey] || {}; if (s.hidden) V.wo = pct; else V.w = pct; T.lastVis = { w: V.w, wo: V.wo, hidden: !!s.hidden };
+  return `<p class="small" data-vis>${s.hidden ? '<b>كانت هذه محاولة بلا خط صوت</b> لتثبيت التعلّم. ' : ''}الدقة مع خط الصوت: <b>${V.w == null ? '—' : AR_DIG(V.w) + '٪'}</b>، بلا خط: <b>${V.wo == null ? '—' : AR_DIG(V.wo) + '٪'}</b>${V.wo == null ? ' (تأتي في المحاولة الثالثة)' : ''}</p>`;
+}
+function layersHtml(per, voice) {
+  const m = T.m, A = m.asc, g = m.ghammaz ?? 3, J = A[A.length - 1];
+  if (T.kind === 'tabaqat') {
+    const hl = AN.holds(voice, 0.5, 60), tol = TOL[S.tol];
+    const L = [[0, 'القرار'], [A[g], 'الغمّاز'], [J, 'الجواب']].map(([c, nm]) => ({ c, nm, ok: hl.some(h => Math.abs(h.c - c) <= tol) }));
+    const n = L.filter(x => x.ok).length; T.lastLayers = { n, all: n === 3, L };
+    return `<p data-layers="${n}">الطبقات المُصابة: <b>${AR_DIG(n)} ${n === 3 ? '✓' : '✗'}</b> — ${L.map(x => `${x.nm} ${dname(x.c)} (${sgn(x.c)}) ${x.ok ? '✓' : '✗'}`).join('، ')}</p>`;
+  }
+  const meds = per.map(n => { const a = (n.s0 ?? n.t0) + 0.15, fr = voice.filter(p => p.c != null && p.t >= a && p.t <= n.t1).map(p => p.c); return fr.length ? median(fr) : null; });
+  const vals = meds.filter(x => x != null), k = vals.length ? meds.indexOf(Math.max(...vals)) : 0;
+  const rising = meds.slice(0, k + 1).every((v, i, a) => v != null && (i === 0 || v > a[i - 1])), falling = meds.slice(k).every((v, i, a) => v != null && (i === 0 || v < a[i - 1]));
+  const last = meds[meds.length - 1], lastOK = last != null && Math.abs(last) <= 25; T.lastStages = { meds, rising, falling, lastOK, peak: k };
+  const lab = (n, i) => i === per.length - 1 ? 'القرار' : i > k ? 'النزول' : n.c === 0 ? 'القرار' : n.c === A[g] ? 'النوا' : n.c === J ? 'الجواب' : n.c === J + 1200 ? 'جواب الجواب' : '';
+  return `<p data-stages>مراحل السلّم: ${per.map((n, i) => `${lab(n, i)} ${meds[i] == null ? '—' : sgn(meds[i]) + '¢'}`).join(' ← ')}</p><p class="small">${rising && falling ? 'يصعد ثم ينزل ✓' : 'لم يصعد ثم ينزل بانتظام ✗'}، ${lastOK ? 'الأخيرة على القرار ✓' : 'الأخيرة بعيدة عن القرار ✗'}</p>${jjOK(m) ? '' : '<p class="small mute">أُسقط جواب الجواب لأنه فوق مداك المقيس أو لم يُقَس مداك بعد (اختياري).</p>'}`;
+}
+function showScore(r, ctx = {}) {
+  markDay();
+  const pct = Math.round(r.score * 100), voice = ctx.voice || [];
+  const verdict = pct >= 80 ? 'أداء متقن' : pct >= 60 ? 'جيد، أعد مرة لتثبيته' : pct >= 35 ? 'بداية طيبة؛ ركّز على الدرجات المعلَّمة' : 'استمع مرة أخرى ثم قلّد ببطء';
+  const byDeg = {};
+  r.per.forEach(n => { if (n.dev == null) return; (byDeg[n.c] = byDeg[n.c] || []).push(n.dev); });
+  const rows = Object.keys(byDeg).map(Number).sort((a, b) => a - b).map(c => {
+    const dv = Math.round(median(byDeg[c])); const pos = clamp(50 + dv / 2, 3, 97);
+    const word = okAt(T.m, c, c + dv) ? 'مضبوطة' : dv > 0 ? 'أعلى' : 'أخفض';
+    return `<div class="dev"><span>${dname(c)}</span><span class="track" style="direction:ltr"><i style="left:calc(${pos}% - 5px);transform:none"></i></span><span class="v">${dv > 0 ? '+' : ''}${dv}¢ ${word}</span></div>`;
+  }).join('');
+  const key = T.m.id + ':' + T.kind; const best = Math.max(S.best[key] || 0, pct); S.best[key] = best;
+  T.lastScore = { pct, per: r.per.map(n => ({ c: n.c, hit: n.hit, dev: n.dev, ok: n.hit >= 0.5 })) };
+  const parts = [];
+  if (T.kind === 'tabaqat' || T.kind === 'tabaqatMY') parts.push(layersHtml(r.per, voice));
+  if (r.per.length && r.per[r.per.length - 1].c === 0) { const fc = AN.finale(voice); T.lastFinale = fc; parts.push(AN.finaleHtml(fc)); }
+  parts.push(offHtml(voice), vibHtml(ctx.raw), strainHtml(voice));
+  if (ctx.s && ctx.s.visKey) parts.push(visHtml(ctx.s, pct));
+  if (T.kind === 'qafla' && T.m.qafla) parts.push(`<p class="small"><span class="tag">${esc(T.m.qafla.label)}</span></p>`);
+  $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(pct)}٪</b><div><div style="font-weight:600">${verdict}</div><div class="small mute">${esc(T.m.name)}، ${esc(EXN[T.kind])}، أفضل نتيجة ${AR_DIG(best)}٪</div></div></div>
+   ${rows ? `<p class="small mute" style="margin-top:10px">انحرافك عن كل درجة (بالسنت؛ ١٠٠ سنت = نصف تون، ٥٠ = ربع تون). اليسار أخفض واليمين أعلى. والدرجة المميِّزة سماحيتها ±${AR_DIG(Math.min(TOL[S.tol], TOL_DIST))}:</p><div class="devs">${rows}</div>` : '<p class="small mute">لم أسمع صوتاً واضحاً. اقترب من الميكروفون وقلّل الضجيج.</p>'}
+   ${report(parts)}</div>`;
+  lessonProgress(pct); Store.save();
+}
+
+/* ================= قلّد القارئ ================= */
+function refNear(ref, t, c, win = 0.3) {
+  let lo = 0, hi = ref.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (ref[md].t < t) lo = md + 1; else hi = md; }
+  let best = null, bd = 1e9; const span = Math.ceil(win / 0.02) + 2; for (let i = Math.max(0, lo - span); i <= Math.min(ref.length - 1, lo + span); i++) { const p = ref[i]; if (p.c == null || Math.abs(p.t - t) > win) continue; const dv = Math.abs(foldNear(c, p.c) - p.c); if (dv < bd) { bd = dv; best = p.c; } }
+  return best;
+}
+function breathResult(s) {
+  markDay(); const sec = s.bStart == null ? 0 : Math.max(0, s.bLast - s.bStart);
+  // خ٩: ثلاث محاولات بينها دقيقة، وتُعتمد أطولها
+  const now = Date.now(); let B = S.breathSet; if (!B || !Array.isArray(B.list) || B.list.length >= 3 || now - B.last > 30 * 60000) B = { list: [], last: 0 };
+  B.list.push(Math.round(sec * 100) / 100); B.last = now; S.breathSet = B;
+  const best = Math.max(...B.list), n = B.list.length; S.best.breath = Math.max(S.best.breath || 0, best); Store.save();
+  T.lastBreath = { sec, list: B.list.slice(), best, n };
+  $('#result').innerHTML = `<div class="card"><div class="score"><b>${fmt1(best)}</b><div><div style="font-weight:600">ثانية: تُعتمد أطول المحاولات الثلاث</div><div class="small mute">هذه المحاولة ${fmt1(sec)} ث، المحاولة ${AR_DIG(n)} من ٣، محاولاتك: ${B.list.map(fmt1).join('، ')}</div></div></div>
+   ${report(['<p class="small">يُحسب الصوت المتصل وحده: انقطاع ٠٫٣ ث ينهي المحاولة، فلا يُحسب الشهيق الخاطف.</p>'])}
+   <p class="small" style="margin-top:8px">النفَس الطويل يمكّنك من إتمام الآية دون قطع في غير موضع الوقف. زد المدة تدريجياً، ولا تُجهد صوتك.</p>
+   <div class="row">${n < 3 ? '<button class="btn voice" data-again id="bBreathNext" disabled>المحاولة التالية بعد دقيقة</button>' : '<button class="btn voice" data-again>ابدأ مجموعة جديدة</button>'}</div></div>`;
+  if (n < 3) { clearInterval(breathResult.h); breathResult.h = setInterval(() => { const b = $('#bBreathNext'); if (!b) return clearInterval(breathResult.h); const w = Math.ceil(60 - (Date.now() - B.last) / 1000); if (w <= 0) { b.disabled = false; b.textContent = 'المحاولة ' + AR_DIG(n + 1) + ' من ٣'; clearInterval(breathResult.h); } else b.textContent = 'استرح: المحاولة التالية بعد ' + AR_DIG(w) + ' ث'; }, 1000); }
+  lessonProgress(Math.min(100, best * 10));
+}
+// ب٤: تمرين ٢:٤:٦ — النسبة وحدها، بلا ثابت زمني
+function maddResult(s) {
+  markDay(); const rs = pauseRuns(s, Infinity, true).slice(0, 3), sp = SPEEDS.find(x => x[0] === S.speed) || SPEEDS[1]; let body; T.lastMadd = null;
+  if (rs.length < 3) body = `<p><b>سمعت ${AR_DIG(rs.length)} من ثلاثة مقاطع.</b> قل «قَا» ثلاث مرات تفصل بينها وقفة واضحة.</p>`;
+  else {
+    const [d2, d4, d6] = rs.map(rdur), r4 = d4 / d2, r6 = d6 / d2, ok4 = Math.abs(r4 / 2 - 1) <= 0.15, ok6 = Math.abs(r6 / 3 - 1) <= 0.15, ok = ok4 && ok6;
+    S.maddCal[String(S.speed)] = { d2, d4, d6, r4, r6, ok, at: Date.now() }; T.lastMadd = { d2, d4, d6, r4, r6, ok };
+    body = `<div class="score"><b>${ok ? '✓' : '✗'}</b><div><div style="font-weight:600">${ok ? 'النسبتان ضمن ±١٥٪' : 'خارج ±١٥٪: أعد ببطء وعُدّ الحركات بأصابعك'}</div><div class="small mute"><span class="tag">تمرين زمن</span> السرعة: ${sp[1]}</div></div></div>
+     <p data-madd246>القصر في معايرتك d٢ = ${fmt2(d2)} ث (مقياسك أنت لا معيار)، d٤/d٢ = <b>${fmt2(r4)}</b> ${ok4 ? '✓' : '✗'} (المطلوب ٢)، d٦/d٢ = <b>${fmt2(r6)}</b> ${ok6 ? '✓' : '✗'} (المطلوب ٣)</p>`;
+  }
+  const cal = SPEEDS.map(([v, l]) => { const c = S.maddCal[String(v)]; return `${l}: ${c ? (c.ok ? '✓ ' : '✗ ') + fmt2(c.r4) + ' و' + fmt2(c.r6) : '—'}`; }).join('، ');
+  $('#result').innerHTML = `<div class="card">${body}${report([`<p class="small">معايرتك بالسرعات الثلاث: ${cal}</p>`, '<p class="small mute">يُستعمل أطول d٦ في معايرتك للتنبيه عند الوقف في التلاوة: «أطول من أقصى مدّ في معايرتك» إن زاد المقطع على ١٫٣ منه.</p>'])}${maddNote()}<div class="row" style="margin-top:8px"><button class="btn voice" data-again>أعد التمرين</button></div></div>`;
+  Store.save(); lessonProgress(T.lastMadd && T.lastMadd.ok ? 100 : 0);
+}
+function renderPauses() {
+  const b = $('#pauseBox'); if (!b) return; const W = T.pauseWarn || [], I = T.pauseInfo || {};
+  b.innerHTML = `<p class="small" data-pauses>وقفاتك داخل الآية: ${AR_DIG(I.user || 0)}، وقفات القارئ: ${AR_DIG(I.ref || 0)}</p>` + (W.length
+    ? `<ul class="small evs">${W.map(w => `<li data-pwarn style="color:var(--ver)">وقفة داخل آية: راجع الوقف — عند ${fmt1(w.t)} ث (${fmt1(w.d)} ث)</li>`).join('')}</ul><button class="chip" data-cough>سعال: ألغِ آخر تنبيه</button><p class="small mute">يُعفى عن الوقف الاضطراري لضيق نفَس أو سعال.</p>`
+    : '<p class="small" data-pwarn-none>لا وقفة داخل الآية في غير موضع وقف القارئ.</p>');
+}
+function qariResult(s) { if (IS_LOCAL) window.__last = s;
+  markDay(); const tol = TOL[S.tol]; let n = 0, ok = 0, rv = 0, cov = 0;
+  // نبحث عن أفضل تأخّر زمني (من يقلّد يتأخر عادة) وأفضل فرق طبقة، ثم نقيس المطابقة
+  const vv = s.voice.filter(p => p.c != null && p.t >= 0); let best = { sc: -1, devs: [], koff: 0, lag: 0 };
+  for (let lag = -1.5; lag <= 1.51; lag += 0.1) {
+    const devs = []; for (const p of vv) { const r = refNear(s.ref, p.t - lag, p.c); if (r != null) devs.push(foldNear(p.c, r) - r); }
+    if (devs.length < 10) continue; const k = clamp(median(devs), -300, 300); const sc = devs.filter(v => Math.abs(v - k) <= tol).length;
+    if (sc > best.sc) best = { sc, devs, koff: k, lag };
+  }
+  const koff = best.koff; n = best.devs.length; ok = Math.max(0, best.sc);
+  const uv = s.voice.filter(p => p.c != null).map(p => p.t);
+  for (const p of s.ref) { if (p.c == null) continue; rv++; let lo = 0, hi = uv.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (uv[md] < p.t) lo = md + 1; else hi = md; } if (uv.length && (Math.abs(uv[lo] - p.t) < 0.3 || (lo > 0 && Math.abs(uv[lo - 1] - p.t) < 0.3))) cov++; }
+  const acc = n ? Math.round(ok / n * 100) : 0, cv = rv ? Math.round(cov / rv * 100) : 0;
+  const verdict = acc >= 75 ? 'تقليد متقن' : acc >= 55 ? 'قريب من القارئ، أعد لتثبيته' : acc >= 30 ? 'بداية طيبة: استمع مرة أخرى وركّز على مواضع المدّ' : 'استمع للقارئ عدة مرات، ثم قلّد مقطعاً قصيراً';
+  const q = T.qari || {}, [, suN, ayN] = String(q.key || '').split(':').map(Number), su = QURAN.find(x => x.n === suN);
+  const runs = validRuns(s), pr = pauseRuns(s, Infinity, true);
+  // ب٦: الوقفة صمت ٣٠٠ م ث فأكثر، تُقارن بوقفات القارئ في الآية نفسها
+  const uP = AN.pauses(runs, 0.3), rRuns = AN.runs(s.ref, 0.06), rP = AN.pauses(rRuns, 0.3); let warns = [];
+  if (runs.length && rRuns.length) {
+    const u0 = runs[0].t0, u1 = runs[runs.length - 1].t1, r0 = rRuns[0].t0, r1 = rRuns[rRuns.length - 1].t1, k = (r1 - r0) / Math.max(0.2, u1 - u0);
+    warns = uP.filter(p => { const rm = r0 + ((p.t0 + p.t1) / 2 - u0) * k; return !rP.some(x => rm >= x.t0 - 0.7 && rm <= x.t1 + 0.7); }).map(p => ({ t: p.t0, d: p.t1 - p.t0 }));
+  }
+  T.pauseWarn = warns; T.pauseInfo = { user: uP.length, ref: rP.length };
+  // ب٣: اتساق المدود في رؤوس الآي (الفاتحة والناس) عبر آيات الجلسة
+  let consist = ''; T.lastConsist = null;
+  if (suN === 1 || suN === 114) {
+    if (!maddOK()) consist = `<p class="small" data-consist="off"><b>اتساق المدود في رؤوس الآي:</b> معطّل، لأن ${maddOffWhy()}.</p>`;
+    else if (pr.length) {
+      const head = pr[pr.length - 1], L = (T.maddSess[suN] = (T.maddSess[suN] || []).filter(x => x.k !== ayN)); L.push({ k: ayN, d: rdur(head) }); L.sort((a, b) => a.k - b.k);
+      if (L.length >= 3) { const C = AN.consistency(L); T.lastConsist = C;
+        consist = `<div data-consist="on"><p class="small"><b>اتساق المدود في رؤوس الآي (${esc(su ? su.name : '')})</b>: تسوية العوارض بينها، لا مقدار، معامل الاختلاف ${AR_DIG(Math.round(C.cv * 100))}٪</p><ul class="small evs">${C.items.map(x => `<li ${x.flag ? 'data-flag style="color:var(--ver)"' : ''}>رأس الآية ${AR_DIG(x.k)}: ${fmt2(x.r)} من الوسيط${x.flag ? ' — <b>يحيد عن الوسيط أكثر من ١٥٪</b>' : ''}</li>`).join('')}</ul></div>`; }
+      else consist = `<p class="small" data-consist="wait"><b>اتساق المدود في رؤوس الآي:</b> سجّلتَ ${AR_DIG(L.length)} من رؤوس الآي في هذه الجلسة، ويظهر الاتساق بعد ثلاثة.</p>`;
+    }
+    consist += '<p class="small mute">الروم يردّ العارض إلى حركتين.</p>';
+    // ب٤ (م٢ المراجعة): تنبيه التمطيط في رأس الآية فقط، بالنسبة إلى أقصى مدّ في معايرتك وإلى مدّ القارئ في الرأس نفسه
+    if (maddOK() && pr.length) {
+      const head = pr[pr.length - 1], d = rdur(head), d6 = maxD6(), rr = AN.runs(s.ref, 0.06), rh = rr.length ? rr[rr.length - 1].t1 - rr[rr.length - 1].t0 : null;
+      if (d6) { const lng = d / d6 > 1.3 && (!rh || d / rh > 1.3); if (lng) s.longs.push({ t: head.t0, d }); T.lastLong = { d, d6, rh, lng };
+        consist += `<p class="small" data-long="${lng ? 1 : 0}"${lng ? ' style="color:var(--ver)"' : ''}>${lng ? '<b>أطول من أقصى مدّ في معايرتك</b> في رأس هذه الآية، وأطول من مدّ القارئ فيه' : 'مدّ رأس الآية لم يتجاوز أقصى مدّ في معايرتك'}${rh ? `، ونسبته إلى مدّ القارئ ${fmt2(d / rh)}` : ''}.</p>`; }
+      else consist += '<p class="small mute" data-long="none">لم تُعاير مدّاتك بعد بتمرين ٢:٤:٦، فلا تنبيه على التمطيط.</p>';
+    }
+  }
+  // ج٣: آخر درجة مستقرة عند القارئ وعندك، والفرق بالسنت
+  const lastMode = q.mode === 'last', rFin = q.segs && q.segs.length ? (lastMode ? 0 : q.segs[q.segs.length - 1].c - q.tonicAbs) : null, uFin = AN.finale(s.voice); let qfl = ''; T.lastQafla = null;
+  if (rFin != null && uFin != null) {
+    const diff = uFin - rFin, nm = c => dname(nearestDeg(T.m, c)); T.lastQafla = { r: rFin, u: uFin, diff, mode: q.mode };
+    T.qflSess = T.qflSess.filter(x => x.key !== q.key); T.qflSess.push({ key: q.key, k: ayN, r: rFin, u: uFin, diff });
+    qfl = (lastMode ? `<p class="small" data-qafla><b>القفلة:</b> القرار المعتمد هنا آخر نغمة القارئ، فقفلته هي قراره نفسه. فنقارن قفلتك بقراره: آخر درجة مستقرة عندك ${nm(uFin)} (${sgn(uFin)}¢ من قرار القارئ المنقول إلى قرارك، بعد فرق الطبقة) — الفرق <b>${sgn(diff)} سنت</b></p>`
+      : `<p class="small" data-qafla><b>القفلة:</b> آخر درجة مستقرة عند القارئ ${nm(rFin)} (${sgn(rFin)}¢ من قراره) — وعندك ${nm(uFin)} (${sgn(uFin)}¢ من قرارك بعد فرق الطبقة) — الفرق <b>${sgn(diff)} سنت</b></p>`)
+      + (T.qflSess.length > 1 ? `<p class="small mute">قفلات هذه الجلسة: ${T.qflSess.map(x => `الآية ${AR_DIG(x.k)}: ${sgn(x.diff)}`).join('، ')}</p>` : '');
+  }
+  const parts = [qfl, '<div id="pauseBox"></div>', consist, vibHtml(s.rawTr, q.rawRef || null), strainHtml(s.voice), s.visKey ? visHtml(s, acc) : '', /مدّ/.test(verdict) || consist ? maddNote() : ''];
+  $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(acc)}٪</b><div><div style="font-weight:600">${verdict}</div><div class="small mute">مطابقة خطّك لخط القارئ، غطّيت ${AR_DIG(cv)}٪ من تلاوته</div></div></div>
+   ${Math.abs(koff) > 40 ? `<p class="small" style="margin-top:6px">قرأتَ ${koff > 0 ? 'أعلى' : 'أخفض'} من قرارك بنحو ${AR_DIG(Math.round(Math.abs(koff)))} سنت، فقارنتُ شكل لحنك بلحن القارئ بعد هذا الفرق.</p>` : ''}
+   <p class="small mute" style="margin-top:8px">الخط الأزرق العريض صوت القارئ منقولاً إلى قرارك، وخطّك فوقه: أزرق حيث وافقته، وأحمر حيث خالفته.</p>
+   ${report(parts)}
+   <div class="row" style="margin-top:8px"><button class="btn voice" data-again>أعد التقليد</button><button class="btn" data-qlisten>▶ استمع للقارئ مرة أخرى</button>${s.rec ? '<button class="btn" id="bHearMe" hidden>اسمع أداءك مع اللوحة</button>' : ''}</div></div>`;
+  renderPauses();
+  S.best['qari:' + (T.qari && T.qari.key)] = Math.max(S.best['qari:' + (T.qari && T.qari.key)] || 0, acc); Store.save();
+  if (pending) { const l = lessonList()[pending.i], st = l.steps[pending.k]; if (st.a === 'qari' && acc >= (st.pass || 45)) { S.done[l.id + ':' + pending.k] = true; toast('أحسنت! أُنجزت خطوة «' + st.t + '»'); pending = null; renderLessons(); Store.save(); } }
+}
+const pad3 = n => String(n).padStart(3, '0');
+const QURAN = [
+  { n: 1, name: 'الفاتحة', count: 7, off: 0 }, { n: 19, name: 'مريم (١–٣)', count: 3, off: 2250 }, { n: 56, name: 'الواقعة (١–٣)', count: 3, off: 4979 },
+  { n: 103, name: 'العصر', count: 3, off: 6176 }, { n: 108, name: 'الكوثر', count: 3, off: 6204 }, { n: 112, name: 'الإخلاص', count: 4, off: 6221 },
+  { n: 113, name: 'الفلق', count: 5, off: 6225 }, { n: 114, name: 'الناس', count: 6, off: 6230 }];
+const RECITERS = [
+  { id: 'basit', name: 'عبد الباسط عبد الصمد (مجوّد)', ea: 'Abdul_Basit_Mujawwad_128kbps' },
+  { id: 'minshawi', name: 'محمد صديق المنشاوي (مجوّد)', ea: 'Minshawy_Mujawwad_64kbps', isl: ['64', 'ar.minshawimujawwad'] },
+  { id: 'husary', name: 'محمود خليل الحصري (مجوّد)', ea: 'Husary_Mujawwad_64kbps', isl: ['64', 'ar.husarymujawwad'] },
+  { id: 'mustafa', name: 'مصطفى إسماعيل (بعض الآيات قد لا تتوفر)', ea: 'Mustafa_Ismail_48kbps' },
+  { id: 'basitm', name: 'عبد الباسط (مرتّل)', ea: 'Abdul_Basit_Murattal_64kbps' },
+  { id: 'husarym', name: 'الحصري (المصحف المعلّم، للمبتدئ)', ea: 'Husary_Muallim_128kbps' }];
+// ٦٫٣: نسخة من الملفات على الموقع نفسه أولاً (لا تحتاج CORS؛ يجلبها سير عمل GitHub من audio_manifest.txt)، ثم المصادر الخارجية
+const LOCAL_AUDIO = new Set(['basit', 'minshawi', 'husarym']);
+const localUrl = (rc, su, a) => `audio/${rc.id}/${pad3(su.n)}${pad3(a)}.mp3`;
+function extUrls(rc, su, a) { const u = [`https://everyayah.com/data/${rc.ea}/${pad3(su.n)}${pad3(a)}.mp3`]; if (rc.isl) u.push(`https://cdn.islamic.network/quran/audio/${rc.isl[0]}/${rc.isl[1]}/${su.off + a}.mp3`); return u; }
+function ayahUrls(rc, su, a) { return [localUrl(rc, su, a), ...extUrls(rc, su, a)]; }
+const rcLabel = r => r.name + (LOCAL_AUDIO.has(r.id) ? '' : ' (قد لا يعمل)');
+// تحميل الآية وفكّ ترميزها: يجرّب المصادر بالترتيب ويسجّل نتيجة كل محاولة؛ وما يصلح للتشغيل بلا تحليل: الملف المحلي إن وُجد، وإلا الخارجي
+async function fetchAyah(urls, ms, onStep) {
+  const tries = []; let buf = null, url = null, play = null;
+  for (const u of urls) {
+    const t0 = performance.now(), ctl = new AbortController(); let to = setTimeout(() => ctl.abort(), ms);
+    try {
+      const res = await fetch(u, { mode: 'cors', signal: ctl.signal }); if (!res.ok) throw new Error('http ' + res.status);
+      clearTimeout(to); to = setTimeout(() => ctl.abort(), 90000); // مهلة أطول لتنزيل الملف نفسه على شبكة بطيئة
+      const ab = await res.arrayBuffer(); clearTimeout(to); if (!play) play = u; onStep && onStep();
+      buf = await new Promise((ok, no) => { const p = AE.init().decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); });
+      url = u; tries.push({ u, ok: true, ms: Math.round(performance.now() - t0) }); break;
+    } catch (e) { clearTimeout(to); tries.push({ u, ok: false, err: (e && (e.message || e.name)) || 'error' }); if (!/^audio\//.test(u)) logErr('ayah ' + u.replace(/^https:\/\/([^/]+).*/, '$1'), e); }
+  }
+  return { buf, url, tries, play: play || urls.find(u => !/^audio\//.test(u)) || urls[0] };
+}
+// نص الآية من مصدره (رواية حفص، الرسم العثماني من Tanzil عبر alquran.cloud) — لا يُكتب النص من الذاكرة
+async function ayahText(su, a) {
+  const k = 'ayah:' + (su.off + a); try { const c = localStorage.getItem(k); if (c) return c; } catch (e) { }
+  try {
+    const r = await fetch(`https://api.alquran.cloud/v1/ayah/${su.off + a}/quran-uthmani`); const j = await r.json(); let t = (j.data && j.data.text || '').replace(/﻿/g, '');
+    if (a === 1 && su.n !== 1 && su.n !== 9) t = t.replace(/^بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\s*/, '');
+    if (t) { try { localStorage.setItem(k, t); } catch (e) { } return t; }
+  } catch (e) { }
+  return '';
+}
+async function loadAyah() {
+  const rc = RECITERS.find(r => r.id === $('#qReciter').value) || RECITERS[0], su = QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0], ay = +$('#qAyah').value || 1;
+  const key = rc.id + ':' + su.n + ':' + ay; stopSession(true); T.qari = { key, urls: ayahUrls(rc, su, ay), buf: null, ref: null, rc };
+  $('#ayahText').textContent = `سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`;
+  ayahText(su, ay).then(t => { if (t && T.qari && T.qari.key === key) $('#ayahText').textContent = t + ' ﴿' + AR_DIG(ay) + '﴾'; });
+  const box = $('#result'); box.innerHTML = `<div class="card"><b>جارٍ تحميل تلاوة ${esc(rc.name)} وتحليلها…</b><div class="bar" style="margin-top:8px"><i id="anBar"></i></div></div>`;
+  const F = await fetchAyah(T.qari.urls, 15000), buf = F.buf;
+  if (T.qari.key !== key) return;
+  T.qari.tries = F.tries; T.qari.url = F.url || F.play;
+  if (!buf) {
+    box.innerHTML = `<div class="card"><b>مصدر التلاوة لا يسمح بتحليلها مباشرة</b><p class="small" style="margin:6px 0">يمكنك سماعها بزر «اسمع». ولترى خط القارئ: انزع السماعة، وارفع صوت الجوال، ثم اضغط الزر التالي، فتسمع الأداة التلاوة عبر الميكروفون وترسم خطّها.</p><div class="row"><button class="btn pri" data-qcap>حلّل التلاوة بالاستماع</button><button class="chip" data-diag>فحص جهازي</button></div></div>`;
+    return;
+  }
+  const sr = buf.sampleRate, fac = Math.max(1, Math.round(sr / 16000)); let mono = buf.getChannelData(0);
+  if (buf.numberOfChannels > 1) { const b2 = buf.getChannelData(1), mx = new Float32Array(buf.length); for (let i = 0; i < mx.length; i++) mx[i] = (mono[i] + b2[i]) / 2; mono = mx; }
+  const tr = await Pitch.track(Pitch.decimate(mono, fac), sr / fac, p => { const b = $('#anBar'); if (b) b.style.width = Math.round(p * 100) + '%'; });
+  if (T.qari.key !== key) return;
+  T.qari.buf = buf; T.qari.rawRef = tr.map(p => ({ t: p.t, c: p.r ? 1200 * Math.log2(p.r / 55) : null })); T.qari.rawRef.win = 512 / (sr / fac); T.qari.rawRef.tonicHz = 55; useVo(tr.map(p => ({ t: p.t, cAbs: p.f ? 1200 * Math.log2(p.f / 55) : null })), buf.duration);
+}
+// تحليل التلاوة عبر الميكروفون حين لا يسمح المصدر بقراءة الملف
+async function qariCapture() {
+  if (needHealth(qariCapture)) return;
+  const q = T.qari; if (!q) return; const mic = await openMic(); if (!mic) return;
+  const a = new Audio(q.url); a.crossOrigin = null; const vo = []; let raf = 0; const gen = MIC.gen;
+  $('#result').innerHTML = '<div class="card"><b>أستمع إلى التلاوة…</b><p class="small mute">لا تتكلم، وأبقِ الجوال على السمّاعة الخارجية.</p><div class="bar" style="margin-top:8px"><i id="anBar"></i></div></div>';
+  const done = () => { cancelAnimationFrame(raf); stopMic(mic);
+    const ok = vo.filter(p => p.cAbs != null).length; if (ok < 30) { $('#result').innerHTML = '<div class="note v">لم أسمع التلاوة بوضوح. ارفع الصوت وأعد المحاولة في مكان هادئ.</div>'; return; }
+    // تنعيم بالوسيط
+    q.rawRef = vo.map(p => ({ t: p.t, c: p.cAbs })); q.rawRef.win = 1024 / mic.sr; q.rawRef.tonicHz = 55; const sm = Pitch.median(vo.map(p => p.cAbs), 5); vo.forEach((p, i) => p.cAbs = sm[i]); q.audio = true; useVo(vo, a.duration || vo[vo.length - 1].t); };
+  a.onended = done; a.onerror = () => { done(); };
+  try { await a.play(); } catch (e) { done(); return; }
+  const step = () => {
+    mic.an.getFloatTimeDomainData(mic.buf); mic.dec = Pitch.decimate(mic.buf, mic.fac, mic.dec); const r = Pitch.rms(mic.dec); let cAbs = null;
+    if (r > 0.004) { const y = Pitch.yin(mic.dec, mic.sr / mic.fac, 65, 1000, 0.15); if (y && y.conf > 0.75) cAbs = 1200 * Math.log2(y.f / 55); }
+    if (gen !== MIC.gen) { cancelAnimationFrame(raf); stopMic(mic); try { a.pause(); } catch (e) { } return; }
+    vo.push({ t: a.currentTime, cAbs }); const b = $('#anBar'); if (b && a.duration) b.style.width = Math.round(a.currentTime / a.duration * 100) + '%';
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+function useVo(vo, dur) {
+  const q = T.qari; const segs = segments(vo.map(p => ({ t: p.t, c: p.cAbs })), 0.25);
+  if (!segs.length) { $('#result').innerHTML = '<div class="note v">لم أجد نغمات واضحة في هذه التلاوة.</div>'; return; }
+  q.vo = vo; q.segs = segs; q.dur0 = dur; setQariTonic('last');
+}
+function setQariTonic(mode) {
+  const q = T.qari; const segs = q.segs, sorted = segs.map(x => x.c).sort((a, b) => a - b);
+  const tonicAbs = mode === 'low' ? sorted[Math.floor(sorted.length * 0.1)] : segs[segs.length - 1].c; const tonicHz = 55 * Math.pow(2, tonicAbs / 1200);
+  const first = q.vo.find(p => p.cAbs != null), shift = Math.max(0, (first ? first.t : 0) - 0.4);
+  q.shift = shift; q.dur = q.dur0 - shift; q.tonicHz = tonicHz; q.mode = mode; q.tonicAbs = tonicAbs;
+  q.ref = q.vo.map(p => ({ t: p.t - shift, c: p.cAbs == null ? null : p.cAbs - tonicAbs }));
+  const g = guessMaqam(q.vo, tonicHz); q.guess = g; if (g.length) { T.m = g[0].m; $('#tMaqam').value = T.m.id; }
+  Chart.tol = TOL[S.tol]; Chart.setup(T.m, [], q.ref); Chart.voice = []; Chart.dur = q.dur; Chart.overview = true; Chart.draw();
+  $('#result').innerHTML = `<div class="card"><b>تلاوة جاهزة للتقليد</b><p class="small" style="margin:6px 0">الخط الأزرق العريض صوت القارئ منقولاً إلى قرارك (${AR_DIG(Math.round(S.qarar))} هرتز). اضغط «اسمع» ثم «ابدأ» وقلّده. لا تُعزف أي نغمة أثناء تلاوتك، فالإرشاد بالرسم فقط.</p>
+   ${g.length ? `<p class="small"><b>تقدير مقام هذه الآية:</b> ${g.map((x, i) => `<button class="chip ${i ? '' : 'on'}" data-open="${x.m.id}">${esc(x.m.name)}، ${AR_DIG(Math.round(x.s * 100))}٪</button>`).join(' ')}</p><p class="small mute">تقدير آلي تقريبي؛ القرار المعتمد ${mode === 'low' ? 'أخفض نغمات القارئ' : 'آخر نغمة (القفلة)'}: <button class="chip" data-qtonic="${mode === 'low' ? 'last' : 'low'}">جرّب ${mode === 'low' ? 'آخر نغمة' : 'أخفض نغمة'}</button></p>` : ''}</div>`;
+}
+function qariListen() {
+  const q = T.qari; if (!q) return; const ctx = AE.init(); stopSession(true);
+  if (q.ref) { Chart.setup(T.m, [], q.ref); Chart.overview = false; }
+  let s, clock;
+  if (q.buf) { const src = ctx.createBufferSource(); src.buffer = q.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.15; src.start(st); s = { mode: 'listen', src, bus, end: q.buf.duration + 0.2 }; clock = () => ctx.currentTime - st; }
+  else { const a = new Audio(q.url); a.play().catch(() => toast('تعذّر تشغيل التلاوة؛ تحقق من الإنترنت')); s = { mode: 'listen', audio: a, end: 600 }; clock = () => a.ended ? 1e9 : a.currentTime; }
+  T.sess = s; setBtns('listen');
+  const loop = () => { if (T.sess !== s) return; const el = clock(); if (q.ref) { Chart.now = el - (q.shift || 0); Chart.draw(); } if (el > s.end) { stopSession(true); if (q.ref) { Chart.overview = true; Chart.draw(); } return; } T.raf = requestAnimationFrame(loop); };
+  T.raf = requestAnimationFrame(loop);
+}
+function setSrc(src) {
+  T.src = src; document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+  $('#exBox').hidden = src === 'qari'; $('#qariBox').hidden = src !== 'qari'; $('#oFollowL').hidden = src === 'qari';
+  stopSession(true); $('#result').innerHTML = '';
+  if (src === 'qari') { $('#trainNote').innerHTML = 'اختر القارئ والآية، فتُحمَّل التلاوة ويُرسم خط صوت القارئ على درجات المقام. اسمع أولاً، ثم «ابدأ» وقلّده؛ تُقارَن نغماتك بنغماته بعد نقلها إلى قرارك. استعمل سماعة أذن.'; if (!T.qari) loadAyah(); else if (T.qari.ref) { Chart.setup(T.m, [], T.qari.ref); Chart.overview = true; Chart.dur = T.qari.dur; Chart.draw(); } }
+  else setTrain();
+}
+function fillAyat() { const su = QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0]; $('#qAyah').innerHTML = Array.from({ length: su.count }, (_, i) => i).map(i => `<option value="${i + 1}">الآية ${AR_DIG(i + 1)}</option>`).join(''); }
+
+
+/* ================= صوت القارئ الحقيقي (٦٫٢): عيّنة مدّ ثابت من تلاوة، تُنقل بـ TD-PSOLA ================= */
+const KV = {
+  db: null,
+  open() { return this.db || (this.db = new Promise((res, rej) => { try { const r = indexedDB.open('maqam-trainer', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); },
+  async get(k) { try { const db = await this.open(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { try { const s = localStorage.getItem('kv:' + k); if (!s) return null; const o = JSON.parse(s); const bin = atob(o.pcm); const u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); o.pcm = new Int16Array(u.buffer); return o; } catch (e2) { return null; } } },
+  async set(k, v) { try { const db = await this.open(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { try { const u = new Uint8Array(v.pcm.buffer); let b = ''; for (let i = 0; i < u.length; i++) b += String.fromCharCode(u[i]); localStorage.setItem('kv:' + k, JSON.stringify({ ...v, pcm: btoa(b) })); } catch (e2) { } } }
+};
+const RV = {
+  ready: false, busy: false, sr: 22050, x: null, marks: null, per: null, f0: 0, meta: null, cache: new Map(), pend: null,
+  async init() { const o = await KV.get('rv'); if (o && o.pcm && o.pcm.length) { this.prepare(Float32Array.from(o.pcm, v => v / 32767), o.sr || 22050, o); } rvUI(); },
+  // تحليل العيّنة: محيط الدور بـ YIN كل ٥ م ث، ثم علامات الطبقة على القمم المحلية
+  prepare(x, sr, meta) {
+    const hop = Math.round(sr * 0.005), W = 1024, fr = [];
+    for (let p = 0; p + W <= x.length; p += hop) { const y = Pitch.yin(x.subarray(p, p + W), sr, 60, 900, 0.2); fr.push({ n: p + W / 2, T: y && y.conf > 0.6 ? sr / y.f : null }); }
+    const ok = fr.filter(f => f.T); if (ok.length < 10) return false;
+    const Tm = median(ok.map(f => f.T)); fr.forEach(f => { if (!f.T || Math.abs(1200 * Math.log2(f.T / Tm)) > 300) f.T = null; });
+    let last = Tm; fr.forEach(f => { if (f.T) last = f.T; else f.T = last; });
+    const Tat = n => { const i = clamp(Math.round((n - W / 2) / hop), 0, fr.length - 1); return fr[i].T; };
+    let mx = 0, mn = 0; for (const v of x) { if (v > mx) mx = v; if (v < mn) mn = v; } const sg = -mn > mx ? -1 : 1; // قطبية القمم
+    const am = (lo, hi) => { let b = lo, bv = -1e9; for (let i = lo; i <= hi && i < x.length; i++) if (sg * x[i] > bv) { bv = sg * x[i]; b = i; } return b; };
+    const M = []; let m = am(Math.round(Tm * 0.5), Math.round(Tm * 1.5));
+    while (m < x.length - 2 * Tm) { M.push(m); const P = Tat(m); m = am(m + Math.round(P * 0.8), m + Math.round(P * 1.2)); }
+    if (M.length < 8) return false;
+    this.x = x; this.sr = sr; this.marks = M; this.f0 = sr / Tm; this.meta = meta || {}; this.cache.clear(); this.ready = true;
+    if (IS_LOCAL) T.rv = this;
+    return true;
+  },
+  // TD-PSOLA: حبيبات هان طولها دوران حول كل علامة، تُرصف بمسافة (الدور المحلي ÷ النسبة)؛ فتبقى الصيغ الصوتية والاهتزاز الطبيعي، والمدة الطويلة بتكرار ذهاب وإياب
+  render(hz, dur) {
+    const x = this.x, M = this.marks, sr = this.sr, ratio = hz / this.f0, N = Math.round(dur * sr), Pmax = Math.ceil(Math.max(...M.slice(1).map((m, i) => m - M[i])) * 1.2) + 2;
+    const y = new Float32Array(N + 2 * Pmax), a = M[1], span = M[M.length - 2] - a;
+    for (let to = 0; to < N;) {
+      const u = to % (2 * span), ta = a + (u < span ? u : 2 * span - u);
+      let lo = 1, hi = M.length - 2; while (lo < hi) { const md = (lo + hi) >> 1; if (M[md] < ta) lo = md + 1; else hi = md; } if (lo > 1 && ta - M[lo - 1] < M[lo] - ta) lo--;
+      const k = clamp(lo, 1, M.length - 2), P = Math.max(8, Math.round((M[k + 1] - M[k - 1]) / 2)), c = M[k], o = Math.round(to) + Pmax;
+      for (let i = -P; i < P; i++) { const s = c + i; if (s < 0 || s >= x.length) continue; y[o + i] += x[s] * (0.5 - 0.5 * Math.cos(Math.PI * (i + P) / P)); }
+      to += P / ratio;
+    }
+    const out = y.subarray(Pmax, Pmax + N); let pk = 1e-6; for (const v of out) pk = Math.max(pk, Math.abs(v));
+    const A = Math.round(0.03 * sr), R = Math.round(0.06 * sr);
+    for (let i = 0; i < N; i++) out[i] = out[i] / pk * 0.6 * Math.min(1, i / A, (N - i) / R);
+    return out;
+  },
+  buffer(hz, dur) {
+    if (!this.ready || !AE.ctx) return null; const bd = Math.ceil(Math.max(0.2, dur) / 0.25) * 0.25 + 0.1, key = hz.toFixed(1) + ':' + bd;
+    let b = this.cache.get(key); if (b) return b;
+    const d = this.render(hz, bd); b = AE.ctx.createBuffer(1, d.length, this.sr); b.copyToChannel(d, 0);
+    this.cache.set(key, b); if (this.cache.size > 80) this.cache.delete(this.cache.keys().next().value); return b;
+  }
+};
+// استخراج أطول مقطع ثابت (٠٫٦ ث فأكثر، ضمن ±٤٠ سنتاً من وسيطه، ومستواه مستقر)
+async function rvExtract(buf, onP) {
+  const n = buf.length, mono = new Float32Array(n); for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < n; i++) mono[i] += d[i] / buf.numberOfChannels; }
+  let x = mono, sr = buf.sampleRate;
+  if (sr > 22050) { const L = Math.ceil(n * 22050 / sr), oc = new OfflineAudioContext(1, L, 22050), b = oc.createBuffer(1, n, sr); b.copyToChannel(mono, 0); const s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); x = (await oc.startRendering()).getChannelData(0); sr = 22050; }
+  const tr = await Pitch.track(x, sr, onP), c = tr.map(p => p.f ? 1200 * Math.log2(p.f / 55) : null), hop = tr.length > 1 ? tr[1].t - tr[0].t : 0.02;
+  const rmsAt = i => { const m = Math.round(tr[i].t * sr), h = Math.round(0.01 * sr); return Pitch.rms(x.subarray(Math.max(0, m - h), Math.min(x.length, m + h))); };
+  let best = null;
+  for (let i = 0; i < c.length; i++) {
+    if (c[i] == null) continue;
+    for (let j = i; j < c.length && c[j] != null; j++) {
+      if ((j - i) * hop < 0.6) continue; const w = c.slice(i, j + 1), md = median(w); if (w.some(v => Math.abs(v - md) > 40)) break;
+      const rs = []; for (let k = i; k <= j; k++) rs.push(rmsAt(k)); const mr = rs.reduce((a, b) => a + b, 0) / rs.length, cv = Math.sqrt(rs.reduce((a, b) => a + (b - mr) ** 2, 0) / rs.length) / mr;
+      if (cv <= 0.35 && (!best || j - i > best.j - best.i)) best = { i, j, md };
+    }
+  }
+  if (!best) return null;
+  let t0 = tr[best.i].t + 0.02, t1 = tr[best.j].t - 0.02; if (t1 - t0 > 3) { const mid = (t0 + t1) / 2; t0 = mid - 1.5; t1 = mid + 1.5; }
+  return { x: x.slice(Math.round(t0 * sr), Math.round(t1 * sr)), sr, f0: 55 * Math.pow(2, best.md / 1200), dur: t1 - t0 };
+}
+async function rvAccept(buf, meta) {
+  rvStatus('أستخرج أطول مدّ ثابت…', 70);
+  const e = await rvExtract(buf, p => rvStatus('أحلّل التلاوة…', 40 + p * 30));
+  if (!e || !RV.prepare(e.x, e.sr, meta) || !(S.inst = 'reciter')) { rvStatus('لم أجد في هذه الآية مدّاً ثابتاً نصف ثانية فأكثر. اختر آية أخرى تنتهي بمدّ طويل.', 0, true); RV.busy = false; return false; }
+  const pcm = Int16Array.from(e.x, v => Math.round(clamp(v, -1, 1) * 32767)); await KV.set('rv', { ...meta, sr: e.sr, pcm, dur: e.dur, at: Date.now() });
+  S.rv = { name: meta.name, label: meta.label, dur: e.dur }; S.inst = 'reciter'; Store.save(); RV.busy = false;
+  rvStatus('', 100); rvUI(); if ($('#rvCard-s')) openSettings(); toast('صار صوت القارئ هو النغمة المرشدة'); return true;
+}
+function rvChoice() { const rc = RECITERS.find(r => r.id === ($('#rvRec') || {}).value) || RECITERS[0], su = QURAN.find(q => q.n === +(($('#rvSu') || {}).value || 1)) || QURAN[0], ay = +(($('#rvAy') || {}).value || 1); return { rc, su, ay, meta: { name: rc.name, label: `سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`, rc: rc.id, su: su.n, ay } }; }
+async function rvLoad() {
+  if (RV.busy) return; RV.busy = true; const { rc, su, ay, meta } = rvChoice(); AE.init();
+  rvStatus('أحمّل تلاوة ' + rc.name + '…', 10);
+  const F = await fetchAyah(ayahUrls(rc, su, ay), 20000, () => rvStatus('أفكّ ترميز الصوت…', 30));
+  if (F.buf) return rvAccept(F.buf, meta);
+  RV.busy = false; RV.pend = { url: F.play, meta };
+  rvStatus('مصدر التلاوة لا يسمح بالتحميل المباشر. البديل: انزع السماعة، وارفع صوت الجوال، ثم اضغط «سجّل الصوت من المكبّر» ولا تتكلم حتى تنتهي الآية.', 0, true, true);
+}
+// البديل: تشغيل الآية وتسجيلها بالميكروفون (صوت خام)
+async function rvCapture() {
+  if (needHealth(rvCapture)) return; const P = RV.pend; if (!P || RV.busy) return; RV.busy = true;
+  const mic = await openMic(); if (!mic) { RV.busy = false; return; }
+  if (!mic.rec) { stopMic(mic); RV.busy = false; return rvStatus('هذا المتصفح لا يسمح بالتسجيل.', 0, true); }
+  const a = new Audio(P.url); let done = false, to = 0;
+  const fin = ok => { if (done) return; done = true; clearTimeout(to); try { a.pause(); } catch (e) { }
+    mic.rec.onstop = async () => { stopMic(mic); if (!ok) { RV.busy = false; return rvStatus('تعذّر تشغيل التلاوة. تحقق من الإنترنت.', 0, true, true); }
+      try { const blob = new Blob(mic.chunks, { type: mic.rec.mimeType || 'audio/webm' }), ab = await blob.arrayBuffer(); const buf = await new Promise((r1, r2) => { const p = AE.ctx.decodeAudioData(ab, r1, r2); if (p && p.then) p.then(r1, r2); }); await rvAccept(buf, { ...P.meta, captured: true }); } catch (e) { RV.busy = false; rvStatus('لم أستطع قراءة التسجيل.', 0, true, true); } };
+    try { mic.rec.stop(); } catch (e) { stopMic(mic); RV.busy = false; } };
+  a.onended = () => setTimeout(() => fin(true), 300); a.onerror = () => fin(false); to = setTimeout(() => fin(true), 30000);
+  try { mic.rec.start(); rvStatus('أسجّل التلاوة من المكبّر… لا تتكلم.', 20); await a.play(); } catch (e) { fin(false); }
+}
+function rvStatus(txt, pct, warn, cap) {
+  document.querySelectorAll('.rvStatus').forEach(el => { el.innerHTML = txt ? `<p class="small" ${warn ? 'style="color:var(--ver)"' : ''}>${esc(txt)}</p>${pct ? `<div class="bar"><i style="width:${Math.round(pct)}%"></i></div>` : ''}${cap ? '<button class="btn voice" data-rvcap style="margin-top:6px">سجّل الصوت من المكبّر</button>' : ''}` : ''; });
+}
+function rvCard(where) {
+  const m = RV.ready && RV.meta, sel = (id, opts, v) => `<select id="${id}" aria-label="${id}">${opts.map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const su = QURAN.find(q => q.n === (m && m.su || 1)) || QURAN[0];
+  return `<div class="card" id="rvCard-${where}" data-rvcard><b>صوت القارئ للنغمات المرشدة</b>
+   ${m ? `<p class="small">الدرجات تُعزف الآن بصوت <b>${esc(m.name)}</b> (${esc(m.label || '')})، من مدّ ثابت في تلاوته يُنقل إلى كل درجة مع بقاء طابع صوته.</p><div class="row"><button class="btn" data-rvhear>▶ اسمعه على القرار</button><button class="chip" data-rvchange>غيّر القارئ أو الآية</button></div>`
+      : `<p class="small">لتسمع درجات المقام بصوت إنسان حقيقي: تُحمَّل آية، ويُستخرج منها مدّ ثابت، ويُحفظ في جهازك فيعمل بلا إنترنت.</p>`}
+   <div class="rvPick" ${m ? 'hidden' : ''}><div class="grid2" style="margin:6px 0">${sel('rvRec', RECITERS.map(r => [r.id, rcLabel(r)]), m ? m.rc : 'basit')}${sel('rvSu', QURAN.map(q => [q.n, q.name]), su.n)}</div>${sel('rvAy', Array.from({ length: su.count }, (_, i) => [i + 1, 'الآية ' + AR_DIG(i + 1)]), m ? m.ay : 1)}
+   <div class="row" style="margin-top:8px"><button class="btn pri" data-rvload>حمّل صوت القارئ</button>${where === 't' ? '<button class="btn ghost" data-rvhide>لاحقاً</button>' : ''}</div></div><div class="rvStatus"></div></div>`;
+}
+function rvUI() { const b = $('#rvTrain'); if (b) b.innerHTML = RV.ready || S.rvHide ? '' : rvCard('t'); }
+
+/* ================= تحليل تسجيل مرفوع ================= */
+async function decodeFile(file) {
+  const ctx = AE.init(); const ab = await file.arrayBuffer();
+  return await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+}
+async function analyseFile(file, purpose = 'train') {
+  const box = purpose === 'range' ? $('#rangeOut') : $('#result');
+  box.innerHTML = `<div class="card"><b>جارٍ تحليل التسجيل…</b><div class="bar" style="margin-top:8px"><i id="anBar"></i></div></div>`;
+  let buf;
+  try { buf = await decodeFile(file); } catch (e) { box.innerHTML = `<div class="note v">لم أستطع قراءة هذا الملف (${esc(file.type || file.name)}). جرّب تسجيلاً بصيغة m4a أو mp3 أو wav من تطبيق المسجّل.</div>`; return; }
+  const sr = buf.sampleRate, fac = Math.max(1, Math.round(sr / 16000)), n = buf.length;
+  let mono = buf.getChannelData(0); if (buf.numberOfChannels > 1) { const b = buf.getChannelData(1); const mx = new Float32Array(n); for (let i = 0; i < n; i++) mx[i] = (mono[i] + b[i]) / 2; mono = mx; }
+  const maxLen = Math.min(n, sr * 180); const data = Pitch.decimate(mono.subarray(0, maxLen), fac); const dsr = sr / fac;
+  const tr = await Pitch.track(data, dsr, p => { const b = $('#anBar'); if (b) b.style.width = Math.round(p * 100) + '%'; });
+  const vo = tr.map(p => ({ t: p.t, cAbs: p.f ? 1200 * Math.log2(p.f / 55) : null, rAbs: p.r ? 1200 * Math.log2(p.r / 55) : null }));
+  if (purpose === 'range') return rangeResult(vo);
+  const segs = segments(vo.map(p => ({ t: p.t, c: p.cAbs })));
+  if (!segs.length) { box.innerHTML = '<div class="note v">لم أسمع نغمة واضحة في التسجيل. سجّل في مكان هادئ وبصوت مسموع.</div>'; return; }
+  T.upload = { buf, vo, segs, win: 512 / dsr };
+  renderUpload(T.kind === 'free' ? 'last' : 'first');
+}
+function renderUpload(tonicMode) {
+  const { buf, vo, segs } = T.upload;
+  const firstC = segs[0].c, lastC = segs[segs.length - 1].c, savedC = 1200 * Math.log2(S.qarar / 55);
+  let tonicAbs = tonicMode === 'first' ? firstC : tonicMode === 'last' ? lastC : foldNear(savedC, median(segs.map(s => s.c)) - 300);
+  const tonicHz = 55 * Math.pow(2, tonicAbs / 1200);
+  const voice = vo.map(p => ({ t: p.t, c: p.cAbs == null ? null : p.cAbs - tonicAbs, cAbs: p.cAbs }));
+  const raw = vo.map(p => ({ t: p.t, c: p.rAbs == null ? null : p.rAbs - tonicAbs })); raw.win = T.upload.win; raw.tonicHz = tonicHz; // المسار الخام قبل الوسيط (للاهتزاز)
+  stopSession(true);
+  Chart.tol = TOL[S.tol];
+  if (T.kind === 'free') { Chart.setup(T.m, []); voice.forEach(p => { if (p.c != null) { const nd = nearestDeg(T.m, p.c); p.ok = okAt(T.m, nd, p.c); } }); showFreeResult(voice, tonicHz, tonicMode, { raw }); }
+  else {
+    const tg = curTargets(); const sg = segs.map(s => ({ ...s, c: s.c - tonicAbs }));
+    const map = alignTargets(tg, sg);
+    // ضع كل شريط على زمن المقطع المقابل له في تسجيلك
+    let lastEnd = 0; const placed = tg.map((n, i) => { const j = map[i]; if (j != null) { lastEnd = sg[j].t1; return { c: n.c, t0: sg[j].t0, t1: Math.max(sg[j].t1, sg[j].t0 + 0.2) }; } return { c: n.c, t0: lastEnd + 0.05, t1: lastEnd + 0.35, miss: true }; });
+    Chart.setup(T.m, placed);
+    const r = scoreTargets(placed, voice, T.m); placed.forEach(p => { if (p.miss) { p.hit = 0; p.okd = false; } });
+    let k = 0; for (const p of voice) { if (p.c == null) continue; while (k < placed.length - 1 && placed[k].t1 < p.t) k++; const n = placed[k]; if (n && p.t >= n.t0 && p.t <= n.t1) p.ok = okAt(T.m, n.c, foldNear(p.c, n.c)); }
+    showScore(r, { voice, raw });
+    $('#result').insertAdjacentHTML('beforeend', tonicPicker(tonicMode, tonicHz));
+  }
+  Chart.voice = voice; Chart.dur = buf.duration; Chart.overview = true; Chart.draw();
+  $('#result').insertAdjacentHTML('afterbegin', `<div class="row" style="margin-bottom:8px"><button class="btn pri" id="bReplay"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>شغّل تسجيلي مع اللوحة</button><button class="btn ghost" id="bOver">عرض كامل</button></div>`);
+  T.upload.voice = voice;
+}
+function tonicPicker(mode, hz) {
+  const o = [['first', 'أول نغمة في تسجيلي'], ['last', 'آخر نغمة'], ['saved', 'قراري المحفوظ']];
+  return `<div class="card small"><b>القرار المعتمد للتحليل:</b> ${AR_DIG(Math.round(hz))} هرتز<div class="row" style="margin-top:6px">${o.map(([k, l]) => `<button class="chip ${k === mode ? 'on' : ''}" data-tonic="${k}">${l}</button>`).join('')}</div></div>`;
+}
+function showFreeResult(voice, tonicHz, mode, ctx = {}) {
+  markDay();
+  const g = guessMaqam(voice.map(p => ({ ...p, cAbs: p.cAbs ?? (p.c == null ? null : p.c + 1200 * Math.log2(tonicHz / 55)) })), tonicHz);
+  // كم من وقتك على درجات المقام المختار
+  const ds = [...T.m.asc, ...(T.m.desc || [])].map(c => ((c % 1200) + 1200) % 1200);
+  const fr = voice.filter(p => p.c != null); const on = fr.filter(p => { const c = ((p.c % 1200) + 1200) % 1200; return ds.some(d => Math.min(Math.abs(c - d), 1200 - Math.abs(c - d)) <= TOL[S.tol]); }).length;
+  const pct = fr.length ? Math.round(on / fr.length * 100) : 0;
+  // ب٧: مقام الافتتاح ومقام الختام، والختام على ركوز الافتتاح
+  const oc = AN.openClose(voice, tonicHz), fc = AN.finale(voice), rk = AN.rukuz(voice); T.lastOC = oc ? { a: oc.a.id, b: oc.b.id, same: oc.same } : null; T.lastFinale = fc;
+  const dd = fc == null || rk == null ? null : fc - rk, ex = dd == null ? null : Math.abs(dd) <= 35 ? 'ممتاز' : Math.abs(dd) <= 1200 ? 'مقبول' : 'بعيد عن ركوز الافتتاح'; T.lastCloseVerdict = ex;
+  const parts = [
+    oc ? `<p class="small" data-oc>المقام المقدَّر لأول ٢٠ ثانية: <b>${esc(oc.a.name)}</b>، ولآخر ١٥ ثانية: <b>${esc(oc.b.name)}</b>${oc.same ? ' ✓' : ''} (تقدير)</p>${oc.same ? '' : '<p class="note v small" data-ocwarn>ختمتَ بغير مقام الافتتاح، والشرط عند الحكّام أن يُختم بمقام الافتتاح.</p>'}` : '',
+    ex ? `<p class="small" data-close-verdict="${ex}">آخر نغمة على ركوز الافتتاح: <b>${ex}</b> (${sgn(dd)} سنت)</p>` : '',
+    AN.finaleHtml(fc), offHtml(voice), vibHtml(ctx.raw), strainHtml(voice)];
+  $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(pct)}٪</b><div><div style="font-weight:600">من وقتك كان على درجات ${esc(T.m.name)}</div><div class="small mute">بالنسبة إلى قرار ${AR_DIG(Math.round(tonicHz))} هرتز</div></div></div>
+  ${g.length ? `<p style="margin-top:10px"><b>أقرب المقامات لتسجيلك (تقدير تقريبي):</b></p><div class="row">${g.map((x, i) => `<button class="chip ${i ? '' : 'on'}" data-open="${x.m.id}">${esc(x.m.name)}، ${AR_DIG(Math.round(x.s * 100))}٪</button>`).join('')}</div><p class="small mute">التقدير مبني على الدرجات التي استعملتها فقط، وقد يخطئ بين المقامات المتقاربة أو إذا تغيّر القرار.</p>` : ''}
+  ${report(parts)}</div>` + (mode ? tonicPicker(mode, tonicHz) : '');
+}
+function replayUpload() {
+  if (!T.upload) return; const ctx = AE.init(); stopSession(true);
+  const src = ctx.createBufferSource(); src.buffer = T.upload.buf; const bus = AE.bus(); src.connect(bus); const t0 = ctx.currentTime + 0.15; src.start(t0);
+  const s = { mode: 'replay', src, bus, t0, end: T.upload.buf.duration + 0.3 }; T.sess = s; Chart.overview = false; setBtns('busy');
+  const loop = () => { if (T.sess !== s) return; Chart.now = ctx.currentTime - t0; Chart.draw(); if (Chart.now > s.end) { stopSession(true); Chart.overview = true; Chart.draw(); return; } T.raf = requestAnimationFrame(loop); };
+  T.raf = requestAnimationFrame(loop);
+  $('#bReplay').lastChild.textContent = 'شغّل تسجيلي مع اللوحة';
+}
+
+/* ================= مدى الصوت والقرار ================= */
+function pctl(a, p) { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round((s.length - 1) * p)))]; }
+function rangeResult(vo) {
+  const out = $('#rangeOut'); if (!out) return; const v = vo.filter(p => p.cAbs != null);
+  if (v.length < 50) { out.innerHTML = '<div class="note v">التسجيل قصير أو غير واضح. سجّل ١٥–٣٠ ثانية بصوت مسموع.</div>'; return; }
+  const hz = v.map(p => 55 * Math.pow(2, p.cAbs / 1200));
+  // ب١: المدى الأقصى بتثبيت نصف ثانية فأكثر عند الطرفين، ويُفصل عن المريح
+  const hl = v[0].t != null ? AN.holds(v.map(p => ({ t: p.t, c: p.cAbs })), 0.5, 50) : [];
+  let loHz = null, hiHz = null; if (hl.length >= 2) { const a = Math.min(...hl.map(h => h.c)), b = Math.max(...hl.map(h => h.c)); if (b - a >= 100) { loHz = 55 * Math.pow(2, a / 1200); hiHz = 55 * Math.pow(2, b / 1200); } }
+  let lo = pctl(hz, 0.05), mid = pctl(hz, 0.5), hi = pctl(hz, 0.95);
+  if (loHz) { lo = Math.max(lo, loHz); hi = Math.min(hi, hiHz); }
+  // القاعدة: الجواب في وسط مداك المريح، وجواب الجواب دون أعلى نغمة؛ ولا ينزل القرار عن أدنى نغمة مريحة
+  let q = Math.min(mid / 2, hi * 0.95 / 4); q = Math.max(q, lo * 1.06); q = Math.round(q * 10) / 10;
+  S.rangeHz = [Math.round(lo), Math.round(mid), Math.round(hi)]; if (loHz) S.rangeMax = [Math.round(loHz * 10) / 10, Math.round(hiHz * 10) / 10];
+  const G = loHz ? AN.rangeGrade(loHz, hiHz) : null; T.range = G ? { loHz, hiHz, deg: G.deg, grade: G.grade, comfort: [lo, hi] } : { loHz: null, comfort: [lo, hi] };
+  const jj = q * 4 <= (hiHz || hi);
+  out.innerHTML = `<div class="card">${G ? `<p data-range>المساحة القصوى (تثبيت نصف ثانية عند الطرفين): <b>${AR_DIG(Math.round(loHz))}–${AR_DIG(Math.round(hiHz))} هرتز</b> = <b>${AR_DIG(G.deg)} ${G.deg >= 11 ? 'درجة' : 'درجات'}، ${AR_DIG(String(G.grade).replace('.', '٫'))}/٤</b> بسلّم اللائحة الإيرانية (أوكتاف ٨ درجات = ١، و١٥ درجة = ٤).</p>` : '<p class="note v small" data-range="none">لم يُحسب المدى الأقصى: ثبّت نصف ثانية على أخفض نغمة مريحة وعلى أعلاها.</p>'}
+   <p>مداك المريح تقريباً: <b>${AR_DIG(Math.round(lo))}–${AR_DIG(Math.round(hi))} هرتز</b> (${hzName(lo)}–${hzName(hi)})، ووسطه ${AR_DIG(Math.round(mid))} هرتز.</p>
+   <p>القرار المقترح: <b>${AR_DIG(q)} هرتز</b>، فيكون الجواب ${AR_DIG(Math.round(q * 2))} هرتز ${jj ? 'وجواب الجواب ضمن مداك.' : '، وجواب الجواب فوق مداك الآن، وهذا طبيعي في البداية.'}</p>
+   <div class="row"><button class="btn" data-hear="${q}">اسمع هذا القرار</button><button class="btn pri" data-setq="${q}">اعتمده قراراً</button></div></div>`;
+  Store.save();
+}
+
+/* ================= المكتبة ================= */
+function ladderSVG(m) {
+  const asc = [...m.asc, ...(m.ext || [])], top = Math.max(1200, asc[asc.length - 1]);
+  const W = 360, H = 112, x = c => W - 14 - (c / top) * (W - 28);
+  const desc = (m.desc || []).filter(c => !asc.includes(c));
+  let s = `<svg class="ladder" viewBox="0 0 ${W} ${H}" role="img" aria-label="شكل مقام ${esc(m.name)}"><line x1="10" y1="44" x2="${W - 10}" y2="44" stroke="var(--rule)" stroke-width="2"/>`;
+  (m.ajnas || []).forEach((j, i) => { const b = x(asc[j.from] ?? 0), a = x(asc[Math.min(j.to, asc.length - 1)] ?? 1200), y = 78 + (i % 2) * 18; s += `<path d="M${a} ${y - 6}V${y}H${b}V${y - 6}" fill="none" stroke="var(--lap)" stroke-width="1.5"/><text x="${(a + b) / 2}" y="${y + 13}" text-anchor="middle" font-size="11" fill="var(--lap)">${esc(j.name)}</text>`; });
+  for (let i = 1; i < asc.length; i++) { const a = x(asc[i - 1]), b = x(asc[i]); s += `<text x="${(a + b) / 2}" y="30" text-anchor="middle" font-size="11" fill="var(--mute)">${stepWord(asc[i] - asc[i - 1])}</text>`; }
+  desc.forEach(c => { s += `<circle cx="${x(c)}" cy="44" r="5" fill="var(--card)" stroke="var(--ver)" stroke-width="1.6" stroke-dasharray="2 2"/>`; });
+  asc.forEach((c, i) => { const t = c % 1200 === 0, g = i === (m.ghammaz ?? 3); s += `<circle cx="${x(c)}" cy="44" r="${t || g ? 7 : 5.5}" fill="${t ? 'var(--lap)' : 'var(--card)'}" stroke="var(--lap)" stroke-width="2"/>`; });
+  return s + '</svg>';
+}
+function renderLib() {
+  $('#libList').innerHTML = D.families.map(f => {
+    const ms = D.maqamat.filter(m => m.fam === f.id);
+    return `<div class="fam"><h3>${esc(f.name)}</h3><span class="tag">${AR_DIG(ms.length)} ${ms.length > 2 ? 'مقامات' : 'مقام'}</span></div><div class="list">${ms.map(m => `<button class="item" data-open="${m.id}"><span class="ic">${esc(m.name.replace(/^ال/, '').slice(0, 1))}</span><span class="tx"><b>${esc(m.name)}</b><span>${m.main ? 'المقام الأصل' : 'فرع'}، ${esc((m.ajnas || []).map(j => j.name).join(' + '))}</span></span>${m.rare ? '<span class="tag">قليل في التلاوة</span>' : ''}</button>`).join('')}</div>`;
+  }).join('');
+}
+function degChips(m) { return [...m.asc, ...(m.ext || [])].map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join(''); }
+const dname0 = (m, c) => esc(degName(m, c) || westName(m.tonicAbs + c));
+function openMaqam(id) {
+  const m = MQ[id]; if (!m) return; const par = m.parent ? MQ[m.parent] : null;
+  const kids = D.maqamat.filter(x => x.parent === m.id);
+  const degs = degChips(m); const _unused = m.asc.map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join('');
+  const extra = (m.desc || []).filter(c => !m.asc.includes(c));
+  openSheet(`<div class="grab"></div><div class="between"><div><h2>${esc(m.name)}</h2><div class="row small mute" style="margin-top:4px"><span class="tag">${m.main ? 'مقام أصل' : 'فرع من ' + esc(par ? par.name : '')}</span><span>القرار النظري: ${esc(degName(m, 0))}</span></div></div><button class="x" data-close aria-label="إغلاق">×</button></div>
+   ${ladderSVG(m)}
+   <p class="small mute" style="margin:-4px 0 8px">الأرقام فوق الخط مسافات بالتون (¾ = ثلاثة أرباع تون). الدائرة الممتلئة القرار، والكبيرة الفارغة الغمّاز${extra.length ? '، والمنقّطة الحمراء درجة تظهر في النزول' : ''}.</p>
+   <div class="degs" data-m="${m.id}">${degs}</div>
+   ${extra.length ? `<p class="small" style="margin-top:6px">في النزول: ${extra.map(c => `<button class="chip" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}</button>`).join(' ')}</p>` : ''}
+   <div class="grid2" style="margin-top:12px"><button class="btn pri" data-playx="${m.id}:scale">▶ السلّم صعوداً ونزولاً</button><button class="btn" data-playx="${m.id}:sayr">▶ جملة السير</button><button class="btn" data-playx="${m.id}:jins1">▶ الجنس الأول</button><button class="btn voice" data-train="${m.id}">تدرّب عليه</button></div>
+   ${m.diff ? `<div class="note" style="margin-top:12px"><b>الفرق عن ${esc(par ? par.name : 'الأصل')}:</b> ${esc(m.diff)}</div>` : ''}
+   ${m.char ? `<h3 style="margin-top:14px">طابعه</h3><p>${esc(m.char)}${citeTag(m.cite && m.cite.char)}</p>` : ''}
+   ${m.sayrText ? `<h3 style="margin-top:10px">سيره</h3><p>${esc(m.sayrText)}${citeTag(m.cite && m.cite.sayrText)}</p>` : ''}
+   ${(m.ajnas || []).length ? `<h3 style="margin-top:10px">أجناسه</h3><p>${m.ajnas.map(j => `<b>${esc(j.name)}</b> على ${esc(degName(m, m.asc[j.from]))}`).join('، ثم ')}.</p>` : ''}
+   ${m.note ? `<p class="small mute">${esc(m.note)}${citeTag(m.cite && m.cite.note)}</p>` : ''}
+   <h3 style="margin-top:10px">القفلة</h3>${m.qafla ? `<p data-qafla-card>${m.qafla.seq.map(ph => ph.map(c => dname0(m, c)).join(' ← ')).join(' ثم ')} <span class="tag">${esc(m.qafla.label)}</span>${citeTag(m.qafla.cite)}</p><button class="btn" data-trainx="${m.id}:qafla">تدرّب على القفلة</button>` : '<p class="small" data-noqafla>لا قفلة منصوصة؛ خذها من القارئ.</p>'}
+   ${kids.length ? `<h3 style="margin-top:10px">فروعه</h3><div class="row">${kids.map(k => `<button class="chip" data-open="${k.id}">${esc(k.name)}</button>`).join('')}</div>` : ''}
+   <p style="margin-top:14px"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent('مقام ' + m.name.replace(/^ال/, '') + ' تلاوة')}" target="_blank" rel="noopener">ابحث عن تلاوات بهذا المقام في يوتيوب ↗</a><br><span class="small mute">نتائج البحث غير مراجَعة؛ تأكّد من اسم المقام عند معلّم.</span></p>`);
+}
+const PV = { timers: [], btn: null };
+function clearPreview() { PV.timers.forEach(clearTimeout); PV.timers = []; document.querySelectorAll('.deg.play').forEach(e => e.classList.remove('play')); if (PV.btn) PV.btn.classList.remove('playing'); PV.btn = null; }
+function playPreview(id, kind, btn) {
+  const again = btn && PV.btn === btn; clearPreview(); const ctx = AE.init(); AE.stopAll();
+  if (again) return; // ضغطة ثانية على الزر نفسه = إيقاف
+  const m = MQ[id], tg = buildTargets(m, kind, 0.62), lead = 0.6;
+  AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(tg, S.qarar, ctx.currentTime + lead, 0.24);
+  if (btn) { btn.classList.add('playing'); PV.btn = btn; }
+  // أضئ الدرجة التي تُعزف الآن في أي قائمة درجات ظاهرة لهذا المقام
+  tg.forEach(n => PV.timers.push(setTimeout(() => {
+    document.querySelectorAll(`.degs[data-m="${id}"] .deg`).forEach(e => { const v = +e.dataset.ping; e.classList.toggle('play', v === n.c || (v % 1200 === n.c % 1200 && !document.querySelector(`.degs[data-m="${id}"] .deg[data-ping="${n.c}"]`))); });
+  }, (lead + n.t0) * 1000)));
+  const end = (tg.length ? tg[tg.length - 1].t1 : 1) + lead;
+  PV.timers.push(setTimeout(() => { AE.kill(bus); AE.droneOff(); clearPreview(); }, end * 1000 + 300));
+}
+
+/* ================= الأذن ================= */
+const Q = { type: 'maqam', cur: null, pool: 'main' };
+const QT = [['maqam', 'ما المقام؟'], ['jins', 'ما الجنس؟'], ['pitch', 'أعلى أم أخفض؟'], ['branch', 'الأصل أم الفرع؟']];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; }
+function newQ() {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  let q;
+  if (Q.type === 'maqam') {
+    const pool = D.maqamat.filter(m => Q.pool === 'all' || m.main); const fc = Q.lesson && Q.lesson.focus && MQ[Q.lesson.focus]; const m = fc && Math.random() < 0.5 ? fc : pick(pool);
+    let others = shuffle(pool.filter(x => x !== m)).slice(0, 3); if (fc && m !== fc && !others.includes(fc)) others[0] = fc;
+    const opts = shuffle([m, ...others]);
+    q = { ask: 'استمع ثم اختر المقام', play: () => playPreview(m.id, Math.random() < 0.5 ? 'sayr' : 'scale'), opts: opts.map(x => [x.id, x.name]), ans: m.id, explain: `${m.name}: ${(m.ajnas || []).map(j => j.name).join(' + ')}` };
+  } else if (Q.type === 'jins') {
+    const j = pick(D.ajnas); const opts = shuffle([j, ...shuffle(D.ajnas.filter(x => x !== j)).slice(0, 3)]);
+    q = { ask: 'استمع إلى الجنس (صعوداً ونزولاً) ثم اختر اسمه', play: () => { const ctx = AE.init(); AE.stopAll(); const seq = [...j.c, ...j.c.slice(0, -1).reverse()]; AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(seq.map((c, i) => ({ c, t0: i * 0.6, t1: i * 0.6 + 0.6 })), S.qarar, ctx.currentTime + 0.5); setTimeout(() => { AE.kill(bus); AE.droneOff(); }, seq.length * 600 + 1400); }, opts: opts.map(x => [x.name, 'جنس ' + x.name]), ans: j.name, explain: `جنس ${j.name}: مسافاته ${j.c.slice(1).map((c, i) => stepWord(c - j.c[i])).join(' ثم ')} تون` };
+  } else if (Q.type === 'pitch') {
+    const base = pick([0, 200, 350, 500, 700]); const step = pick([100, 50, 50, 100, 25]); const dir = Math.random() < 0.5 ? 1 : -1;
+    q = { ask: `نغمتان: هل الثانية أعلى أم أخفض؟ (الفرق ${step === 100 ? 'نصف تون' : step === 50 ? 'ربع تون' : 'ثُمن تون، صعب'})`, play: () => { const ctx = AE.init(); AE.stopAll(); const bus = AE.seq([{ c: base, t0: 0, t1: 0.9 }, { c: base + dir * step, t0: 1.1, t1: 2 }], S.qarar, ctx.currentTime + 0.1); setTimeout(() => AE.kill(bus), 2600); }, opts: [['up', 'أعلى ↑'], ['down', 'أخفض ↓']], ans: dir > 0 ? 'up' : 'down', explain: 'ربع التون هو ما يميّز البياتي والرست والسيكاه والصبا عن غيرها.' };
+  } else {
+    const fams = D.maqamat.filter(m => m.main && D.maqamat.some(k => k.parent === m.id)); const par = pick(fams); const grp = [par, ...shuffle(D.maqamat.filter(k => k.parent === par.id)).slice(0, 3)]; const m = pick(grp);
+    q = { ask: `من عائلة ${par.name}: أيّ هذه تسمع؟`, play: () => playPreview(m.id, 'scale'), opts: shuffle(grp.slice()).map(x => [x.id, x.name]), ans: m.id, explain: m.diff || `${m.name}: ${(m.ajnas || []).map(j => j.name).join(' + ')}` };
+  }
+  Q.cur = q; renderQuiz(); setTimeout(() => q.play(), 150);
+}
+function renderQuiz(chosen) {
+  const q = Q.cur; const st = S.quiz;
+  $('#quizTypes').innerHTML = QT.map(([k, l]) => `<button class="chip ${k === Q.type ? 'on' : ''}" data-qt="${k}">${l}</button>`).join('') + (Q.type === 'maqam' ? `<button class="chip ${Q.pool === 'all' ? 'on' : ''}" data-pool>مع الفروع</button>` : '');
+  if (!q) { $('#quiz').innerHTML = `<p>اختر نوع التمرين ثم اضغط «ابدأ». النغمات تُعزف على قرارك (${AR_DIG(Math.round(S.qarar))} هرتز).</p><button class="btn pri" data-q="new">ابدأ</button>`; return; }
+  $('#quiz').innerHTML = `<div class="between"><b>${esc(q.ask)}</b><span class="small mute">${AR_DIG(st.r)}/${AR_DIG(st.n)}</span></div>
+   <div class="row" style="margin:10px 0"><button class="btn" data-q="again">▶ أعد الاستماع</button></div>
+   <div class="opts">${q.opts.map(([k, l]) => `<button class="opt ${chosen ? (k === q.ans ? 'right' : k === chosen ? 'wrong' : '') : ''}" data-ans="${esc(k)}" ${chosen ? 'disabled' : ''}>${esc(l)}</button>`).join('')}</div>
+   ${chosen ? `<p style="margin-top:10px">${chosen === q.ans ? '✓ أحسنت.' : '✗ ليس هذا.'} <span class="mute">${esc(q.explain)}</span></p><button class="btn pri" data-q="new">التالي</button>` : ''}`;
+}
+
+/* ================= الدروس ================= */
+function lessonList() { return D.lessons; }
+function stepDone(l, i) { return !!S.done[l.id + ':' + i]; }
+function lessonDone(l) { return l.steps.every((s, i) => s.optional || stepDone(l, i)); }
+function lessonOpen(idx) { const L = lessonList(); return idx === 0 || lessonDone(L[idx - 1]) || L[idx].free; }
+function renderLessons() {
+  const L = lessonList(); let done = 0, total = 0;
+  L.forEach(l => l.steps.forEach((s, i) => { if (!s.optional) { total++; if (stepDone(l, i)) done++; } }));
+  const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? `، تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
+  $('#startGuide').hidden = done >= 4; $('#pathBar').style.width = (total ? done / total * 100 : 0) + '%';
+  $('#lessonList').innerHTML = L.map((l, i) => { const open = lessonOpen(i), fin = lessonDone(l); return `<button class="item ${fin ? 'done' : ''} ${open ? '' : 'lock'}" data-lesson="${i}"><span class="ic">${fin ? '✓' : AR_DIG(i + 1)}</span><span class="tx"><b>${esc(l.title)}</b><span>${esc(l.sub || '')}</span></span>${open ? '' : '<span class="tag">مقفل</span>'}</button>`; }).join('');
+}
+let pending = null;
+function openLesson(i) {
+  const l = lessonList()[i]; if (!lessonOpen(i)) { toast('أكمل الدرس السابق أولاً، أو افتحه من «المقامات» للاستماع.'); return; }
+  openSheet(`<div class="grab"></div><div class="between"><h2>${esc(l.title)}</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   ${l.intro ? `<p>${esc(l.intro)}${citeTag(l.cite && l.cite.intro)}</p>` : ''}${l.madd ? maddNote() : ''}
+   <div class="steps" style="margin-top:10px">${l.steps.map((s, k) => `<div class="step ${stepDone(l, k) ? 'done' : ''}"><span class="n">${stepDone(l, k) ? '✓' : AR_DIG(k + 1)}</span><div><b>${esc(s.t)}</b>${s.optional ? ' <span class="tag">اختياري</span>' : ''}<p class="small">${esc(s.d || '')}${citeTag(s.cite)}</p>${s.madd && !l.madd ? maddNote() : ''}
+   <div class="row">${stepAction(l, i, s, k)}<button class="chip" data-mark="${i}:${k}">${stepDone(l, k) ? 'إلغاء الإنجاز' : 'تمّ ✓'}</button></div>
+   ${s.a === 'range' ? '<div id="rangeOut" style="margin-top:8px"></div>' : ''}</div></div>`).join('')}</div>
+   ${l.tip ? `<div class="note" style="margin-top:12px">${esc(l.tip)}${citeTag(l.cite && l.cite.tip)}</div>` : ''}`);
+}
+function stepAction(l, i, s, k) {
+  const ref = `${i}:${k}`;
+  switch (s.a) {
+    case 'diag': return `<button class="btn pri" data-diag>افتح فحص جهازي</button>`;
+    case 'open': return `<button class="btn" data-open="${s.m}">افتح ${esc(MQ[s.m]?.name || '')}</button>`;
+    case 'listen': return `<button class="btn pri" data-playx="${s.m}:${s.ex || 'scale'}">▶ استمع</button></div><div class="degs" data-m="${s.m}" style="margin-top:6px">${degChips(MQ[s.m])}</div><div class="row">`;
+    case 'train': return `<button class="btn voice" data-ltrain="${ref}">${s.ex === 'madd246' ? 'تدرّب (النسبتان ضمن ±١٥٪)' : `تدرّب (النجاح ${AR_DIG(s.pass || 60)}٪)`}</button>`;
+    case 'quiz': return `<button class="btn" data-lquiz="${ref}">اختبر أذنك</button>`;
+    case 'breathe': return `<button class="btn pri" data-breathe>ابدأ (٣ دورات)</button></div><div id="breathBox" class="card" hidden style="text-align:center;margin-top:6px"></div><div class="row">`;
+    case 'qari': return `<button class="btn voice" data-lqari="${ref}">قلّد القارئ</button>`;
+    case 'branches': return D.maqamat.filter(x => x.parent === s.m).map(x => `<button class="chip" data-open="${x.id}">${esc(x.name)}</button>`).join('');
+    case 'range': return `<button class="btn voice" data-rangelive>ابدأ الاختبار (١٥ ثانية)</button>`;
+    case 'concept': return (s.play || []).map(p => `<button class="btn" data-ping="${p[0]}" data-ping2="${p[1] ?? ''}">${esc(p[2])}</button>`).join('');
+    case 'warmup': return `<button class="btn pri" data-warm="${s.v || 'full'}">ابدأ (${mmss(wuList(s.v || 'full').reduce((a, x) => a + x.dur, 0))})</button>`;
+    case 'cooldown': return `<button class="btn" data-warm="cool">ابدأ التبريد (${mmss(COOL.reduce((a, x) => a + x.dur, 0))})</button>`;
+    default: return '';
+  }
+}
+function lessonProgress(pct) {
+  if (!pending) return; const l = lessonList()[pending.i], s = l.steps[pending.k];
+  if (T.m.id === s.m && T.kind === s.ex && pct >= (s.pass || 60)) { S.done[l.id + ':' + pending.k] = true; toast('أحسنت! أُنجزت خطوة «' + s.t + '» في ' + l.title); pending = null; renderLessons(); Store.save(); }
+}
+
+// تمرين التنفس: شهيق ٤، حبس ١٠، زفير ٥ (يُزاد الحبس تدريجياً)
+function breatheGuide() {
+  const box = $('#breathBox'); if (!box) return; box.hidden = false; clearInterval(breatheGuide.h);
+  const ph = [['شهيق من الأنف', 4], ['احبس النفَس', 10], ['ازفر ببطء', 5]]; let cyc = 0, p = 0, left = ph[0][1];
+  const show = () => { box.innerHTML = `<div class="small mute">الدورة ${AR_DIG(cyc + 1)} من ٣</div><div style="font-family:Amiri,serif;font-size:26px;font-weight:700;color:var(--lap)">${ph[p][0]}</div><div style="font-family:Amiri,serif;font-size:56px;line-height:1">${AR_DIG(left)}</div>`; };
+  show(); breatheGuide.h = setInterval(() => { left--; if (left <= 0) { p++; if (p >= ph.length) { p = 0; cyc++; } if (cyc >= 3) { clearInterval(breatheGuide.h); box.innerHTML = '<b>أحسنت.</b> <span class="small">كرّره يومياً، وزد مدة الحبس ثانية كل بضعة أيام.</span>'; return; } left = ph[p][1]; } if (document.getElementById('breathBox')) show(); else clearInterval(breatheGuide.h); }, 1000);
+}
+
+/* ================= تنبيه صحي (أ٢) ================= */
+const HEALTH = ['بحّة تستمر أكثر من أسبوعين', 'ألم أو انزعاج في الحلق مع الكلام أو التلاوة', 'كثرة التنحنح أو الإحساس بشيء عالق في الحلق', 'تعب في الصوت يزيد خلال اليوم', 'ضعف في إيصال الصوت أو انقطاعه'];
+const HG = { after: null };
+function healthCard(then) {
+  HG.after = then || null;
+  openSheet(`<div class="grab"></div><div class="between"><h2>قبل أن تبدأ: صوتك أمانة</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   <p data-health-card><b>هذه الأداة للتدريب لا للتشخيص.</b> توقّف عن التدريب وراجع الطبيب (طبيب أنف وأذن وحنجرة) إن لاحظت شيئاً من هذا:</p>
+   <ul class="hl">${HEALTH.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+   <p class="small">وإن أحسستَ بألم أو بحّة أثناء التدريب فاضغط زر <b>«ألم/بحة»</b> في شاشة التدريب، فيتوقف كل صوت وميكروفون فوراً.</p>
+   ${citeTag({ src: 'ASHA، الجمعية الأمريكية للنطق والسمع (بيان توعوي)', grade: 'ط' })}
+   <div class="row" style="margin-top:10px">${S.healthAck ? '<button class="btn" data-close>إغلاق</button>' : '<button class="btn pri" data-hack>قرأتُ هذا وأقرّ به</button>'}</div>`);
+}
+function needHealth(then) { if (S.healthAck) return false; healthCard(then); return true; }
+// «ألم/بحة»: يوقف كل صوت وميكروفون خلال ثانية ويعرض نصيحة الراحة
+function painStop() {
+  const t0 = performance.now(); MIC.gen++; AE.hold = true;
+  stopSession(true); [...MIC.all].forEach(st => { try { st.getTracks().forEach(t => t.stop()); } catch (e) { } }); MIC.all.clear();
+  clearPreview(); clearInterval(breatheGuide.h); wuStop();
+  AE.hold = true; if (AE.ctx) { AE.stopAll(); try { AE.ctx.suspend(); } catch (e) { } } AE.silOff(); setSession();
+  T.pain = { at: t0, ms: performance.now() - t0 };
+  openSheet(`<div class="grab"></div><div class="between"><h2>توقّف وأرح صوتك</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   <p data-rest>أُوقف كل صوت وميكروفون. لا تُكمل التدريب اليوم وأنت تشعر بألم.</p>
+   <ul class="hl"><li>أرح صوتك، وتجنّب الصراخ والتنحنح.</li><li>اشرب ماءً، ونَم جيداً.</li><li>عُد إلى التدريب حين يزول الألم، وابدأ بالإحماء القصير.</li><li>إن استمرت البحّة أكثر من أسبوعين أو تكرر الألم فراجع طبيب أنف وأذن وحنجرة.</li></ul>
+   <p class="small mute">للتدريب لا للتشخيص.</p>`);
+}
+/* ================= فحص موثوقية الميكروفون (أ١) ================= */
+const MC = { after: null };
+function micCheckSheet(then, noLater) {
+  MC.after = then || null; const c = S.micCheck;
+  openSheet(`<div class="grab"></div><div class="between"><h2>فحص الميكروفون</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   <p>مُدّ «آ» بصوت ثابت مريح <b>ثماني ثوانٍ</b> متصلة. تقيس الأداة هل يبقى مستوى الصوت كما هو، فبعض الأجهزة تخفضه تلقائياً فيفسد قياس المدود والوقفات.</p>
+   ${c && c.reliable != null ? `<p class="small mute">آخر فحص: ${c.reliable ? 'موثوق' : 'غير موثوق'} (هبوط ${fmt1(c.drop)} ديسيبل).</p>` : ''}
+   <div id="mcOut"></div>
+   <div class="row" style="margin-top:8px"><button class="btn voice" data-mcheck>ابدأ الفحص (٨ ثوانٍ)</button>${then && !noLater ? '<button class="btn ghost" data-mlater>لاحقاً</button>' : ''}</div>`);
+}
+async function micCheckRun() {
+  if (needHealth(() => micCheckSheet(MC.after))) return;
+  const out = $('#mcOut'); const mic = await openMic(); if (!mic) return; const gen = MIC.gen;
+  const fr = []; let on = null, last = AE.ctx.currentTime; const tStart = performance.now();
+  const step = () => {
+    if (gen !== MIC.gen || !document.getElementById('mcOut')) { stopMic(mic); return; }
+    const tc = AE.ctx.currentTime, dt = Math.min(0.1, tc - last); last = tc;
+    mic.an.getFloatTimeDomainData(mic.buf); mic.dec = Pitch.decimate(mic.buf, mic.fac, mic.dec); const r = Pitch.rms(mic.dec); let f = null;
+    if (r > Math.max(0.004, mic.nf * 2)) { const y = Pitch.yin(mic.dec, mic.sr / mic.fac, 60, 1000, 0.15); if (y && y.conf > 0.8) f = y.f; }
+    if (f == null) mic.nf = mic.nf * 0.95 + Math.min(r, 0.05) * 0.05; else { if (on == null) on = tc; fr.push({ t: tc - on, db: 20 * Math.log10(r) }); addVoiced(dt); }
+    const since = on == null ? 0 : tc - on;
+    out.innerHTML = `<div class="card"><b>${on == null ? 'ابدأ «آآآ» الآن…' : fmt1(Math.min(8, since)) + ' من ٨ ثوانٍ'}</b><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, since / 8 * 100)}%"></i></div></div>`;
+    if ((on != null && since >= 8.2) || performance.now() - tStart > 16000) { stopMic(mic); micCheckDone(fr); } else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function micCheckDone(fr) {
+  const out = $('#mcOut'); if (!out) return;
+  const a = fr.filter(p => p.t >= 0.75 && p.t <= 1.25).map(p => p.db), b = fr.filter(p => p.t >= 7.5 && p.t <= 8.05).map(p => p.db);
+  if (a.length < 5 || b.length < 5) { out.innerHTML = '<div class="note v">لم أسمع «آ» متصلة ثماني ثوانٍ. أعد الفحص في مكان هادئ.</div>'; return; }
+  const drop = median(a) - median(b), reliable = drop <= 3; S.micCheck = { reliable, drop: Math.round(drop * 10) / 10, at: Date.now() };
+  S.vrms = clamp(Math.pow(10, median(fr.map(p => p.db)) / 20), 0.003, 0.3); Store.save(); badges(); // مستوى صوتك المصوَّت (بلا نغمة تُعزف)
+  out.innerHTML = reliable ? `<div class="note" data-mc="ok"><b>القياس موثوق:</b> ثبت المستوى بين الثانية ١ والثانية ٨ (تغيّر ${fmt1(Math.abs(drop))} ديسيبل).</div>`
+    : `<div class="note v" data-mc="bad"><b>القياس غير موثوق:</b> هبط المستوى ${fmt1(drop)} ديسيبل بين الثانية ١ والثانية ٨، وهذا أكثر من ٣. فعُطّل قياس المدود (اتساق رؤوس الآي وتمرين ٢:٤:٦). جرّب سماعة سلكية، أو أعد الفحص.</div>`;
+  if (MC.after) out.insertAdjacentHTML('beforeend', '<div class="row" style="margin-top:8px"><button class="btn pri" data-mcont>متابعة</button></div>');
+  if (T.kind === 'madd246') trainNote();
+}
+/* ================= الإحماء والتبريد (أ٦، أ٥) ================= */
+// سبع خطوات بمؤقتات؛ والانزلاقات داخل المدى المريح المقيس. الإحماء ليس تلاوة فتجوز فيه النغمة، والخطوة الأخيرة (الآيات) بلا نغمة
+const WARM = [
+  { k: 'neck', t: 'إرخاء الرقبة والكتفين', d: 'أمِل رأسك ببطء يميناً ثم يساراً، ثم دوّر كتفيك إلى الخلف. بلا صوت.', full: 60, short: 30 },
+  { k: 'breath', t: 'تنفّس ٤/٤', d: 'شهيق من الأنف أربع عدّات، ثم زفير بطيء أربع عدّات، والكتفان ساكنتان.', full: 60, short: 40 },
+  { k: 'hum', t: 'همهمة /م/', d: 'أطبق شفتيك وهمهم «مممم» خفيفة على نغمة مريحة، وأحسّ بالاهتزاز في الشفتين والأنف.', full: 60, short: 40, tone: 'hum' },
+  { k: 'lips', t: 'رفرفة الشفاه مع انزلاقات', d: 'أرخِ شفتيك وانفخ فيهما حتى ترفرفا «بررر» مع صوت، ثم انزلق صعوداً ونزولاً داخل مداك المريح. إن صعبت فاضغط وجنتيك بإصبعيك.', full: 90, short: 50, tone: 'glide' },
+  { k: 'z', t: '«ززز» لينة', d: 'صوّت «ززز» هادئة ثابتة، ثم انزلق بها قليلاً، دون ضغط.', full: 60, short: 30, tone: 'glide' },
+  { k: 'onset', t: 'بدء متوازن', d: 'قل «آ» كأن قبلها هاءً خفيفة لا تُسمع: بلا صدمة في الحلق ولا نفَس زائد.', full: 60, short: 30, tone: 'hum' },
+  { k: 'ayat', t: 'آيات بالترتيل', d: 'اقرأ آيتين أو ثلاثاً بالترتيل على صوتك العادي، بلا مقام وبلا رفع. لا نغمة مع التلاوة.', full: 120, short: 60 }];
+const COOL = [
+  { k: 'cglide', t: 'انزلاق نازل بالهمهمة', d: 'همهم «مممم» من نغمة مريحة وانزلق نازلاً ببطء، وكرّر.', dur: 80, tone: 'down' },
+  { k: 'yawn', t: 'تثاؤب يعقبه تنهّد', d: 'تثاءب بفم مفتوح، ثم أخرج تنهيدة لينة نازلة «هااه».', dur: 60 },
+  { k: 'cbreath', t: 'تنفّس هادئ', d: 'شهيق هادئ، وزفير أطول منه، والكتفان مرتخيتان.', dur: 60 }];
+const VOICE_LIMIT = 15 * 60; // ١٥ دقيقة تصويت في اليوم* (عتبة تُعاير)
+const WU = { kind: null, list: [], i: 0, left: 0, h: 0, run: false, auto: false };
+const mmss = x => AR_DIG(Math.floor(x / 60)) + ':' + AR_DIG(String(Math.round(x % 60)).padStart(2, '0'));
+function comfortHz() { const r = S.rangeHz; if (r && r[0] && r[2] && r[2] > r[0]) return [r[0], r[2]]; return [S.qarar, S.qarar * Math.pow(2, 7 / 12)]; }
+function wuList(kind) { return kind === 'cool' ? COOL.map(x => ({ ...x })) : WARM.map(x => ({ ...x, dur: x[kind] })); }
+function wuStop() { clearInterval(WU.h); WU.h = 0; WU.run = false; }
+function openWarm(kind, auto) {
+  wuStop(); WU.kind = kind; WU.list = wuList(kind); WU.i = 0; WU.left = WU.list[0].dur; WU.auto = !!auto; renderWarm();
+}
+function renderWarm() {
+  const L = WU.list, st = L[WU.i], tot = L.reduce((a, x) => a + x.dur, 0), cool = WU.kind === 'cool';
+  const title = cool ? 'التبريد' : WU.kind === 'short' ? 'الإحماء القصير' : 'الإحماء الكامل';
+  openSheet(`<div class="grab"></div><div class="between"><h2>${title}، ${mmss(tot)}</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   ${WU.auto ? `<p class="note small" data-cool-auto>بلغتَ ${AR_DIG(VOICE_LIMIT / 60)} دقيقة من التصويت اليوم. أرح صوتك بهذا التبريد (٣–٥ دقائق)، أو تخطَّه.</p>` : ''}
+   <ol class="wu" data-wu-steps="${L.length}">${L.map((x, i) => `<li class="${i === WU.i ? 'on' : i < WU.i ? 'done' : ''}" data-dur="${x.dur}"><span>${esc(x.t)}</span><span class="mute">${mmss(x.dur)}</span></li>`).join('')}</ol>
+   <div class="card" style="text-align:center"><div class="small mute">الخطوة ${AR_DIG(WU.i + 1)} من ${AR_DIG(L.length)}</div><div style="font-family:Amiri,serif;font-size:24px;font-weight:700;color:var(--lap)">${esc(st.t)}</div><p class="small">${esc(st.d)}</p><div id="wuClock" style="font-family:Amiri,serif;font-size:48px;line-height:1.1">${mmss(WU.left)}</div>
+    <div class="row" style="justify-content:center;margin-top:6px"><button class="btn pri" data-wu="go">${WU.run ? 'إيقاف مؤقت' : 'ابدأ المؤقت'}</button>${st.tone ? `<button class="btn" data-wu="tone">${st.tone === 'hum' ? '▶ نغمة مريحة' : st.tone === 'down' ? '▶ نموذج الانزلاق النازل' : '▶ نموذج الانزلاق'}</button>` : ''}<button class="btn ghost" data-wu="next">التالي</button></div></div>
+   <div class="row"><button class="btn ${cool ? 'pri' : 'ghost'}" data-wu="skip">${cool ? 'تخطٍّ' : 'إنهاء'}</button><button class="chip pain" data-pain>ألم/بحة</button></div>
+   ${citeTag(cool ? { src: 'Ribeiro 2016؛ voice م٣', grade: 'ط' } : { src: 'Titze 2006 (تمارين الممرّ شبه المغلق: الهمهمة ورفرفة الشفاه و«ززز»)، Ribeiro 2016', grade: 'ط' })}
+   <p class="small mute">الانزلاقات داخل مداك المريح المقيس: ${AR_DIG(Math.round(comfortHz()[0]))}–${AR_DIG(Math.round(comfortHz()[1]))} هرتز${S.rangeHz ? '' : ' (لم يُقَس مداك بعد، فاخترنا نطاقاً ضيقاً فوق قرارك؛ قِسه من الدرس الأول)'}.</p>`);
+}
+function wuTone() {
+  const st = WU.list[WU.i], [lo, hi] = comfortHz(); if (!st.tone) return;
+  if (st.tone === 'hum') { const f = clamp(S.qarar, lo, hi); AE.init(); const bus = AE.bus(); AE.note(f, AE.ctx.currentTime + 0.02, 2.5, bus, 0.2, 'pure'); setTimeout(() => AE.kill(bus), 3000); (T.glides = T.glides || []).push({ from: f, to: f }); return; }
+  if (st.tone === 'down') { const top = Math.min(hi, lo * Math.pow(2, 9 / 12)); AE.glide(top, lo, 3, false); return; }
+  AE.glide(lo, Math.min(hi, lo * 2), 4, true);
+}
+function wuNext() { if (WU.i < WU.list.length - 1) { WU.i++; WU.left = WU.list[WU.i].dur; renderWarm(); } else wuFinish(); }
+function wuFinish() {
+  wuStop(); const k = WU.kind, l = lessonList().find(x => x.id === 'warm'); if (l) { const idx = l.steps.findIndex(x => (k === 'cool' ? x.a === 'cooldown' : x.a === 'warmup' && x.v === k)); if (idx >= 0) { S.done['warm:' + idx] = true; Store.save(); renderLessons(); } }
+  closeSheet(); toast(k === 'cool' ? 'انتهى التبريد. أحسنت.' : 'انتهى الإحماء. صوتك جاهز.');
+}
+function wuTick() {
+  const c = $('#wuClock'); if (!WU.run || !c || !$('#sheet').classList.contains('on')) return wuStop(); // أُغلقت الورقة: لا صوت ولا نافذة بعدها
+  WU.left--;
+  if (WU.left <= 0) { if (WU.list[WU.i].k !== 'ayat') { try { AE.init(); AE.tick(AE.ctx.currentTime + 0.02); } catch (e) { } } wuNext(); } // لا نغمة عند انتهاء خطوة الآيات
+  else c.textContent = mmss(WU.left);
+}
+function coolCheck() { if (S.voiced.sec >= VOICE_LIMIT && S.voiced.cool !== S.voiced.day) { S.voiced.cool = S.voiced.day; Store.save(); setTimeout(() => openWarm('cool', true), 500); } }
+
+/* ================= فحص جهازي (٦٫٣): اختبارات على الجهاز خطوة خطوة، وتقرير نصّي ================= */
+const DG = { r: {}, mic: null, cur: 'tone' };
+const DG_STEPS = [['tone', 'هل تسمع صوت الأداة؟'], ['mic', 'إذن الميكروفون'], ['voice', 'اختبار صوتك (٥ ثوانٍ)'], ['duplex', 'الصوت والميكروفون مفتوح معاً'], ['auto', 'الاتصال وفكّ الترميز والتخزين']];
+const DG_ORDER = DG_STEPS.map(x => x[0]).concat('done');
+const dB = x => x > 0 ? Math.round(200 * Math.log10(x)) / 10 : -Infinity;
+const dBt = x => { const v = dB(x); return v === -Infinity ? '−∞' : String(v); };
+const DG_HOSTS = [['everyayah.com', 'https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/001001.mp3'], ['cdn.islamic.network', 'https://cdn.islamic.network/quran/audio/64/ar.minshawimujawwad/1.mp3'], ['api.alquran.cloud', 'https://api.alquran.cloud/v1/ayah/1/quran-uthmani']];
+function openDiag(keep) {
+  if (!keep || !DG.r.t0) { if (DG.mic) { stopMic(DG.mic); DG.mic = null; } DG.r = { t0: new Date().toISOString() }; DG.cur = 'tone'; dgAuto(); }
+  try { AE.init(); } catch (e) { logErr('AudioContext', e); }
+  openSheet(`<div class="grab"></div><div class="between"><h2>فحص جهازي</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   <p class="small" style="margin-top:0">خمس خطوات قصيرة تفحص الصوت والميكروفون والاتصال في جوالك. وفي آخرها <b>«نسخ التقرير»</b> لترسله لمن يساعدك.</p><div id="dg" data-diag-screen></div>`);
+  dgRender();
+}
+function dgNext(k) { let i = DG_ORDER.indexOf(k) + 1; let n = DG_ORDER[i] || 'done'; if (n === 'auto' && DG.r.auto && !DG.r.auto.run) n = 'done'; return n; }
+function dgGo(n) { DG.cur = n; if (n === 'done') { const l = lessonList()[0], i = l.steps.findIndex(s => s.a === 'diag'); if (i >= 0 && !S.done[l.id + ':' + i]) { S.done[l.id + ':' + i] = true; Store.save(); renderLessons(); } } dgRender(); }
+function dgState(k) {
+  const v = DG.r[k]; if (!v) return ''; if (v.skipped) return 'skip';
+  if (k === 'tone' || k === 'duplex') return v.heard === true ? 'ok' : v.heard === false ? 'bad' : '';
+  if (k === 'mic') return v.ok === true ? 'ok' : v.ok === false ? 'bad' : '';
+  if (k === 'voice') return v.run ? '' : v.voicedPct >= 40 ? 'ok' : 'warn';
+  if (k === 'auto') return v.run ? '' : v.same && v.same.ok && (v.hostOk || v.localOk) ? 'ok' : 'warn';
+  return '';
+}
+function dgSum(k) {
+  const v = DG.r[k]; if (!v) return ''; if (v.skipped) return 'تُخطّيت';
+  if (k === 'tone' || k === 'duplex') return v.heard == null ? '' : v.heard ? 'سمعتَ النغمة' : 'لم تسمع النغمة';
+  if (k === 'mic') return v.ok ? 'مسموح' : v.ok === false ? 'لم يُفتح: ' + esc(v.err) : '';
+  if (k === 'voice') return v.run ? 'يجري…' : `المستوى ${AR_DIG(v.rmsDb)} ديسيبل، ونغمة مميَّزة في ${AR_DIG(v.voicedPct)}٪ من الوقت${v.hz ? '، الوسيط ' + AR_DIG(Math.round(v.hz)) + ' هرتز' : ''}`;
+  if (k === 'auto') return v.run ? 'يجري…' : `الموقع نفسه: ${v.same && v.same.ok ? 'يعمل' : 'لا يعمل'} · ملفات التلاوة المحلية: ${v.localOk ? 'موجودة' : 'غير موجودة'} · المصادر الخارجية: ${v.hostOk ? 'تسمح' : 'لا تسمح بالتحليل'}`;
+  return '';
+}
+const BIG = 'btn big';
+function dgBody(k) {
+  const v = DG.r[k] || {}, skip = `<button class="btn ghost" data-dg="skip">تخطَّ</button>`, ask = `<div class="grid2" style="margin-top:8px"><button class="${BIG} pri" data-dg="heard">سمعت ✓</button><button class="${BIG} voice" data-dg="notheard">لم أسمع ✗</button></div>`;
+  if (k === 'tone') return `<p class="small">ارفع صوت الجوال، وتأكد أن زر الصامت الجانبي غير مفعّل، ثم اضغط واسمع نغمتين قصيرتين.</p>
+    <button class="${BIG} pri" data-dg="tone" style="width:100%">▶ شغّل نغمة الفحص</button>${v.played ? '<p class="small" style="margin:8px 0 0"><b>هل سمعت النغمتين؟</b></p>' + ask : ''}<div class="row" style="margin-top:6px">${skip}</div>`;
+  if (k === 'mic') return v.asking ? '<p class="small"><b>ينتظر الإذن…</b> إن سألك الجوال فاختر «سماح».</p>'
+    : `<p class="small">${v.ok === false ? `<b style="color:var(--ver)">لم يُفتح الميكروفون (${esc(v.err)}).</b> افتح الإعدادات ← Safari ← الميكروفون ← «اسمح»، ثم أغلق التطبيق وافتحه من جديد. ` : ''}سيسألك الجوال عن الميكروفون: اختر «سماح».</p>
+    <button class="${BIG} voice" data-dg="mic" style="width:100%">${v.ok === false ? 'أعد المحاولة' : 'اسمح بالميكروفون'}</button><div class="row" style="margin-top:6px">${skip}</div>`;
+  if (k === 'voice') return !DG.mic ? `<p class="small">يحتاج هذا الاختبار الميكروفون.</p><div class="row">${skip}</div>`
+    : v.run ? `<div id="dgLive" class="dglive">اقرأ «آآآ» ممدودة…</div>`
+    : `<p class="small">اضغط ثم مُدّ «آآآ» بصوتك العادي خمس ثوانٍ، والجوال أمامك على بُعد شبر.</p><button class="${BIG} voice" data-dg="voice" style="width:100%">ابدأ وقل «آآآ»</button><div class="row" style="margin-top:6px">${skip}</div>`;
+  if (k === 'duplex') return !DG.mic ? `<p class="small">يحتاج هذا الاختبار الميكروفون.</p><div class="row">${skip}</div>`
+    : `<p class="small">الميكروفون مفتوح الآن. اضغط واسمع: هل يبقى صوت الأداة مسموعاً؟ (في بعض أجهزة iPhone يخفت الصوت أو ينقطع حين يُفتح الميكروفون.)</p>
+    <button class="${BIG} pri" data-dg="duplex" style="width:100%">▶ شغّل نغمة والميكروفون مفتوح</button>${v.played ? '<p class="small" style="margin:8px 0 0"><b>هل سمعت النغمتين؟</b></p>' + ask : ''}<div class="row" style="margin-top:6px">${skip}</div>`;
+  if (k === 'auto') return v.run || !DG.r.auto ? '<p class="small">يجري فحص الاتصال وفكّ الترميز والتخزين…</p>' : `<p class="small">${dgSum('auto')}</p><button class="${BIG} pri" data-dg="next" style="width:100%">التالي</button>`;
+  return '';
+}
+function dgVerdict() {
+  const R = DG.r, out = [];
+  if (R.tone && R.tone.heard === false) out.push('لا يصلك صوت الأداة: ارفع الصوت، وأطفئ وضع الصامت (الزر الجانبي)، وأغلق التطبيقات التي تشغّل صوتاً، أو جرّب سماعة.');
+  if (R.mic && R.mic.ok === false) out.push('الميكروفون غير مسموح: الإعدادات ← Safari ← الميكروفون ← «اسمح»، ثم افتح التطبيق من أيقونته.');
+  if (R.voice && !R.voice.run && !R.voice.skipped) { if (R.voice.rmsDb < -60) out.push('لا يصل صوت من الميكروفون: تأكد ألا شيء يغطّيه، وأن تطبيقاً آخر لا يستعمله.'); else if (R.voice.voicedPct < 40) out.push('يصل صوتك لكن النغمة غير واضحة: اقترب من الجوال ومُدّ الصوت.'); }
+  if (R.duplex && R.duplex.heard === false) out.push('يختفي صوت الأداة حين يُفتح الميكروفون: استعمل سماعة أذن، وأرسل التقرير لنصلحه.');
+  if (R.auto && !R.auto.run && !R.auto.localOk && !R.auto.hostOk) out.push('ملفات التلاوة لا تُحمَّل للتحليل في جوالك الآن: «قلّد القارئ» سيقترح البديل (الاستماع بالميكروفون).');
+  return out.length ? '<b>ما وجدناه:</b><ul class="hl">' + out.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '<b>كل ما فُحص يعمل ✓</b> إن بقيت مشكلة فانسخ التقرير وأرسله.';
+}
+function dgRender() {
+  const box = $('#dg'); if (!box) return;
+  const badge = k => { const s = dgState(k); return s ? `<span class="dgb ${s}">${{ ok: '✓', bad: '✗', warn: '!', skip: '–' }[s]}</span>` : ''; };
+  box.innerHTML = DG_STEPS.map(([k, t], i) => `<div class="dgs ${DG.cur === k ? 'on' : ''}" data-dgs="${k}"><div class="between"><b>${AR_DIG(i + 1)}. ${t}</b>${badge(k)}</div>${DG.cur === k ? dgBody(k) : (dgSum(k) ? `<p class="small mute" style="margin:2px 0 0">${dgSum(k)}</p>` : '')}</div>`).join('')
+    + (DG.cur === 'done' ? `<div class="note" data-dgdone style="margin-bottom:10px">${dgVerdict()}<div class="row" style="margin-top:6px"><button class="chip" data-dg="again">أعد الفحص</button></div></div>` : '')
+    + `<div class="card"><b>التقرير</b><p class="small mute" style="margin:2px 0 6px">نصّ فيه نتائج الفحص وبيانات الجهاز التقنية، بلا تسجيل لصوتك.</p><button class="${BIG} pri" data-dg="copy" style="width:100%">نسخ التقرير</button><p class="small" id="dgCopyMsg" aria-live="polite" style="margin:6px 0"></p><textarea id="dgReport" readonly rows="9" dir="ltr" aria-label="التقرير">${esc(diagReport())}</textarea></div>`;
+}
+// نغمتان قصيرتان بالصوت المركّب، ويُقاس ما يخرج فعلاً من محرّك الصوت (وما يلتقطه الميكروفون إن كان مفتوحاً)
+function dgTone(k) {
+  const ctx = AE.init(), v = DG.r[k] = { played: (DG.r[k] && DG.r[k].played || 0) + 1, heard: null, state: ctx.state, sr: ctx.sampleRate, session: navigator.audioSession ? navigator.audioSession.type : 'n/a' };
+  const bus = AE.bus(), t = ctx.currentTime + 0.05; AE.note(440, t, 0.6, bus, 0.22, 'voice'); AE.note(587.3, t + 0.75, 0.6, bus, 0.22, 'voice'); setTimeout(() => AE.kill(bus, 0.1), 1700);
+  let mo = 0, mm = 0; const t1 = performance.now(), mic = DG.mic, h = setInterval(() => {
+    try { AE.outAn.getFloatTimeDomainData(AE.outBuf); mo = Math.max(mo, Pitch.rms(AE.outBuf)); if (mic && DG.mic === mic) { mic.an.getFloatTimeDomainData(mic.buf); mm = Math.max(mm, Pitch.rms(mic.buf)); } } catch (e) { }
+    if (performance.now() - t1 > 1500) { clearInterval(h); v.outDb = dB(mo); if (mic) v.micDb = dB(mm); v.stateAfter = AE.ctx ? AE.ctx.state : 'none'; const ta = $('#dgReport'); if (ta && document.activeElement !== ta) ta.value = diagReport(); } // لا يُمسّ نصّ حدّده المستخدم للنسخ
+  }, 50);
+  dgRender();
+}
+async function dgMic() {
+  if (needHealth(() => openDiag(true))) return;
+  if (DG.mic) { stopMic(DG.mic); DG.mic = null; }
+  DG.r.mic = { asking: true }; dgRender();
+  const before = AE.ctx ? AE.ctx.state : 'none', mic = await openMic({ quiet: true });
+  let perm = 'n/a'; try { if (navigator.permissions && navigator.permissions.query) perm = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { perm = 'query unsupported'; }
+  if (!$('#dg')) { if (mic) stopMic(mic); return; }
+  if (!mic) { const e = MIC.err || {}; DG.r.mic = { ok: false, err: (e.name || 'error') + (e.message ? ': ' + e.message : ''), perm }; return dgRender(); }
+  DG.mic = mic; const st = T.micSettings || {}, tr = mic.stream.getAudioTracks()[0];
+  DG.r.mic = { ok: true, perm, st, label: tr && tr.label, ctxBefore: before, ctxAfter: AE.ctx.state, ctxSr: mic.sr, rec: mic.rec ? (mic.rec.mimeType || '(default)') : 'none', session: navigator.audioSession ? navigator.audioSession.type : 'n/a' };
+  dgGo('voice');
+}
+function dgVoice() {
+  const mic = DG.mic; if (!mic) return dgGo('voice');
+  DG.r.voice = { run: true }; dgRender();
+  const fr = [], t0 = performance.now(); let ui = 0;
+  const step = () => {
+    if (DG.mic !== mic || !$('#dg')) return;
+    mic.an.getFloatTimeDomainData(mic.buf); let z = true; for (let i = 0; i < mic.buf.length; i += 8) if (mic.buf[i] !== 0) { z = false; break; }
+    mic.dec = Pitch.decimate(mic.buf, mic.fac, mic.dec); const r = Pitch.rms(mic.dec); let f = null;
+    if (r > 0.001) { const y = Pitch.yin(mic.dec, mic.sr / mic.fac, 60, 1000, 0.15); if (y && y.conf > 0.72) f = y.f; }
+    fr.push({ r, f, z }); const now = performance.now(), el = now - t0;
+    if (now - ui > 120) { ui = now; const L = $('#dgLive'); if (L) L.innerHTML = `<div class="dgbig">${f ? AR_DIG(Math.round(f)) + ' هرتز' : '—'}</div><div class="small mute">المستوى ${AR_DIG(dBt(r))} ديسيبل · ${AR_DIG(Math.max(0, Math.ceil((5000 - el) / 1000)))} ث</div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, el / 50)}%"></i></div>`; }
+    if (el < 5000) requestAnimationFrame(step); else dgVoiceDone(fr);
+  };
+  requestAnimationFrame(step);
+}
+function dgVoiceDone(fr) {
+  const n = Math.max(1, fr.length), v = fr.filter(x => x.f), rs = fr.map(x => x.r);
+  DG.r.voice = { frames: fr.length, rmsDb: dB(median(rs)), maxDb: dB(Math.max(0, ...rs)), voicedPct: Math.round(v.length / n * 100), hz: v.length ? Math.round(median(v.map(x => x.f)) * 10) / 10 : null, zeroPct: Math.round(fr.filter(x => x.z).length / n * 100) };
+  if (v.length >= 30) { S.vrms = clamp(median(v.map(x => x.r)), 0.003, 0.3); Store.save(); } // مستوى صوتك المصوَّت بلا نغمة تُعزف
+  dgGo('duplex');
+}
+async function dgFetch(url, opt = {}) {
+  const t0 = performance.now(), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000), ms = () => Math.round(performance.now() - t0);
+  try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal, ...opt }); const o = { ok: opt.mode === 'no-cors' ? true : r.ok, status: r.status, type: r.type, ms: ms() }; if (opt.text) o.text = (await r.text()).trim().slice(0, 20); clearTimeout(to); try { ctl.abort(); } catch (e) { } return o; }
+  catch (e) { clearTimeout(to); return { ok: false, err: e && e.name || 'error', ms: ms() }; }
+}
+const tinyWav = () => { const sr = 22050, n = Math.round(sr * 0.25), b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 12000), true); return b; };
+function dgIdb() { return new Promise(res => { try { if (!window.indexedDB) return res('unavailable'); const to = setTimeout(() => res('timeout'), 4000), r = indexedDB.open('maqam-diag', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onerror = () => { clearTimeout(to); res('fail ' + (r.error && r.error.name)); }; r.onsuccess = () => { try { const db = r.result, tx = db.transaction('k', 'readwrite'); tx.objectStore('k').put(1, 'x'); tx.oncomplete = () => { clearTimeout(to); db.close(); try { indexedDB.deleteDatabase('maqam-diag'); } catch (e) { } res('ok'); }; tx.onerror = () => { clearTimeout(to); res('write fail ' + (tx.error && tx.error.name)); }; } catch (e) { clearTimeout(to); res('fail ' + e.name); } }; } catch (e) { res('fail ' + e.name); } }); }
+async function dgAuto() {
+  const R = DG.r; R.auto = { run: true }; const o = {};
+  o.same = await dgFetch('audio/test.txt?t=' + Date.now(), { text: true }); o.same.ok = o.same.ok && o.same.text === 'ok';
+  o.hosts = {}; await Promise.all(DG_HOSTS.map(async ([h, u]) => { const c = await dgFetch(u, { mode: 'cors' }); if (!c.ok) c.reach = await dgFetch(u, { mode: 'no-cors' }); o.hosts[h] = c; }));
+  o.hostOk = !!(o.hosts['everyayah.com'].ok || o.hosts['cdn.islamic.network'].ok);
+  o.local = {}; await Promise.all([...LOCAL_AUDIO].map(async id => { o.local[id] = await dgFetch(`audio/${id}/001001.mp3`, { method: 'HEAD' }); }));
+  o.localOk = Object.values(o.local).some(x => x.ok);
+  const t0 = performance.now();
+  try { const C = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = AE.ctx || new C(1, 22050, 22050); const b = await new Promise((ok, no) => { const p = ctx.decodeAudioData(tinyWav(), ok, no); if (p && p.then) p.then(ok, no); }); o.decode = `ok ${b.duration.toFixed(3)}s ${b.sampleRate}Hz ${Math.round(performance.now() - t0)}ms`; } catch (e) { o.decode = 'fail ' + (e && e.name || e); }
+  o.idb = await dgIdb(); try { localStorage.setItem('__dg', '1'); localStorage.removeItem('__dg'); o.ls = 'ok'; } catch (e) { o.ls = 'fail ' + e.name; }
+  if (DG.r !== R) return; R.auto = o; if (DG.cur === 'auto') DG.cur = 'done'; dgRender();
+}
+function diagReport() {
+  const R = DG.r, c = AE.ctx, N = navigator, L = [], kv = o => Object.entries(o).map(([k, v]) => k + '=' + v).join(', ');
+  const tone = v => !v ? 'not run' : v.skipped ? 'skipped' : `${v.heard === true ? 'HEARD' : v.heard === false ? 'NOT HEARD' : 'no answer'} (ctx ${v.state}${v.stateAfter ? '→' + v.stateAfter : ''}, sr ${v.sr}, session ${v.session}, engineOut ${v.outDb ?? '?'} dB${v.micDb != null ? ', micDuringTone ' + v.micDb + ' dB' : ''})`;
+  const fx = x => !x ? 'pending' : x.ok ? `ok ${x.status || ''} ${x.ms}ms` : `${x.err ? 'blocked/failed (' + x.err + ')' : 'http ' + x.status} ${x.ms}ms`;
+  let mr = 'unsupported'; try { if (window.MediaRecorder) mr = 'supported; isTypeSupported: ' + ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/aac', 'audio/ogg'].filter(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }).join(',') + (R.mic && R.mic.rec ? '; recorder mimeType=' + R.mic.rec : ''); } catch (e) { }
+  let dm = 'n/a'; try { dm = matchMedia('(display-mode: standalone)').matches; } catch (e) { }
+  L.push('Maqam trainer — device report', 'version: ' + VERSION, 'time: ' + new Date().toISOString(), 'userAgent: ' + N.userAgent);
+  L.push(`screen: ${screen.width}x${screen.height} dpr=${window.devicePixelRatio} touch=${N.maxTouchPoints || 0} lang=${N.language}`);
+  L.push(`standalone: navigator.standalone=${N.standalone}, display-mode standalone=${dm}, sw=${!!(N.serviceWorker && N.serviceWorker.controller)}`);
+  L.push('audioContext: ' + (c ? `state=${c.state}, sampleRate=${c.sampleRate}, baseLatency=${c.baseLatency ?? 'n/a'}, outputLatency=${c.outputLatency ?? 'n/a'}` : 'not created'));
+  L.push('audioContext.events: ' + (AE.log.slice(-8).join(' | ') || 'none'));
+  L.push('audioSession.type: ' + (N.audioSession ? N.audioSession.type : 'not available'));
+  L.push('tone: ' + tone(R.tone));
+  const m = R.mic; L.push('mic.permission: ' + (!m ? 'not run' : m.ok === false ? `FAILED ${m.err} (permissions.query=${m.perm})${m.skipped ? ', then skipped' : ''}` : m.skipped ? 'skipped' : m.asking ? 'waiting' : m.ok ? `granted (permissions.query=${m.perm}; ctx ${m.ctxBefore}→${m.ctxAfter}, analyser sr ${m.ctxSr}, session ${m.session}, label "${m.label || ''}")` : `FAILED ${m.err} (permissions.query=${m.perm})`));
+  const st = m && m.st; L.push('mic.settings: ' + (st ? kv({ sampleRate: st.sampleRate, echoCancellation: st.echoCancellation, noiseSuppression: st.noiseSuppression, autoGainControl: st.autoGainControl, channelCount: st.channelCount, latency: st.latency, sampleSize: st.sampleSize }) : 'n/a'));
+  const v = R.voice; L.push('mic.test5s: ' + (!v ? 'not run' : v.skipped ? 'skipped' : v.run ? 'running' : kv({ rmsDb: v.rmsDb, maxDb: v.maxDb, voiced: v.voicedPct + '%', medianHz: v.hz, zeroFrames: v.zeroPct + '%', frames: v.frames })));
+  L.push('toneWithMic: ' + tone(R.duplex));
+  const A = R.auto && !R.auto.run ? R.auto : null;
+  L.push('fetch.sameOrigin audio/test.txt: ' + (A ? fx(A.same) + (A.same.text != null ? ' body="' + A.same.text + '"' : '') : 'pending'));
+  DG_HOSTS.forEach(([h]) => { const x = A && A.hosts[h]; L.push(`fetch.${h}: ` + (!x ? 'pending' : x.ok ? 'cors ok ' + x.ms + 'ms' : `cors BLOCKED (${x.err || 'http ' + x.status}, ${x.ms}ms); reachable no-cors: ${x.reach && x.reach.ok ? 'yes ' + x.reach.ms + 'ms' : 'no' + (x.reach && x.reach.err ? ' (' + x.reach.err + ')' : '')}`)); });
+  L.push('localAudio: ' + (A ? [...LOCAL_AUDIO].map(id => id + '=' + (A.local[id].ok ? 'present' : 'missing' + (A.local[id].status ? ' ' + A.local[id].status : ''))).join(', ') : 'pending'));
+  L.push('decodeAudioData(wav): ' + (A ? A.decode : 'pending'));
+  L.push('mediaRecorder: ' + mr);
+  L.push('indexedDB: ' + (A ? A.idb : 'pending') + '; localStorage: ' + (A ? A.ls : 'pending'));
+  L.push('reciterVoice: ' + (RV.ready && RV.meta ? `ready (${RV.meta.name}، ${RV.meta.label || ''}${RV.meta.captured ? '، captured by mic' : ''}; f0=${Math.round(RV.f0)}Hz; ${(RV.x.length / RV.sr).toFixed(2)}s)` : 'not loaded') + '; guideInstrument=' + S.inst);
+  L.push(`settings: qarar=${S.qarar}Hz tol=${S.tol} drone=${S.dvol} guideLive=${!!S.guideLive} follow=${!!S.follow} micCheck=${S.micCheck ? (S.micCheck.skipped ? 'skipped' : S.micCheck.reliable + '/' + S.micCheck.drop + 'dB') : 'none'} voiceLevel=${S.vrms ? dB(S.vrms) + 'dB' : 'unknown'}`);
+  const q = T.qari; L.push('lastQari: ' + (q ? `${q.key} source=${q.url || 'none'} analysed=${!!q.ref}${q.tries ? ' tries=' + q.tries.map(x => (x.ok ? 'ok ' : 'fail ') + x.u.replace(/^https:\/\/([^/]+).*/, '$1') + (x.err ? '(' + x.err + ')' : '')).join(', ') : ''}` : 'none'));
+  const E = window.__errs || []; L.push('errors (' + E.length + '):' + (E.length ? '' : ' none')); E.slice(-15).forEach(e => L.push('  - ' + e));
+  return L.join('\n');
+}
+function dgCopy() {
+  const txt = diagReport(), ta = $('#dgReport'), msg = $('#dgCopyMsg'); if (ta) ta.value = txt;
+  const ok = () => { if (msg) msg.innerHTML = '<b style="color:var(--lap)">نُسخ التقرير ✓</b> الصقه في رسالتك.'; };
+  const fallback = () => { if (ta) { ta.focus(); ta.select(); try { ta.setSelectionRange(0, txt.length); } catch (e) { } let done = false; try { done = document.execCommand('copy'); } catch (e) { } if (done) return ok(); } if (msg) msg.innerHTML = '<b style="color:var(--ver)">لم يُسمح بالنسخ التلقائي.</b> النص محدَّد في المربع أدناه: المس المربع مطوّلاً واختر «نسخ».'; };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fallback); else fallback(); } catch (e) { fallback(); }
+}
+function dgAct(a) {
+  const k = DG.cur;
+  if (a === 'copy') return dgCopy();
+  if (a === 'again') return openDiag();
+  if (a === 'tone' || a === 'duplex') return dgTone(a);
+  if (a === 'mic') return dgMic();
+  if (a === 'voice') return dgVoice();
+  if (a === 'heard' || a === 'notheard') { if (DG.r[k]) DG.r[k].heard = a === 'heard'; if (k === 'duplex') { stopMic(DG.mic); DG.mic = null; } return dgGo(dgNext(k)); }
+  if (a === 'next') return dgGo(dgNext(k));
+  if (a === 'skip') {
+    DG.r[k] = { ...(DG.r[k] || {}), skipped: true, run: false };
+    if (k === 'mic') ['voice', 'duplex'].forEach(x => { DG.r[x] = { skipped: true }; });
+    if ((k === 'mic' || k === 'duplex') && DG.mic) { stopMic(DG.mic); DG.mic = null; }
+    return dgGo(k === 'mic' ? dgNext('duplex') : dgNext(k));
+  }
+}
+
+/* ================= الورقة السفلية والإعدادات ================= */
+function openSheet(html) { $('#pane').innerHTML = html; $('#sheet').classList.add('on'); $('#pane').scrollTop = 0; }
+function closeSheet() { wuStop(); if (DG.mic) { stopMic(DG.mic); DG.mic = null; } $('#sheet').classList.remove('on'); if (PV.btn || PV.timers.length) { clearPreview(); AE.stopAll(); } }
+function openSettings() {
+  openSheet(`<div class="grab"></div><div class="between"><h2>صوتك والإعدادات</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <div class="card"><b>القرار (نغمة البداية لكل المقامات)</b>
+   <div class="between" style="margin-top:6px"><button class="btn" data-qstep="-50">−¼</button><div style="text-align:center"><div style="font-family:Amiri,serif;font-size:32px" id="qVal">${AR_DIG(Math.round(S.qarar))}</div><div class="small mute">هرتز، ${hzName(S.qarar)}</div></div><button class="btn" data-qstep="50">+¼</button></div>
+   <input type="range" id="qRange" min="${Math.round(1200 * Math.log2(70 / 55))}" max="${Math.round(1200 * Math.log2(440 / 55))}" step="50" value="${Math.round(1200 * Math.log2(S.qarar / 55))}" aria-label="القرار">
+   <div class="row"><button class="btn" data-hear="${S.qarar}">اسمع القرار</button><button class="chip" data-preset="110">رجل منخفض</button><button class="chip" data-preset="147">رجل متوسط</button><button class="chip" data-preset="220">امرأة منخفض</button><button class="chip" data-preset="294">امرأة متوسط</button></div>
+   <p class="small mute">لا تعرف قرارك؟ افتح الدرس الأول «صوتك وقرارك» في الدروس.</p></div>
+  <div class="card"><b>دقة التقييم</b><div class="row" style="margin-top:6px">${[['beg', 'مبتدئ ±٣٥ سنت'], ['mid', 'متوسط ±٢٢'], ['adv', 'متقدم ±١٤']].map(([k, l]) => `<button class="chip ${S.tol === k ? 'on' : ''}" data-tol="${k}">${l}</button>`).join('')}</div>
+   <p class="small mute">والدرجة المميِّزة (لها في مقام آخر بديل على ٥٠ سنتاً أو أقل) سماحيتها أضيق: ±٢٥ أو أقل، ويُشترط أن تكون أقرب إلى الهدف منها إلى البديل. ويُحكم على وسيط ٣٠٠ م ث لا على لحظة واحدة.</p></div>
+  <div class="card"><b>صوت النغمة المرشدة</b><div class="row" style="margin-top:6px">${[['reciter', 'صوت القارئ (حقيقي)'], ['voice', 'صوت بشري مركّب'], ['pure', 'نغمة نقية'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div></div>
+  ${rvCard('s')}
+  <div class="card"><b>مستوى نغمة القرار الثابتة</b><div class="row" style="margin-top:6px">${[['off', 'بلا'], ['low', 'منخفض'], ['mid', 'متوسط'], ['high', 'مرتفع']].map(([k, l]) => `<button class="chip ${S.dvol === k ? 'on' : ''}" data-dvol="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card"><b>فحص جهازي</b><p class="small mute" style="margin:2px 0 6px">إن لم تسمع صوتاً، أو لم يظهر خط صوتك، أو لم يعمل «قلّد القارئ»: افحص جوالك خطوة خطوة وانسخ التقرير.</p><button class="btn pri" data-diag>افتح فحص جهازي</button></div>
+  <div class="card"><b>صوتك وصحته</b><div class="row" style="margin-top:6px"><button class="chip" data-health>التنبيه الصحي</button><button class="chip" data-mcsheet>فحص الميكروفون${S.micCheck && S.micCheck.reliable != null ? (S.micCheck.reliable ? ' ✓' : ': غير موثوق') : ''}</button><button class="chip" data-warm="short">إحماء قصير</button><button class="chip" data-warm="cool">تبريد</button></div>
+   <p class="small mute">زمن التصويت اليوم: ${AR_DIG(Math.round((S.voiced.day === dayKey() ? S.voiced.sec : 0) / 60))} دقيقة، ويُعرض التبريد عند ${AR_DIG(VOICE_LIMIT / 60)} دقيقة.</p></div>
+  <p class="small mute">الإصدار ${VERSION}</p>
+  <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p>${maddNote()}<p class="small">ما لا تقيسه الأداة: أحكام التجويد (الغنة والإخفاء والإدغام والتفخيم والروم والقلقلة ولحن الحروف) تُدرَّس استماعاً وتقليداً بلا درجة، والإشمام إشارة بلا صوت. ولا يُقاس جمال الصوت ولا الرنين ولا المعنى ولا الخشوع، ولا تُعطى درجة شاملة للتلاوة. وتقدير المقام تقدير لا تعرّف يقيني، ودرجات نصف البيمول لا يُدّعى أنها مقيسة من التلاوة.</p></details>
+  <div id="resetBox"><button class="btn ghost" data-reset>مسح تقدّمي</button></div>`);
+}
+function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#qText').textContent = 'القرار ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'; const v = $('#qVal'); if (v) v.textContent = AR_DIG(Math.round(S.qarar)); Store.save(); }
+
+/* ================= التنقّل والأحداث ================= */
+function go(v) { wuStop(); document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
+function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oGuide').checked = !!S.guideLive; $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
+  const d = b.dataset;
+  if (b.closest('#tabs')) return go(d.v);
+  if ('close' in d) return closeSheet();
+  if ('diag' in d) return openDiag();
+  if (d.dg) return dgAct(d.dg);
+  if ('hack' in d) { S.healthAck = true; Store.save(); closeSheet(); const f = HG.after; HG.after = null; if (f) f(); return; }
+  if ('health' in d) return healthCard();
+  if ('mcsheet' in d) { if (!needHealth(() => micCheckSheet())) micCheckSheet(); return; }
+  if ('mcheck' in d) return micCheckRun();
+  if ('mlater' in d) { S.micCheck = { skipped: true, at: Date.now() }; Store.save(); closeSheet(); const f = MC.after; MC.after = null; if (f) f(); return; }
+  if ('mcont' in d) { closeSheet(); const f = MC.after; MC.after = null; if (f) f(); return; }
+  if ('pain' in d) return painStop();
+  if (d.warm) return openWarm(d.warm);
+  if (d.wu) { if (d.wu === 'go') { if (WU.run) wuStop(); else { WU.run = true; clearInterval(WU.h); WU.h = setInterval(wuTick, 1000); } return renderWarm(); } if (d.wu === 'next') return wuNext(); if (d.wu === 'tone') return wuTone(); if (d.wu === 'skip') { wuStop(); WU.kind = null; return closeSheet(); } return; }
+  if ('cough' in d) { (T.pauseWarn || []).pop(); return renderPauses(); }
+  if (d.trainx) { const [id, k] = d.trainx.split(':'); closeSheet(); go('train'); if (T.src === 'qari') setSrc('ex'); return setTrain(id, k); }
+  if (d.open) return openMaqam(d.open);
+  if (d.ping) { AE.init(); AE.ping(+d.ping); if (d.ping2) setTimeout(() => AE.ping(+d.ping2), 1000); return; }
+  if (d.playx) { const [id, k] = d.playx.split(':'); return playPreview(id, k, b); }
+  if (d.train) { closeSheet(); go('train'); return setTrain(d.train, 'scale'); }
+  if (d.lesson) return openLesson(+d.lesson);
+  if ('breathe' in d) return breatheGuide();
+  if (d.lqari) { const [i, k] = d.lqari.split(':').map(Number); const st = lessonList()[i].steps[k]; pending = { i, k }; closeSheet(); go('train'); $('#qReciter').value = st.r || 'husarym'; $('#qSurah').value = st.su || 1; fillAyat(); $('#qAyah').value = st.ay || 1; T.qari = null; setSrc('qari'); return; }
+  if ('rangelive' in d) return rangeLive();
+  if (d.mark) { const [i, k] = d.mark.split(':').map(Number); const l = lessonList()[i]; const key = l.id + ':' + k; S.done[key] = !S.done[key]; Store.save(); renderLessons(); return openLesson(i); }
+  if (d.ltrain) { const [i, k] = d.ltrain.split(':').map(Number); const s = lessonList()[i].steps[k]; pending = { i, k }; closeSheet(); go('train'); return setTrain(s.m, s.ex); }
+  if (d.lquiz) { const [i, k] = d.ltrain ? [] : d.lquiz.split(':').map(Number); const s = lessonList()[i].steps[k]; closeSheet(); go('ear'); Q.type = s.qt || 'maqam'; Q.pool = s.pool || 'main'; Q.lesson = { i, k, need: 4, got: 0, n: 0, focus: lessonList()[i].focus }; return newQ(); }
+  if (d.qt) { Q.type = d.qt; Q.cur = null; return renderQuiz(); }
+  if ('pool' in d) { Q.pool = Q.pool === 'all' ? 'main' : 'all'; Q.cur = null; return renderQuiz(); }
+  if (d.q === 'new') return newQ();
+  if (d.q === 'again') return Q.cur && Q.cur.play();
+  if (d.ans) { if (!Q.cur) return; markDay(); const ok = d.ans === Q.cur.ans; S.quiz.n++; if (ok) S.quiz.r++; if (Q.lesson) { Q.lesson.n++; if (ok) Q.lesson.got++; if (Q.lesson.got >= Q.lesson.need) { const l = lessonList()[Q.lesson.i]; S.done[l.id + ':' + Q.lesson.k] = true; toast('أحسنت! نجحت في اختبار الأذن لدرس ' + l.title); Q.lesson = null; renderLessons(); } } Store.save(); renderQuiz(d.ans); if (!ok) setTimeout(() => Q.cur && Q.cur.play(), 300); return; }
+  if (d.speed) { S.speed = +d.speed; Store.save(); renderAll(); return; }
+  if (d.tonic) return renderUpload(d.tonic);
+  if (b.id === 'bReplay') return replayUpload();
+  if (b.id === 'bHearMe') return replayLive();
+  if ('again' in d) return startLive();
+  if (d.octfix) { setQarar(S.qarar * +d.octfix); toast('القرار الآن ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'); return startLive(); }
+  if (b.id === 'bOver') { stopSession(true); Chart.overview = true; return Chart.draw(); }
+  if (b.id === 'bListen') {
+    if (T.sess && T.sess.mode === 'listen') return stopSession(true);
+    if (T.src !== 'qari' && T.kind === 'qafla' && !T.m.qafla) return toast('لا قفلة منصوصة؛ خذها من القارئ.');
+    if (T.src !== 'qari' && T.kind === 'madd246') return toast('تمرين زمن بلا نموذج مسموع: اضغط «ابدأ» وقل «قَا».');
+    return T.src === 'qari' ? qariListen() : startPlayback('listen');
+  }
+  if (d.src) return setSrc(d.src);
+  if ('qlisten' in d) return qariListen();
+  if (d.qtonic) return setQariTonic(d.qtonic);
+  if ('qcap' in d) return qariCapture();
+  if (b.id === 'bLive') { if (T.sess && T.sess.mode === 'live') return stopSession(); return startLive(); }
+  if (b.id === 'qChip') return openSettings();
+  if (d.qstep) { setQarar(S.qarar * Math.pow(2, +d.qstep / 1200)); const r = $('#qRange'); if (r) r.value = Math.round(1200 * Math.log2(S.qarar / 55)); AE.init(); AE.ping(0, 0.7); return; }
+  if (d.preset) { setQarar(+d.preset); return openSettings(); }
+  if (d.hear) { AE.init(); const bus = AE.bus(); AE.note(+d.hear, AE.ctx.currentTime + 0.02, 1.4, bus); setTimeout(() => AE.kill(bus), 2000); return; }
+  if (d.setq) { setQarar(+d.setq); toast('اعتُمد القرار ' + AR_DIG(Math.round(+d.setq)) + ' هرتز لكل المقامات'); const l = lessonList()[0]; S.done[l.id + ':' + l.steps.findIndex(s => s.a === 'range')] = true; Store.save(); renderAll(); return; }
+  if (d.tol) { S.tol = d.tol; Store.save(); return openSettings(); }
+  if ('rvload' in d) return rvLoad();
+  if ('rvcap' in d) return rvCapture();
+  if ('rvchange' in d) { const c = b.closest('[data-rvcard]'); c.querySelector('.rvPick').hidden = false; return; }
+  if ('rvhear' in d) { AE.init(); return AE.ping(0, 1.6); }
+  if ('rvhide' in d) { S.rvHide = true; Store.save(); return rvUI(); }
+  if ('rvopen' in d) return openSettings();
+  if (d.inst === 'reciter' && !RV.ready) { toast('حمّل صوت القارئ أولاً'); S.inst = 'reciter'; Store.save(); return openSettings(); }
+  if (d.inst) { S.inst = d.inst; Store.save(); AE.init(); AE.ping(0, 1.2); return openSettings(); }
+  if (d.dvol) { S.dvol = d.dvol; Store.save(); AE.init(); AE.droneOn(S.qarar); setTimeout(() => AE.droneOff(), 1500); return openSettings(); }
+  if ('reset' in d) { const b = $('#resetBox'); if (b) b.innerHTML = '<div class="note v small"><b>متأكد؟</b> يُمسح كل تقدّمك في الدروس ونتائجك، ولا يمكن استرجاعه.<div class="row" style="margin-top:6px"><button class="btn voice" data-resetyes>نعم، امسح</button><button class="btn" data-resetno>إلغاء</button></div></div>'; return; }
+  if ('resetno' in d) { const b = $('#resetBox'); if (b) b.innerHTML = '<button class="btn ghost" data-reset>مسح تقدّمي</button>'; return; }
+  if ('resetyes' in d) { S.done = {}; S.best = {}; S.quiz = { r: 0, n: 0 }; Store.save(); renderAll(); closeSheet(); return toast('مُسح التقدّم'); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'qRange') setQarar(55 * Math.pow(2, +e.target.value / 1200)); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'tMaqam') return setTrain(t.value);
+  if (t.id === 'qSurah') { fillAyat(); return loadAyah(); }
+  if (t.id === 'qAyah' || t.id === 'qReciter') return loadAyah();
+  if (t.id === 'tEx') return setTrain(null, t.value);
+  if (t.id === 'rvSu') { const su = QURAN.find(q => q.n === +t.value) || QURAN[0]; $('#rvAy').innerHTML = Array.from({ length: su.count }, (_, i) => `<option value="${i + 1}">الآية ${AR_DIG(i + 1)}</option>`).join(''); return; }
+  if (t.id === 'oFollow') { S.follow = t.checked; Store.save(); return; }
+  if (t.id === 'oGuide') { S.guideLive = t.checked; Store.save(); return; }
+  if (t.id === 'fUp' && t.files[0]) { closeSheet(); analyseFile(t.files[0]); t.value = ''; return; }
+  if (t.id === 'fRange' && t.files[0]) { analyseFile(t.files[0], 'range'); t.value = ''; return; }
+});
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+// ٦٫٣: استئناف الصوت مع كل لمسة، وعند العودة إلى الصفحة (لا بعد «ألم/بحة»)
+['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('[data-pain]')) return; AE.wake(); }, true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) AE.silOff(); else AE.wake(); });
+addEventListener('pageshow', () => AE.wake()); addEventListener('focus', () => AE.wake());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+/* ================= البدء ================= */
+$('#tMaqam').innerHTML = D.families.map(f => `<optgroup label="${esc(f.name)}">${D.maqamat.filter(m => m.fam === f.id).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+$('#tEx').innerHTML = EX.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+$('#qReciter').innerHTML = RECITERS.map(r => `<option value="${r.id}">${esc(rcLabel(r))}</option>`).join(''); $('#qSurah').innerHTML = QURAN.map(q => `<option value="${q.n}">${esc(q.name)}</option>`).join(''); fillAyat(); T.src = 'ex';
+Store.load(); T.m = D.maqamat[0]; Chart.init(); renderAll(); setTrain(D.maqamat[0].id, 'scale');
+const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].includes(start) ? start : 'lessons');
+badges(); Store.remote(); RV.init();
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN }; }
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !sessionStorage.getItem('swr')) { sessionStorage.setItem('swr', '1'); location.reload(); } });
+}
+}
