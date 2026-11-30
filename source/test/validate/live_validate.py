@@ -33,20 +33,21 @@ def score(fr, ref):
     rt, rc = ref; idx = np.clip(np.round((t - rt[0]) / 0.02).astype(int), 0, len(rt) - 1); r = rc[idx]
     m = t > LEAD + 0.05; c = c[m]; r = r[m]; av = ~np.isnan(c); rv = ~np.isnan(r); both = av & rv; e = np.abs(c[both] - r[both])
     return dict(rec=both.sum() / max(1, rv.sum()), prec=both.sum() / max(1, av.sum()), mae=float(np.median(e)) if len(e) else np.nan, gross=float(np.mean(e > 100)) if len(e) else np.nan, n=int(rv.sum()))
+VS = ['old', 'new', 'newlow'] + (['new+yinfft', 'newlow+yinfft', 'new+yin', 'newlow+yin'] if '--ess' in sys.argv else [])
 def main():
     conds = ['clean', '-45_30', '-45_20', '-45_10', '-30_10']; jobs = []; refs = {}
     for r, k in ITEMS:
         p = '%s/%s/%s.mp3' % (AUD, r, k)
         for cd in conds:
             f, z = make(p, cd); refs['%s/%s/%s' % (r, k, cd)] = z
-            for v in ['old', 'new', 'newlow']: jobs.append(dict(id='%s/%s/%s/%s' % (r, k, cd, v), f32=f, sr=48000, variant=v))
+            for v in VS: jobs.append(dict(id='%s/%s/%s/%s' % (r, k, cd, v), f32=f, sr=48000, variant=v))
     # صوت رجل منخفض (~١١٥ هرتز): خفض الطبقة بإعادة التعيين (يتغيّر الإيقاع أيضاً، ولا يضرّ القياس)
     lowf = {'basit': 0.62, 'minshawi': 0.55, 'husarym': 0.63}
     for r, k in ITEMS[::2]:
         p = '%s/%s/%s.mp3' % (AUD, r, k)
         for cd in ['clean', '-45_20']:
             f, z = make(p, cd, lowf[r]); refs['%s/%s/low%s' % (r, k, cd)] = z
-            for v in ['old', 'new', 'newlow']: jobs.append(dict(id='%s/%s/low%s/%s' % (r, k, cd, v), f32=f, sr=48000, variant=v))
+            for v in VS: jobs.append(dict(id='%s/%s/low%s/%s' % (r, k, cd, v), f32=f, sr=48000, variant=v))
     jf = os.path.join(CACHE, 'live_jobs.json'); of = os.path.join(CACHE, 'live_out.json'); json.dump(jobs, open(jf, 'w'))
     subprocess.run(['node', os.path.join(HERE, 'live_sim.js'), jf, of], check=True)
     out = {o['id']: o for o in json.load(open(of))}; agg = {}
@@ -58,14 +59,16 @@ def main():
     print('low-voice variants: median f0 %.0f Hz (range %.0f–%.0f)' % (np.median(lowmed), min(lowmed), max(lowmed)))
     print('| condition | chain | voiced recall | voiced prec. | median |err| ¢ | >100¢ frames | AGC gain | est. SNR dB |'); print('|---|---|---|---|---|---|---|---|')
     names = {'clean': 'clean, −20 dBFS', '-45_30': '−45 dBFS, noise −30 dB', '-45_20': '−45 dBFS, noise −20 dB', '-45_10': '−45 dBFS, noise −10 dB', '-30_10': '−30 dBFS, noise −10 dB', 'lowclean': 'low voice ~115 Hz, clean', 'low-45_20': 'low voice, −45 dBFS, noise −20 dB'}
-    chain = {'old': 'v6.6 (raw)', 'new': 'v6.7 normal', 'newlow': 'v6.7 «ميكروفون ضعيف»'}
+    chain = {'old': 'v6.6 (raw)', 'new': 'v6.7 normal', 'newlow': 'v6.7 «ميكروفون ضعيف»', 'new+yinfft': 'normal, Essentia PitchYinFFT', 'newlow+yinfft': '«ميكروفون ضعيف», Essentia PitchYinFFT', 'new+yin': 'normal, Essentia PitchYin', 'newlow+yin': '«ميكروفون ضعيف», Essentia PitchYin'}
     res = {}
     for (cd, v), L in agg.items():
         w = np.array([s['n'] for s in L], float); f = lambda k: np.nansum([s[k] * s['n'] for s in L]) / w[~np.isnan([s[k] for s in L])].sum()
         snr = [s['snr'] for s in L if s['snr'] is not None]
         res[(cd, v)] = (f('rec'), f('prec'), f('mae'), f('gross'), np.median([s['gain'] for s in L]), np.median(snr) if snr else None)
     for cd in ['clean', '-45_30', '-45_20', '-45_10', '-30_10', 'lowclean', 'low-45_20']:
-        for v in ['old', 'new', 'newlow']:
-            a = res[(cd, v)]; print('| %s | %s | %.0f%% | %.0f%% | %.1f | %.1f%% | %s | %s |' % (names[cd], chain[v], a[0] * 100, a[1] * 100, a[2], a[3] * 100, '%.1f×' % a[4] if v == 'newlow' else '–', '%.0f' % a[5] if a[5] is not None and v != 'old' else '–'))
-    json.dump({'%s|%s' % k: v for k, v in res.items()}, open(os.path.join(HERE, 'live_results.json'), 'w'), indent=1, default=float)
+        for v in VS:
+            a = res[(cd, v)]; print('| %s | %s | %.0f%% | %.0f%% | %.1f | %.1f%% | %s | %s |' % (names[cd], chain[v], a[0] * 100, a[1] * 100, a[2], a[3] * 100, '%.1f×' % a[4] if v.startswith('newlow') else '–', '%.0f' % a[5] if a[5] is not None and v != 'old' else '–'))
+    json.dump({'%s|%s' % k: v for k, v in res.items()}, open(os.path.join(HERE, 'live_results%s.json' % ('_ess' if '--ess' in sys.argv else '')), 'w'), indent=1, default=float)
+    tf = of + '.time.json'
+    if os.path.exists(tf): print('\nper-frame pitch estimator time (node, ms): ' + json.dumps(json.load(open(tf))))
 main()

@@ -176,6 +176,7 @@ def metrics(a, rt, rc, segs=None):
         pa = ct['peak']['c'] + a['tonicAbs']
         if best: M['peak_dc'] = float(pa - best[1]); M['peak_dt'] = float(ct['peak']['t'] - best[0])
     rf = ref_final(ts, rc, RMS.get(id(rc))); M['ref_final'] = rf; M['app_tonic'] = a['tonicAbs']
+    if a.get('fail'): M['fail'] = a['fail']; return M
     M['tonic_err'] = float(a['tonicAbs'] - rf) if rf is not None else None
     # موضع قفلة القارئ المرجعية على اللوحة (بالسنت من خط القرار): يجب أن تكون ≈ ٠
     if ct and rf is not None:
@@ -231,7 +232,7 @@ def main(variants=('baseline', 'new'), quick=False):
         rt, rc = ref_track(p); refs[k] = (rt, rc)
         sj = '%s/%s/segments_%s.json' % (AUD, r, s); segs = None
         if os.path.exists(sj): segs = json.load(open(sj)).get('%s%03d' % (s, a))
-        for v in variants: res[v][k] = metrics(out[v][k], rt, rc, segs); res[v][k]['conf'] = out[v][k].get('conf'); res[v][k]['app_maqam'] = out[v][k].get('maqam'); res[v][k]['guess'] = out[v][k].get('guess')
+        for v in variants: res[v][k] = metrics(out[v][k], rt, rc, segs); res[v][k]['conf'] = out[v][k].get('conf'); res[v][k]['app_maqam'] = out[v][k].get('maqam'); res[v][k]['guess'] = out[v][k].get('guess'); res[v][k]['ms'] = out[v][k].get('ms'); res[v][k]['essMs'] = out[v][k].get('essMs'); res[v][k]['dur'] = out[v][k].get('dur')
     # مقامات: لكل آية (بقفلتها المرجعية) ولكل قارئ/سورة (قرار = أكثر القفلات تكراراً)
     mq = {}
     for r in RECS:
@@ -271,15 +272,16 @@ def report(res, mq, variants):
             agg = lambda key, f=np.median: f([res[v][k][key] for k in ks if res[v][k].get(key) is not None]) if ks else None
             print('| **%s (median)** | ' % r + ' | '.join(fmt(agg(c[0]) if c[0] not in ('tonic_err', 'final_on_line', 'peak_dc', 'peak_dt', 'qafla_ref_dev', 'qafla_line', 'interval_err') else agg(c[0], lambda z: np.median(np.abs(z))), c[2], c[3]) for c in cols) + ' | |')
     print('\n### pooled (all %d ayat)' % len(res[variants[0]]))
-    print('| variant | voiced recall | voiced prec. | median |err| ¢ | >100¢ frames | octave-err frames | arrows confirmed | ref moves found | peak off >100¢ (ayat) | reciter final off qarar line >50¢ (ayat) | median |final on line| ¢ | low-conf ayat |')
-    print('|---|---|---|---|---|---|---|---|---|---|---|---|')
+    print('| variant | voiced recall | voiced prec. | median |err| ¢ | >100¢ frames | octave-err frames | arrows confirmed | ref moves found | peak off >100¢ (ayat) | reciter final off qarar line >50¢ (ayat) | median |final on line| ¢ | low-conf ayat | node ms/ayah (median) |')
+    print('|---|---|---|---|---|---|---|---|---|---|---|---|---|')
     for v in variants:
         R_ = list(res[v].values()); W = [m['n'] for m in R_]
         wm = lambda key: np.average([m[key] for m in R_ if m.get(key) is not None], weights=[m['n'] for m in R_ if m.get(key) is not None])
         fo = [abs(m['final_on_line']) for m in R_ if m.get('final_on_line') is not None]
-        print('| %s | %s | %s | %s | %s | %s | %s | %s | %d/%d | %d/%d | %.0f | %d |' % (v, fmt(wm('vrecall'), 0, True), fmt(wm('vprec'), 0, True), fmt(wm('mae'), 1), fmt(wm('gross'), 2, True), fmt(wm('octave'), 2, True),
+        ms = [m['ms'] for m in R_ if m.get('ms') is not None]
+        print('| %s | %s | %s | %s | %s | %s | %s | %s | %d/%d | %d/%d | %.0f | %d | %s |' % (v, fmt(wm('vrecall'), 0, True), fmt(wm('vprec'), 0, True), fmt(wm('mae'), 1), fmt(wm('gross'), 2, True), fmt(wm('octave'), 2, True),
               fmt(wm('arrow_prec'), 0, True), fmt(wm('arrow_rec'), 0, True), sum(1 for m in R_ if m.get('peak_dc') is not None and abs(m['peak_dc']) > 100), len(R_),
-              sum(1 for x in fo if x > 50), len(R_), np.median(fo), sum(1 for m in R_ if m.get('conf') and m['conf'].get('low'))))
+              sum(1 for x in fo if x > 50), len(R_), np.median(fo), sum(1 for m in R_ if m.get('conf') and m['conf'].get('low')), ('%.0f' % np.median(ms)) if ms else '–'))
     print('\n### maqam fit')
     print('| key | tonic (Hz) | best family (maqam, score) | runner-up | margin | mass on degrees ±35¢ |'); print('|---|---|---|---|---|---|')
     for k, M in mq.items():

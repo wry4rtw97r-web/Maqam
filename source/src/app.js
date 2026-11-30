@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٦٫٨ — ٣٠ نوفمبر';
+const D = window.MAQAM_DATA; const VERSION = '٦٫٩ — ٣٠ نوفمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -11,7 +11,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= الحالة والحفظ ================= */
 const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'voice', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
-  healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, vrms: 0, lv: 0 };
+  healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, vrms: 0, lv: 0, engine: 'basic' };
 const TOL = { beg: 35, mid: 22, adv: 14 };
 const Store = {
   ref: null, busy: false, t: 0,
@@ -1278,11 +1278,51 @@ async function loadAyah() {
   const sr = buf.sampleRate, fac = Math.max(1, Math.round(sr / 16000)); let mono = buf.getChannelData(0);
   if (buf.numberOfChannels > 1) { const b2 = buf.getChannelData(1), mx = new Float32Array(buf.length); for (let i = 0; i < mx.length; i++) mx[i] = (mono[i] + b2[i]) / 2; mono = mx; }
   // ٦٫٤: تحليل الطبقة يُحفظ لكل قارئ وآية (لا يُعاد في المرة التالية)
-  const ck = 'tr2:' + key + ':' + F.url; let tr = CT.mem.get(ck) || trUnpack(await KV.get(ck).catch(() => null));
-  if (!tr) { tr = await Pitch.track(Pitch.decimate(mono, fac), sr / fac, p => { const b = $('#anBar'); if (b) b.style.width = Math.round(p * 100) + '%'; }); KV.set(ck, trPack(tr, sr / fac)).catch(() => { }); }
+  // ٦٫٩: بمحرّك «إسنشيا» مفتاح مستقل (tr2e:)؛ وإن فشل يُستعمل مسار YIN ولا يُحفظ تحت مفتاح إسنشيا
+  const useE = S.engine === 'ess', ckY = 'tr2:' + key + ':' + F.url; let ck = useE ? 'tr2e:' + key + ':' + F.url : ckY;
+  let tr = CT.mem.get(ck) || trUnpack(await KV.get(ck).catch(() => null));
+  if (!tr) {
+    const x = Pitch.decimate(mono, fac), bar = p => { const b = $('#anBar'); if (b) b.style.width = Math.round(p * 100) + '%'; };
+    let trY = CT.mem.get(ckY) || trUnpack(await KV.get(ckY).catch(() => null));
+    // إسنشيا يُطلب بعد YIN (يحتاج مسار YIN للدمج، ولا يتنافسان على معالج الجوال)
+    if (!trY) { trY = await Pitch.track(x, sr / fac, useE ? p => bar(p * 0.4) : bar); KV.set(ckY, trPack(trY, sr / fac)).catch(() => { }); CT.mem.set(ckY, trY); }
+    tr = trY;
+    if (useE) { if (T.qari.key !== key) return; CT.state('أحلّل بمحرّك «إسنشيا»…', ''); bar(0.45); const te = await essTrack(x, sr / fac, trY); if (te) { tr = te; KV.set(ck, trPack(tr, sr / fac)).catch(() => { }); } else ck = ckY; bar(1); }
+  }
   CT.mem.set(ck, tr); if (T.qari.key !== key) return;
   T.qari.buf = buf; T.qari.rawRef = tr.map(p => ({ t: p.t, c: p.r ? 1200 * Math.log2(p.r / 55) : null })); T.qari.rawRef.win = 512 / (sr / fac); T.qari.rawRef.tonicHz = 55; useVo(tr, buf.duration);
 }
+/* ================= ٦٫٩: محرّك «إسنشيا» الاختياري (Essentia.js، MTG جامعة بومبيو فابرا، AGPL-3.0) =================
+ * لا يُحمَّل عند فتح التطبيق: يُنشأ العامل ess-worker.js عند أول تحليل لتلاوة قارئ وخيار «محرّك التحليل» على «إسنشيا».
+ * على ٣٣ آية حقيقية (test/validate/REPORT.md، القسم E) لم يتفوّق إسنشيا وحده على YIN (أخطاء أوكتاف أكثر)، فالمستعمل مزيج:
+ * YIN يقرّر التصويت والأوكتاف، وتُؤخذ طبقة PredominantPitchMelodia حيث تتّفق معه (±٤٠ سنتاً). وعند أي فشل: YIN وحده، وتنبيه مرة واحدة */
+const ESS = { st: 'idle', version: '', loadMs: null, err: '', used: 0, lastMs: null, engine: '', warned: false, w: null, seq: 0, wait: new Map() };
+function essCall(msg, ms) {
+  if (!ESS.w) {
+    if (!window.Worker) return Promise.reject(new Error('no Worker'));
+    ESS.w = new Worker('ess-worker.js');
+    ESS.w.onmessage = ev => { const d = ev.data || {}, h = ESS.wait.get(d.id); if (h) { ESS.wait.delete(d.id); clearTimeout(h.to); d.ok ? h.ok(d) : h.no(new Error(d.err || 'essentia')); } };
+    ESS.w.onerror = ev => { ev.preventDefault && ev.preventDefault(); const e = new Error('worker ' + (ev.message || 'error')); for (const h of ESS.wait.values()) { clearTimeout(h.to); h.no(e); } ESS.wait.clear(); try { ESS.w.terminate(); } catch (x) { } ESS.w = null; };
+  }
+  const id = ++ESS.seq;
+  return new Promise((ok, no) => { const to = setTimeout(() => { ESS.wait.delete(id); no(new Error('timeout')); }, ms); ESS.wait.set(id, { ok, no, to }); ESS.w.postMessage({ ...msg, id, base: 'vendor/essentia/' }); });
+}
+// x: عيّنات ١٦ ك هرتز، trY: مسار YIN للعيّنات نفسها ⇒ المسار المدموج، أو null عند الفشل (فيبقى YIN)
+async function essTrack(x, sr, trY) {
+  const t0 = performance.now(); if (ESS.st !== 'ready') ESS.st = 'loading';
+  try {
+    const d = await essCall({ cmd: 'pitch', x, sr, algo: 'melodia', o: { br: 5 } }, ESS.st === 'ready' ? 30000 : 60000);
+    ESS.st = 'ready'; ESS.version = d.version; if (ESS.loadMs == null) ESS.loadMs = d.loadMs; ESS.lastMs = Math.round(performance.now() - t0); ESS.used++;
+    const tr = Ess.blend(trY, Ess.toTrack(x, sr, { f: d.f, algo: d.algo || 'melodia' }), 40); ESS.engine = tr.engine; return tr;
+  } catch (e) {
+    ESS.st = 'failed'; ESS.err = (e && e.message) || 'error'; ESS.engine = 'yin (fallback)'; logErr('essentia', e);
+    if (ESS.w) { try { ESS.w.terminate(); } catch (x) { } ESS.w = null; }
+    if (!ESS.warned) { ESS.warned = true; toast('تعذّر تشغيل محرّك «إسنشيا»، فاستُعمل المحرّك الأساسي.', 4200); }
+    return null;
+  }
+}
+const ESS_CREDIT = 'يستخدم مكتبة إسنشيا لتحليل الصوت — رخصة AGPL-3.0، مجموعة تقنيات الموسيقى، جامعة بومبيو فابرا';
+const essLine = () => 'essentia: ' + (ESS.st === 'idle' ? 'not loaded' : ESS.st === 'loading' ? 'loading' : ESS.st === 'ready' ? `loaded (${ESS.version}, load ${ESS.loadMs} ms, engine used ${ESS.engine}, analyses ${ESS.used}, last ${ESS.lastMs} ms)` : `failed (${ESS.err}); engine used yin`) + '; setting=' + (S.engine === 'ess' ? 'essentia' : 'basic');
 // تحليل التلاوة عبر الميكروفون حين لا يسمح المصدر بقراءة الملف
 async function qariCapture() {
   if (needHealth(qariCapture)) return;
@@ -1992,6 +2032,7 @@ function diagReport() {
   L.push('decodeAudioData(wav): ' + (A ? A.decode : 'pending'));
   L.push('mediaRecorder: ' + mr);
   L.push('indexedDB: ' + (A ? A.idb : 'pending') + '; localStorage: ' + (A ? A.ls : 'pending'));
+  L.push(essLine());
   L.push('reciterVoice: ' + (RV.ready && RV.meta ? `ready (${RV.meta.name}، ${RV.meta.label || ''}${RV.meta.captured ? '، captured by mic' : ''}; f0=${Math.round(RV.f0)}Hz; ${(RV.x.length / RV.sr).toFixed(2)}s)` : 'not loaded') + '; guideInstrument=' + S.inst);
   L.push(`settings: qarar=${S.qarar}Hz tol=${S.tol} drone=${S.dvol} guideLive=${!!S.guideLive} follow=${!!S.follow} micCheck=${S.micCheck ? (S.micCheck.skipped ? 'skipped' : S.micCheck.reliable + '/' + S.micCheck.drop + 'dB') : 'none'} voiceLevel=${S.vrms ? dB(S.vrms) + 'dB' : 'unknown'}`);
   const q = T.qari; L.push('lastQari: ' + (q ? `${q.key} source=${q.url || 'none'} analysed=${!!q.ref}${q.tries ? ' tries=' + q.tries.map(x => (x.ok ? 'ok ' : 'fail ') + x.u.replace(/^https:\/\/([^/]+).*/, '$1') + (x.err ? '(' + x.err + ')' : '')).join(', ') : ''}` : 'none'));
@@ -2051,6 +2092,7 @@ function openSettings() {
   <div class="card"><b>صوتك وصحته</b><div class="row" style="margin-top:6px"><button class="chip" data-health>التنبيه الصحي</button><button class="chip" data-mcsheet>فحص الميكروفون${S.micCheck && S.micCheck.reliable != null ? (S.micCheck.reliable ? ' ✓' : ': غير موثوق') : ''}</button><button class="chip" data-warm="short">إحماء قصير</button><button class="chip" data-warm="cool">تبريد</button></div>
    <p class="small mute">زمن التصويت اليوم: ${AR_DIG(Math.round((S.voiced.day === dayKey() ? S.voiced.sec : 0) / 60))} دقيقة، ويُعرض التبريد عند ${AR_DIG(VOICE_LIMIT / 60)} دقيقة.</p></div>
   <p class="small mute">الإصدار ${VERSION}</p>
+  <p class="small mute" id="essCredit">${ESS_CREDIT}</p>
   <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p>${maddNote()}<p class="small">ما لا تقيسه الأداة: أحكام التجويد (الغنة والإخفاء والإدغام والتفخيم والروم والقلقلة ولحن الحروف) تُدرَّس استماعاً وتقليداً بلا درجة، والإشمام إشارة بلا صوت. ولا يُقاس جمال الصوت ولا الرنين ولا المعنى ولا الخشوع، ولا تُعطى درجة شاملة للتلاوة. وتقدير المقام تقدير لا تعرّف يقيني، ودرجات نصف البيمول لا يُدّعى أنها مقيسة من التلاوة.</p></details>
   <div id="resetBox"><button class="btn ghost" data-reset>مسح تقدّمي</button></div>`);
 }
@@ -2058,7 +2100,7 @@ function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#
 
 /* ================= التنقّل والأحداث ================= */
 function go(v) { wuStop(); document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
-function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#oSide').checked = !!S.sideDeg; $('#oLowMic').checked = !!S.lowMic; lowMicTip(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
+function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#oSide').checked = !!S.sideDeg; $('#oLowMic').checked = !!S.lowMic; lowMicTip(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); $('#engines').innerHTML = [['basic', 'الأساسي'], ['ess', 'إسنشيا (أدق، أبطأ)']].map(([v, l]) => `<button class="chip ${(S.engine || 'basic') === v ? 'on' : ''}" data-engine="${v}" aria-pressed="${(S.engine || 'basic') === v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
@@ -2096,6 +2138,7 @@ document.addEventListener('click', e => {
   if (d.q === 'again') return Q.cur && Q.cur.play();
   if (d.ans) { if (!Q.cur) return; markDay(); const ok = d.ans === Q.cur.ans; S.quiz.n++; if (ok) S.quiz.r++; if (Q.lesson) { Q.lesson.n++; if (ok) Q.lesson.got++; if (Q.lesson.got >= Q.lesson.need) { const l = lessonList()[Q.lesson.i]; S.done[l.id + ':' + Q.lesson.k] = true; toast('أحسنت! نجحت في اختبار الأذن لدرس ' + l.title); Q.lesson = null; renderLessons(); } } Store.save(); renderQuiz(d.ans); if (!ok) setTimeout(() => Q.cur && Q.cur.play(), 300); return; }
   if (d.speed) { S.speed = +d.speed; Store.save(); renderAll(); return; }
+  if (d.engine) { if ((S.engine || 'basic') === d.engine) return; S.engine = d.engine; ESS.warned = false; Store.save(); renderAll(); toast(d.engine === 'ess' ? 'محرّك «إسنشيا»: يُحمَّل عند تحليل تلاوة القارئ' : 'عاد التحليل إلى المحرّك الأساسي'); if (T.src === 'qari' && T.qari && T.qari.buf) loadAyah(); return; }
   if (d.tonic) return renderUpload(d.tonic);
   if (b.id === 'bReplay') return replayUpload();
   if (b.id === 'bHearMe') return replayLive();
@@ -2171,7 +2214,7 @@ const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].incl
 badges(); Store.remote(); RV.init();
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { CT, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });

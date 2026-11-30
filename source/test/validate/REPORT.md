@@ -264,3 +264,125 @@ low-voice variants: median f0 104 Hz (range 83–210)
 - The reference is a second tracker, not human annotation. Disagreements were checked with the spectrum in the important cases (basit 001002: real energy at 150 Hz, so the reference is right and v6.6 was right while the first draft of v6.7 was wrong. Fixed with the 0.10 threshold).
 - The ayah's «القفلة» is not necessarily the maqam's qarar. That is why the toggle button stays, and why the maqam suggestion is cautious.
 - The weak-microphone results are a simulation on additive noise. Real room reverb and the iPhone mic's frequency response were not modelled.
+
+## E. Essentia.js (v6.9) — tested, kept optional; YIN stays the default
+
+Library: Essentia.js / Essentia **2.1-beta6-dev** (MTG, Universitat Pompeu Fabra; **AGPL-3.0**), the prebuilt WebAssembly build from `MTG/essentia.js` master 819c00e
+(`examples/starter-code/autotagging/lib/essentia-wasm.module.js`; the repo has no committed `dist/`, and npm/jsDelivr are not reachable from here).
+The embedded base64 binary was moved out to `vendor/essentia/essentia-wasm.wasm` (byte-identical; the glue is marked as modified). Sizes:
+`essentia-wasm.wasm` 1,817,958 B (gzip 537,553), glue `essentia-wasm.web.js` 139,309 B (gzip 35,221), our `ess-worker.js` 6.6 KB. The upstream single file was 2,562,667 B (gzip 792,662).
+How to reproduce: `python3 test/validate/validate.py new ess-melodia ess-pyin ess-melodia:blend=40,br=5` (`app_track.js` loads the same vendor files in node through `vm`; `src/ess.js` is shared with the app) and `python3 test/validate/live_validate.py --ess`.
+Per-ayah numbers: `results_essentia.json`.
+
+### E-1. Reciter analysis (same 33 ayat, same independent reference)
+Variants: **new** = the app's YIN path (v6.9: one small contour change, see below). **ess-melodia** = PredominantPitchMelodia alone (16 kHz, frame 2048, hop 20 ms, 60–1000 Hz;
+EqualLoudness is skipped because Essentia only accepts 8/32/44.1/48 kHz there). **ess-pyin** = PitchYinProbabilistic alone (frame 1024). **ess-melodia:blend=40,br=5** = what the app's
+«إسنشيا» option runs: YIN decides voicing and octave, and the Melodia pitch (5¢ bins) replaces the YIN value where both agree within ±40¢.
+
+| variant | voiced recall | voiced prec. | median |err| ¢ | >100¢ frames | octave-err frames | arrows confirmed | ref moves found | peak off >100¢ (ayat) | reciter final off qarar line >50¢ (ayat) | median |final on line| ¢ | low-conf ayat | node ms/ayah (median) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| new | 94% | 93% | 5.1 | 0.94% | 0.36% | 98% | 93% | 0/33 | 2/33 | 4 | 3 | 67 |
+| ess-melodia | 89% | 85% | 35.9 | 6.96% | 4.28% | 93% | 84% | 7/33 | 5/33 | 6 | 2 | 383 |
+| ess-pyin | 74% | 84% | 393.3 | 35.28% | 17.38% | 82% | 70% | 11/33 | 3/33 | 6 | 0 | 255 |
+| ess-melodia:blend=40,br=5 | 94% | 93% | 4.5 | 0.96% | 0.36% | 98% | 92% | 0/33 | 2/33 | 2 | 3 | 791 |
+
+Per reciter (median of ayat): voiced recall / precision / median |err| ¢ / p90 |err| ¢ / >100¢ / octave err
+
+| variant | basit | minshawi | husarym |
+|---|---|---|---|
+| new | 92% / 94% / 3.6 / 18 / 0.3% / 0.00% | 95% / 94% / 4.7 / 23 / 0.6% / 0.00% | 97% / 94% / 9.5 / 33 / 0.5% / 0.00% |
+| ess-melodia | 91% / 90% / 4.4 / 18 / 0.0% / 0.00% | 91% / 82% / 5.9 / 25 / 3.2% / 0.89% | 100% / 84% / 4.9 / 20 / 0.0% / 0.00% |
+| ess-pyin | 81% / 89% / 15.9 / 41 / 3.1% / 0.00% | 90% / 90% / 22.3 / 344 / 15.0% / 1.28% | 61% / 94% / 136.4 / 1428 / 51.0% / 21.66% |
+| ess-melodia:blend=40,br=5 | 92% / 94% / 3.4 / 18 / 0.3% / 0.00% | 95% / 94% / 5.1 / 19 / 0.7% / 0.00% | 97% / 94% / 4.3 / 21 / 0.5% / 0.00% |
+
+Note: the pooled «median |err|» is the frame-weighted mean of per-ayah medians, so one bad ayah (husarym 088020: Melodia 1573¢, pYIN similar) dominates it for the stand-alone variants.
+
+Reading:
+- **pYIN in this WASM build is not usable**: octave/fifth errors on 17% of frames, 35% of frames >100¢ off; on clean synthetic tones it also returned 2–4% sharp values and octave jumps
+  (e.g. 150 Hz → 303 Hz, 300 Hz → 120 Hz at 16 kHz). Not adopted.
+- **Melodia alone** is very precise inside notes (Husary Fatiha median |err| 9.5¢ → 4.9¢, the 32-vs-50 ms window disagreement noted in A) but has **12× more octave-error frames**
+  (4.28% vs 0.36%), lower voiced precision (85% vs 93%; it keeps reverb tails) and the «أعلى نغمة» wrong in 7/33 ayat (YIN: 0/33). Not adopted alone.
+- **Blend (the «إسنشيا» option)**: same voicing, octave and gross-error rates as YIN (by construction), median |err| 5.1 → 4.5¢, Husary p90 33 → 21¢,
+  the drawn line at the reciter's final note 4 → 2¢ (median |final on line|), arrows 98% / ref moves 93% → 92%. A real but small gain, only in fine pitch.
+- **Decision: YIN stays the default.** Essentia is not *clearly* better: it does not reduce any gross, octave, arrow or peak error, and it adds a 1.95 MB download.
+  It is offered as «خيارات ← محرّك التحليل: الأساسي / إسنشيا (أدق، أبطأ)», with a one-line note that it is a little more precise in fine pitch only.
+
+Speed, desktop Chromium (Playwright, headless, the real MP3s decoded by the browser, Web Worker; `essTrack` timed around the worker round trip and the blend):
+
+| | median per ayah (9.6 s of audio) | max (minshawi 001007, 34.8 s) | per second of audio |
+|---|---|---|---|
+| YIN (`Pitch.track`, main thread) | 51 ms | 257 ms | ≈ 5 ms |
+| Essentia Melodia + blend (worker), *in addition* to YIN | 239 ms | 711 ms | ≈ 22 ms |
+| first use: worker start + wasm compile + init | 61–80 ms (localhost; the 0.57 MB gzip download comes on top, once) | | |
+
+Within the budget (≤ 1.5 s per ayah on desktop; ≈ 1–3 s on a phone at 3–4× slower). The worker keeps the page responsive; results are cached per ayah (`tr2e:` key in IndexedDB).
+
+### E-2. Live microphone (weak-mic simulation, 15 ayat × conditions as in B): Essentia per frame instead of the JS YIN, rest of the chain unchanged
+low-voice variants: median f0 104 Hz (range 83–210)
+| condition | chain | voiced recall | voiced prec. | median |err| ¢ | >100¢ frames | AGC gain | est. SNR dB |
+|---|---|---|---|---|---|---|---|
+| clean, −20 dBFS | v6.6 (raw) | 63% | 95% | 10.6 | 3.8% | – | – |
+| clean, −20 dBFS | v6.7 normal | 90% | 96% | 9.8 | 4.4% | – | 78 |
+| clean, −20 dBFS | v6.7 «ميكروفون ضعيف» | 86% | 95% | 8.3 | 2.6% | 1.0× | 77 |
+| clean, −20 dBFS | normal, Essentia PitchYinFFT | 91% | 95% | 9.0 | 6.1% | – | 78 |
+| clean, −20 dBFS | «ميكروفون ضعيف», Essentia PitchYinFFT | 92% | 92% | 9.6 | 6.1% | 1.0× | 79 |
+| clean, −20 dBFS | normal, Essentia PitchYin | 96% | 91% | 76.7 | 10.8% | – | 78 |
+| clean, −20 dBFS | «ميكروفون ضعيف», Essentia PitchYin | 95% | 87% | 77.6 | 12.3% | 1.0× | 77 |
+| −45 dBFS, noise −30 dB | v6.6 (raw) | 24% | 95% | 13.5 | 6.4% | – | – |
+| −45 dBFS, noise −30 dB | v6.7 normal | 52% | 98% | 10.4 | 3.1% | – | 38 |
+| −45 dBFS, noise −30 dB | v6.7 «ميكروفون ضعيف» | 85% | 98% | 8.3 | 2.9% | 11.6× | 55 |
+| −45 dBFS, noise −30 dB | normal, Essentia PitchYinFFT | 53% | 97% | 64.8 | 6.5% | – | 38 |
+| −45 dBFS, noise −30 dB | «ميكروفون ضعيف», Essentia PitchYinFFT | 92% | 94% | 9.6 | 6.0% | 11.6× | 57 |
+| −45 dBFS, noise −30 dB | normal, Essentia PitchYin | 54% | 96% | 13.1 | 5.7% | – | 38 |
+| −45 dBFS, noise −30 dB | «ميكروفون ضعيف», Essentia PitchYin | 95% | 91% | 77.7 | 13.2% | 11.9× | 58 |
+| −45 dBFS, noise −20 dB | v6.6 (raw) | 23% | 95% | 14.4 | 7.7% | – | – |
+| −45 dBFS, noise −20 dB | v6.7 normal | 52% | 98% | 10.7 | 4.0% | – | 30 |
+| −45 dBFS, noise −20 dB | v6.7 «ميكروفون ضعيف» | 85% | 98% | 8.3 | 3.6% | 11.1× | 45 |
+| −45 dBFS, noise −20 dB | normal, Essentia PitchYinFFT | 53% | 97% | 64.8 | 6.4% | – | 30 |
+| −45 dBFS, noise −20 dB | «ميكروفون ضعيف», Essentia PitchYinFFT | 91% | 95% | 9.6 | 6.1% | 10.7× | 46 |
+| −45 dBFS, noise −20 dB | normal, Essentia PitchYin | 54% | 96% | 13.4 | 6.4% | – | 30 |
+| −45 dBFS, noise −20 dB | «ميكروفون ضعيف», Essentia PitchYin | 95% | 91% | 77.6 | 11.1% | 11.8× | 46 |
+| −45 dBFS, noise −10 dB | v6.6 (raw) | 14% | 94% | 75.2 | 12.0% | – | – |
+| −45 dBFS, noise −10 dB | v6.7 normal | 53% | 98% | 12.2 | 4.6% | – | 21 |
+| −45 dBFS, noise −10 dB | v6.7 «ميكروفون ضعيف» | 80% | 98% | 8.1 | 3.2% | 10.2× | 35 |
+| −45 dBFS, noise −10 dB | normal, Essentia PitchYinFFT | 53% | 97% | 11.6 | 5.5% | – | 21 |
+| −45 dBFS, noise −10 dB | «ميكروفون ضعيف», Essentia PitchYinFFT | 88% | 96% | 9.0 | 5.3% | 10.5× | 36 |
+| −45 dBFS, noise −10 dB | normal, Essentia PitchYin | 55% | 96% | 18.0 | 7.4% | – | 21 |
+| −45 dBFS, noise −10 dB | «ميكروفون ضعيف», Essentia PitchYin | 92% | 94% | 12.6 | 9.7% | 10.6× | 36 |
+| −30 dBFS, noise −10 dB | v6.6 (raw) | 16% | 93% | 21.7 | 6.9% | – | – |
+| −30 dBFS, noise −10 dB | v6.7 normal | 84% | 97% | 10.3 | 6.2% | – | 20 |
+| −30 dBFS, noise −10 dB | v6.7 «ميكروفون ضعيف» | 84% | 98% | 8.5 | 3.0% | 1.9× | 21 |
+| −30 dBFS, noise −10 dB | normal, Essentia PitchYinFFT | 86% | 96% | 9.2 | 5.5% | – | 20 |
+| −30 dBFS, noise −10 dB | «ميكروفون ضعيف», Essentia PitchYinFFT | 88% | 96% | 9.4 | 5.8% | 1.9× | 21 |
+| −30 dBFS, noise −10 dB | normal, Essentia PitchYin | 92% | 94% | 14.4 | 10.5% | – | 20 |
+| −30 dBFS, noise −10 dB | «ميكروفون ضعيف», Essentia PitchYin | 93% | 93% | 13.5 | 10.8% | 1.9× | 22 |
+| low voice ~115 Hz, clean | v6.6 (raw) | 65% | 97% | 10.2 | 3.3% | – | – |
+| low voice ~115 Hz, clean | v6.7 normal | 89% | 97% | 9.3 | 4.2% | – | 74 |
+| low voice ~115 Hz, clean | v6.7 «ميكروفون ضعيف» | 85% | 94% | 8.2 | 2.9% | 1.0× | 73 |
+| low voice ~115 Hz, clean | normal, Essentia PitchYinFFT | 56% | 97% | 348.7 | 35.1% | – | 72 |
+| low voice ~115 Hz, clean | «ميكروفون ضعيف», Essentia PitchYinFFT | 55% | 97% | 351.3 | 36.7% | 1.0× | 72 |
+| low voice ~115 Hz, clean | normal, Essentia PitchYin | 95% | 91% | 11.2 | 5.5% | – | 76 |
+| low voice ~115 Hz, clean | «ميكروفون ضعيف», Essentia PitchYin | 95% | 88% | 11.1 | 3.8% | 1.0× | 74 |
+| low voice, −45 dBFS, noise −20 dB | v6.6 (raw) | 27% | 97% | 17.1 | 4.7% | – | – |
+| low voice, −45 dBFS, noise −20 dB | v6.7 normal | 58% | 98% | 10.7 | 6.8% | – | 32 |
+| low voice, −45 dBFS, noise −20 dB | v6.7 «ميكروفون ضعيف» | 84% | 99% | 8.4 | 2.9% | 11.2× | 41 |
+| low voice, −45 dBFS, noise −20 dB | normal, Essentia PitchYinFFT | 35% | 99% | 523.2 | 38.4% | – | 32 |
+| low voice, −45 dBFS, noise −20 dB | «ميكروفون ضعيف», Essentia PitchYinFFT | 54% | 97% | 420.8 | 37.3% | 9.9× | 37 |
+| low voice, −45 dBFS, noise −20 dB | normal, Essentia PitchYin | 60% | 97% | 11.4 | 5.6% | – | 32 |
+| low voice, −45 dBFS, noise −20 dB | «ميكروفون ضعيف», Essentia PitchYin | 95% | 92% | 11.1 | 3.7% | 12.2× | 43 |
+
+- **PitchYinFFT** (Hann window, zero-padded to 1024, at 16 kHz): ≈ 1.5–2× the >100¢ frames of the current chain in every condition (5.3–6.5% vs 2.6–4.6%), and it **fails on the low male voice**
+  (~104 Hz: 35–38% of frames >100¢, median error 350–520¢ — octave errors), the very case «ميكروفون ضعيف» was built for.
+- **PitchYin** (time-domain): more voiced frames but 2–4× the gross errors and median |err| up to 78¢ (it locks onto the 2nd harmonic).
+- Cost per 682-sample frame (2048 @ 48 kHz decimated to 16 kHz), node: JS YIN 0.09–0.11 ms, Essentia PitchYinFFT 0.33 ms (p95 0.55), PitchYin 1.36 ms (p95 2.26). Cheap enough, but not more accurate.
+- **Decision: live tracking unchanged** (no Essentia on the microphone path; nothing is loaded for live use).
+
+### E-3. Also changed in v6.9 (found while comparing)
+- `CT.analyse`: a voiced run is now split at a frame-to-frame jump > 600¢ before the «short run far from the body» (<0.4 s, >700¢) rule. An octave blip glued to the start of a real note
+  (minshawi 001003 at 4.0 s) used to survive or not depending on a 2¢ change of the run's median. YIN path: arrows confirmed 96% → 98%, nothing else changed. The drawing-confidence check
+  still counts the jumps on the unsplit runs, so its calibration (the same 3 low-confidence ayat) is unchanged.
+- `Pitch.liveStep` accepts an alternative estimator (`st.est`) — used only by `live_sim.js` for this comparison; the app never sets it.
+
+### E-4. Licence handling
+`vendor/essentia/LICENSE` (AGPL-3.0, copied from the upstream repo), `vendor/essentia/README.md` (source, commit, what was modified, sha256), licence headers left in place, nothing minified.
+In the app: «الإعدادات» shows «يستخدم مكتبة إسنشيا لتحليل الصوت — رخصة AGPL-3.0، مجموعة تقنيات الموسيقى، جامعة بومبيو فابرا». The app's full source is public in the same repository.

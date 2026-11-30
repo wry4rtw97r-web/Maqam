@@ -7,17 +7,25 @@ s=open('src/shell.html',encoding='utf8').read()
 d=open('src/data.js',encoding='utf8').read(); p=open('src/pitch.js',encoding='utf8').read().replace("if (typeof module !== 'undefined') module.exports = Pitch;","")
 a=open('src/app.js',encoding='utf8').read()
 c=open('src/contour.js',encoding='utf8').read().replace("if (typeof module !== 'undefined') module.exports = { CT, median, segments, guessMaqam, peakdet, holdsOf, tonicOf, confOf, maqamFit, pitchHist };","")
-s=s.replace('<!--DATA-->','<script>\n'+d+'</script>').replace('<!--APP-->','<script>\n'+p+'\n'+c+'\n'+a+'</script>')
+e=open('src/ess.js',encoding='utf8').read().replace("if (typeof module !== 'undefined') module.exports = Ess;","")
+s=s.replace('<!--DATA-->','<script>\n'+d+'</script>').replace('<!--APP-->','<script>\n'+p+'\n'+c+'\n'+e+'\n'+a+'</script>')
 open('dist/index.html','w',encoding='utf8').write(s)
+# ٦٫٩: عامل إسنشيا (يُحمَّل عند الحاجة فقط)
+w=open('src/ess_worker.js',encoding='utf8').read()
+open('dist/ess-worker.js','w',encoding='utf8').write(e+'\n'+w)
 PY
+# ٦٫٩: Essentia.js (AGPL-3.0) كما هي مع رخصتها؛ لا تُصغَّر ولا تُحذف ترويساتها
+mkdir -p dist/vendor/essentia && cp vendor/essentia/LICENSE vendor/essentia/essentia-wasm.web.js vendor/essentia/essentia-wasm.wasm vendor/essentia/README.md dist/vendor/essentia/
 cat > dist/manifest.webmanifest <<'M'
 {"name":"مدرّب المقامات","short_name":"المقامات","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#fdfcf8","theme_color":"#1f4aa8","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
 M
 cat > dist/sw.js <<'W'
-const C='maqam-v6.8';
+const C='maqam-v6.9',VC='maqam-vendor-essentia-2.1b6';
 self.addEventListener('install',e=>{self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==VC).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin&&!/fonts\.(googleapis|gstatic)\.com/.test(u.host))return;
+// ٦٫٩: مكتبة إسنشيا ثابتة (لا تتغيّر مع إصدار التطبيق): من الذاكرة أولاً، وتُحفظ بعد أول استعمال في ذاكرة مستقلة لا تُمسح عند التحديث
+if(/\/vendor\/essentia\//.test(u.pathname)){e.respondWith(caches.open(VC).then(c=>c.match(e.request,{ignoreSearch:true}).then(h=>h||fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone()).catch(()=>{});return r}))));return}
 e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{if(r.ok&&!/\/audio\/test\.txt$/.test(u.pathname)){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{})}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):Response.error()))))});
 W
 # ٦٫٣: تلاوات على الموقع نفسه (لا تحتاج CORS): قائمة الملفات، وسير عمل GitHub يجلبها إلى audio/{id}/{SSSAAA}.mp3

@@ -231,14 +231,18 @@ CT.analyse = function (tr, opt = {}) {
   const vo = tr.map(p => ({ t: p.t, cAbs: p.f ? 1200 * Math.log2(p.f / 55) : null, e: p.e }));
   // مقاطع قصيرة (< ٠٫٤ ث) بعيدة عن جسم التلاوة بأكثر من ٧٠٠ سنت: صفير أو نَفَس أو حرف صفيري، لا نغمة (كانت تصير «أعلى نغمة»)
   const body = median(vo.filter(p => p.cAbs != null).map(p => p.cAbs)); let blips = 0;
-  for (let i = 0; i < vo.length; i++) { if (vo[i].cAbs == null) continue; let j = i; while (j < vo.length && vo[j].cAbs != null) j++;
-    const m = median(vo.slice(i, j).map(p => p.cAbs)); if (vo[j - 1].t - vo[i].t < 0.4 && Math.abs(m - body) > 700) { for (let k = i; k < j; k++) vo[k].cAbs = null; blips += j - i; } i = j; }
+  // الثقة تُحسب على قاعدة ٦٫٧ (مقطع كامل بلا فصل)، فتبقى معايرتها على ٣٣ آية كما هي: القفزات الكبيرة دليل خطأ يُبلَّغ عنه وإن أُخفيت من الرسم
+  const vo0 = vo.map(p => p.cAbs);
+  for (let i = 0; i < vo0.length; i++) { if (vo0[i] == null) continue; let j = i; while (j < vo0.length && vo0[j] != null) j++;
+    const m = median(vo0.slice(i, j)); if (vo[j - 1].t - vo[i].t < 0.4 && Math.abs(m - body) > 700) for (let k = i; k < j; k++) vo0[k] = null; i = j; }
+  for (let i = 0; i < vo.length; i++) { if (vo[i].cAbs == null) continue; let j = i + 1; while (j < vo.length && vo[j].cAbs != null && Math.abs(vo[j].cAbs - vo[j - 1].cAbs) <= 600) j++; // ٦٫٩: قفزة > ٦٠٠ سنت تفصل المقطع (نقطة أوكتاف ملتصقة بنغمة حقيقية)
+    const m = median(vo.slice(i, j).map(p => p.cAbs)); if (vo[j - 1].t - vo[i].t < 0.4 && Math.abs(m - body) > 700) { for (let k = i; k < j; k++) vo[k].cAbs = null; blips += j - i; } i = j - 1; }
   const pts = vo.map(p => ({ t: p.t, c: p.cAbs, e: p.e }));
   const segs = segments(pts, 0.25); if (!segs.length) return null;
   const tn = tonicOf(pts, opt.mode || 'last') || tonicOf(pts, 'last'); if (!tn) return null;
   const tonicAbs = tn.c, first = vo.find(p => p.cAbs != null), shift = Math.max(0, (first ? first.t : 0) - 0.4);
   const ref = vo.map(p => ({ t: p.t - shift, c: p.cAbs == null ? null : p.cAbs - tonicAbs }));
-  const ct = CT.build(ref), conf = confOf(tr, pts, tn);
+  const ct = CT.build(ref), conf = confOf(tr, vo.map((p, i) => ({ t: p.t, c: vo0[i], e: p.e })), tn);
   const fit = conf.low ? null : maqamFit(pts, tonicAbs, opt.maqamat);
   return { vo, segs, tonicAbs, shift, ref, ct, conf, tonicInfo: { how: tn.how, hold: tn.hold && { t0: tn.hold.t0, t1: tn.hold.t1, c: tn.hold.c } },
     maqam: fit && { id: fit.best.m.id, s: +fit.best.s.toFixed(3), fam: fit.best.fam, second: fit.second && fit.second.m.id, s2: fit.second && +fit.second.s.toFixed(3), margin: fit.margin, clear: fit.clear }, fit };

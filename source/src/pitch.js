@@ -151,7 +151,7 @@ const Pitch = (() => {
       // عتبة YIN بحسب نسبة الإشارة إلى الضجيج: أعلى قليلاً في الضجيج (الصوت أقل دورية فيه)
       const th = !st.low ? 0.15 : snr > 25 ? 0.12 : snr > 15 ? 0.15 : 0.2;
       // نافذة تكامل أطول (كل ما يتّسع له الإطار بعد أطول دور) للصوت المنخفض أو الميكروفون الضعيف، بلا تأخير إضافي
-      y = yin(dec, sr, minF, maxF, th, st.longW ? dec.length - Math.ceil(sr / minF) - 3 : 0);
+      y = (st.est || yin)(dec, sr, minF, maxF, th, st.longW ? dec.length - Math.ceil(sr / minF) - 3 : 0); // st.est: مقدّر بديل للتجربة (٦٫٩: إسنشيا في test/validate)
       if (y && !y.fb) {
         conf = y.conf; const cOn = st.low ? (snr > 15 ? 0.74 : 0.7) : 0.72, cOff = st.low ? 0.64 : 0.72;
         const near = st.on && st.prevF && Math.abs(1200 * Math.log2(y.f / st.prevF)) < 80;
