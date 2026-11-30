@@ -33,7 +33,7 @@ async function launch(mic, seed = BASE, opts = {}) {
   if (opts.route !== false) await p.route(/everyayah\.com|islamic\.network|alquran\.cloud/, r => (opts.route || (x => x.abort()))(r));
   return { b, ctx, p, errs };
 }
-const FIELDS = ['version: ٦٫٥', 'chart: single contour canvas ', 'userAgent: ', 'standalone: navigator.standalone=', 'display-mode standalone=', 'audioContext: state=', 'sampleRate=', 'baseLatency=', 'audioSession.type: ',
+const FIELDS = ['version: ٦٫', 'chart: single contour canvas ', 'userAgent: ', 'standalone: navigator.standalone=', 'display-mode standalone=', 'audioContext: state=', 'sampleRate=', 'baseLatency=', 'audioSession.type: ',
   'tone: ', 'mic.permission: ', 'mic.settings: ', 'echoCancellation=', 'noiseSuppression=', 'autoGainControl=', 'channelCount=', 'mic.test5s: ', 'rmsDb=', 'voiced=', 'medianHz=',
   'toneWithMic: ', 'fetch.sameOrigin audio/test.txt: ', 'fetch.everyayah.com: ', 'fetch.cdn.islamic.network: ', 'localAudio: ', 'decodeAudioData(wav): ', 'mediaRecorder: ', 'indexedDB: ', 'localStorage: ', 'reciterVoice: ', 'errors ('];
 const report = p => p.$eval('#dgReport', e => e.value);
@@ -83,7 +83,7 @@ const report = p => p.$eval('#dgReport', e => e.value);
   rec('التلاوة من الموقع نفسه', q.ready && /(^|\/)audio\/basit\/001001\.mp3$/.test(q.url) && /localhost:8123\/audio\/basit\/001001\.mp3$/.test(urls[0] || '') && !urls.some(u => /everyayah/.test(u)) && mark.join() === 'husary,mustafa,basitm', `أول طلب ${urls[0]} · حُلّلت ${q.ready} من ${q.url} · طلبات خارجية ${urls.filter(u => !/localhost/.test(u)).length} · «قد لا يعمل» على: ${mark}`);
   const mf = fs.readFileSync(path.join(__dirname, '../dist/audio_manifest.txt'), 'utf8').trim().split('\n'), wf = fs.readFileSync(path.join(__dirname, '../dist/.github/workflows/fetch-audio.yml'), 'utf8');
   const nAy = await p.evaluate(() => __T.api.QURAN.reduce((a, s) => a + s.count, 0)), okLines = mf.every(l => /^(basit|minshawi|husarym) \d{6} https:\/\/everyayah\.com\/data\/(Abdul_Basit_Mujawwad_128kbps|Minshawy_Mujawwad_64kbps|Husary_Muallim_128kbps)\/\d{6}\.mp3$/.test(l));
-  rec('قائمة الملفات وسير العمل', mf.length === nAy * 3 && okLines && fs.readFileSync(path.join(__dirname, '../dist/audio/test.txt'), 'utf8') === 'ok' && /workflow_dispatch/.test(wf) && /push:/.test(wf) && /contents: write/.test(wf) && /curl/.test(wf) && /audio_manifest\.txt/.test(wf), `${mf.length} سطراً (${nAy} آية × ٣ قرّاء) بالصيغة الصحيحة ${okLines} · audio/test.txt · سير العمل بـ workflow_dispatch وpush وcontents: write`);
+  rec('قائمة الملفات وسير العمل', mf.length === nAy * 3 && okLines && fs.readFileSync(path.join(__dirname, '../dist/audio/test.txt'), 'utf8') === 'ok' && /workflow_dispatch/.test(wf) && /push:/.test(wf) && /contents: write/.test(wf) && (/curl/.test(wf) || /curl/.test(fs.readFileSync(path.join(__dirname, '../dist/.github/scripts/fetch_audio.sh'), 'utf8'))) && /audio_manifest\.txt/.test(wf), `${mf.length} سطراً (${nAy} آية × ٣ قرّاء) بالصيغة الصحيحة ${okLines} · audio/test.txt · سير العمل بـ workflow_dispatch وpush وcontents: write`);
   await L.b.close();
 
   // ٤) معدّل العيّنة الفعلي: سياق ٢٤ ك هرتز (لا يُفترض ٤٨)، والطبقة صحيحة

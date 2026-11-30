@@ -164,6 +164,7 @@ details.opts>.note{margin:4px 0 8px}
 .qsel select{padding:6px 6px;font-size:15px}
 .diagLink{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 12px;padding:8px 12px;border-radius:14px;border:1px dashed var(--lap);background:var(--wash);color:var(--ink);text-align:start;font-size:15px}
 .diagLink b{color:var(--lap)}.diagLink .grow{flex:1}
+.teach{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.teach .btn{flex:none;min-height:40px;padding:6px 14px}.teach p{margin:0;flex:1}
 .dgs{border:1px solid var(--rule);border-radius:14px;padding:10px 12px;margin:0 0 8px;background:var(--card)}
 .dgs.on{border-color:var(--lap);box-shadow:inset 0 0 0 1px var(--lap)}
 .dgb{flex:none;min-width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--wash);color:var(--lap)}
@@ -184,6 +185,7 @@ details.opts>.note{margin:4px 0 8px}
   <!-- الدروس -->
   <section class="view" id="v-lessons">
     <button class="diagLink" data-diag><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--lap)" stroke-width="1.8" aria-hidden="true" style="flex:none"><path d="M12 3a4 4 0 0 0-4 4v4a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path d="M19 4l2-2M21 7h2" stroke-linecap="round"/></svg><span class="grow"><b>فحص جهازي</b><br><span class="small mute">هل يعمل الصوت والميكروفون وتلاوات القرّاء في جوالك؟</span></span><span aria-hidden="true">←</span></button>
+    <div class="teach"><button class="btn" data-teacher>اسأل المعلّم 🎙</button><p class="small mute" data-teachnote>يشرح بالصوت ولا يحكم على نغمتك؛ اللوحة هي التي تقيس. يستهلك رصيد ElevenLabs.</p></div>
     <div class="card"><div class="between"><div><h2>مسار المبتدئ</h2><p class="mute small" id="pathSum"></p></div></div><div class="bar" style="margin-top:8px"><i id="pathBar"></i></div></div>
     <div class="note" id="startGuide" style="margin-bottom:12px"><b>ابدأ من هنا:</b> ١) الدرس الأول يفحص جوالك ويضبط الأداة على طبقة صوتك. ٢) في كل مقام: «اسمع» أولاً، ثم «ابدأ» واتبع «خط اللحن» بصوتك. ٣) استعمل سماعة أذن، وارفع صوت الجوال.</div>
     <div class="list" id="lessonList"></div>

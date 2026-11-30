@@ -137,9 +137,9 @@ const overflow = p => p.evaluate(() => ({ doc: document.documentElement.scrollWi
   // ٧) تمارين المقام: خط الصوت الجديد بلا أخطاء، والإصدار
   L = await launch(path.join(__dirname, 'tone147.wav')); p = L.p;
   await p.goto(URL0 + '#train'); await p.waitForTimeout(400); await p.selectOption('#tMaqam', 'bayati'); await p.selectOption('#tEx', 'jins1');
-  await p.click('#bLive'); await p.waitForTimeout(5500); const ex2 = await p.evaluate(() => ({ v: __C.voiceVis, ver: document.documentElement.innerHTML.includes('٦٫٥ — ٣٠ نوفمبر') })); await p.screenshot({ path: SHOT('exercise_live') }); await p.click('#bLive'); await p.waitForTimeout(500);
+  await p.click('#bLive'); await p.waitForTimeout(5500); const ex2 = await p.evaluate(() => ({ v: __C.voiceVis, ver: /٦٫[٥-٩] — ٣٠ نوفمبر/.test(document.documentElement.innerHTML) })); await p.screenshot({ path: SHOT('exercise_live') }); await p.click('#bLive'); await p.waitForTimeout(500);
   const sw = fs.readFileSync(path.join(__dirname, '../dist/sw.js'), 'utf8');
-  rec('التمارين والإصدار', ex2.v && ex2.v.runs >= 1 && /maqam-v6\.5/.test(sw) && ex2.ver && !L.errs.length, `مقاطع الخط ${ex2.v && ex2.v.runs} · ذاكرة العامل maqam-v6.5 ${/maqam-v6\.5/.test(sw)} · أخطاء ${L.errs.join(' | ') || 'لا'}`);
+  rec('التمارين والإصدار', ex2.v && ex2.v.runs >= 1 && /maqam-v6\.[5-9]/.test(sw) && ex2.ver && !L.errs.length, `مقاطع الخط ${ex2.v && ex2.v.runs} · ذاكرة العامل maqam-v6.5 ${/maqam-v6\.[5-9]/.test(sw)} · أخطاء ${L.errs.join(' | ') || 'لا'}`);
   await L.b.close();
   console.log(fails ? `\n${fails} FAIL` : '\nALL PASS');
   process.exit(fails ? 1 : 0);

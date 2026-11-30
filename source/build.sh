@@ -13,14 +13,15 @@ cat > dist/manifest.webmanifest <<'M'
 {"name":"مدرّب المقامات","short_name":"المقامات","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#fdfcf8","theme_color":"#1f4aa8","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
 M
 cat > dist/sw.js <<'W'
-const C='maqam-v6.5';
+const C='maqam-v6.6';
 self.addEventListener('install',e=>{self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin&&!/fonts\.(googleapis|gstatic)\.com/.test(u.host))return;
 e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{if(r.ok&&!/\/audio\/test\.txt$/.test(u.pathname)){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{})}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):Response.error()))))});
 W
 # ٦٫٣: تلاوات على الموقع نفسه (لا تحتاج CORS): قائمة الملفات، وسير عمل GitHub يجلبها إلى audio/{id}/{SSSAAA}.mp3
-mkdir -p dist/audio dist/.github/workflows
+mkdir -p dist/audio dist/.github/workflows dist/.github/scripts
+cp src/github/scripts/entries.jq src/github/scripts/recitation_id.jq src/github/scripts/fetch_audio.sh dist/.github/scripts/ && chmod +x dist/.github/scripts/fetch_audio.sh
 printf 'ok' > dist/audio/test.txt
 touch dist/.nojekyll
 node - <<'JS'
@@ -31,11 +32,15 @@ const ids = ['basit', 'minshawi', 'husarym'], lines = [];
 for (const id of ids) { const rc = RECITERS.find(r => r.id === id); if (!rc) throw new Error('no reciter ' + id);
   for (const su of QURAN) for (let a = 1; a <= su.count; a++) { const k = pad3(su.n) + pad3(a); lines.push(`${id} ${k} https://everyayah.com/data/${rc.ea}/${k}.mp3`); } }
 fs.writeFileSync('dist/audio_manifest.txt', lines.join('\n') + '\n');
+// ٦٫٦: أسماء القرّاء وأساليبهم في Quran.com (تعابير نمطية) ليجلب سير العمل التوقيتات والصوت من المصدر نفسه
+fs.writeFileSync('dist/.github/scripts/reciters.tsv', '# id\tname-regex\tstyle-regex\n' + ids.map(id => RECITERS.find(r => r.id === id)).filter(r => r.qc).map(r => [r.id, ...r.qc].join('\t')).join('\n') + '\n');
 console.log('manifest', lines.length, 'files');
 JS
 cat > dist/.github/workflows/fetch-audio.yml <<'Y'
 # يجلب تلاوات القرّاء المذكورة في audio_manifest.txt إلى audio/{id}/{SSSAAA}.mp3 على الموقع نفسه،
-# فيحلّلها التطبيق دون الحاجة إلى إذن CORS من المصدر. لا يُنزَّل ملف موجود مرة أخرى.
+# فيحلّلها التطبيق دون الحاجة إلى إذن CORS من المصدر. ٦٫٦: حين توجد تلاوة مطابقة في Quran.com
+# يُجلب الصوت منها مع توقيتات الكلمات (audio/{id}/segments_{SSS}.json) من التسجيل نفسه، وإلا من everyayah.
+# مصدر كل قارئ في audio/{id}/SOURCE؛ إن تغيّر استُبدلت ملفاته. لا يُنزَّل ملف موجود مرة أخرى.
 name: fetch-audio
 on:
   workflow_dispatch:
@@ -53,33 +58,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download missing audio files
+      - name: Fetch word timings (Quran.com) and audio
         run: |
-          set -u
-          ok=0; skip=0; fail=0
-          while read -r id key url; do
-            [ -z "${id:-}" ] && continue
-            case "$id" in \#*) continue ;; esac
-            f="audio/$id/$key.mp3"
-            if [ -s "$f" ]; then skip=$((skip+1)); continue; fi
-            mkdir -p "audio/$id"
-            if curl -fsSL --retry 3 --retry-delay 3 --max-time 120 -o "$f.part" "$url" < /dev/null; then
-              mv "$f.part" "$f"; ok=$((ok+1))
-            else
-              rm -f "$f.part"; fail=$((fail+1)); echo "::warning::failed $url"
-            fi
-          done < audio_manifest.txt
-          echo "downloaded=$ok existing=$skip failed=$fail"
+          jq --version
+          bash .github/scripts/fetch_audio.sh audio_manifest.txt
       - name: Commit new files
         id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git add audio
+          git add -A audio
           if git diff --cached --quiet; then
             echo "nothing new"
           else
-            git commit -m "Add reciter audio files"
+            git commit -m "Update reciter audio and word timings"
             git push
             echo "pushed=1" >> "$GITHUB_OUTPUT"
           fi

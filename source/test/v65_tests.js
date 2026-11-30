@@ -180,7 +180,7 @@ const layout = p => p.evaluate(() => {
 
   // ٨) الإصدار وذاكرة العامل
   const html = fs.readFileSync(path.join(__dirname, '../dist/index.html'), 'utf8'), sw = fs.readFileSync(path.join(__dirname, '../dist/sw.js'), 'utf8');
-  rec('الإصدار', html.includes("'٦٫٥ — ٣٠ نوفمبر'") && /maqam-v6\.5/.test(sw) && !/id="ctBody"|id="ctSvg"/.test(html), `VERSION ٦٫٥ ${html.includes("'٦٫٥ — ٣٠ نوفمبر'")} · maqam-v6.5 ${/maqam-v6\.5/.test(sw)}`);
+  rec('الإصدار', /const VERSION = '٦٫[٥-٩]/.test(html) && /maqam-v6\.[5-9]/.test(sw) && !/id="ctBody"|id="ctSvg"/.test(html), `VERSION ٦٫٥ فأحدث ${/const VERSION = '٦٫[٥-٩]/.test(html)} · maqam-v6.5 فأحدث ${/maqam-v6\.[5-9]/.test(sw)}`);
   console.log(fails ? `\n${fails} FAIL` : '\nALL PASS');
   process.exit(fails ? 1 : 0);
 })();
