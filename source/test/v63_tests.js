@@ -33,7 +33,7 @@ async function launch(mic, seed = BASE, opts = {}) {
   if (opts.route !== false) await p.route(/everyayah\.com|islamic\.network|alquran\.cloud/, r => (opts.route || (x => x.abort()))(r));
   return { b, ctx, p, errs };
 }
-const FIELDS = ['version: ٦٫٣', 'userAgent: ', 'standalone: navigator.standalone=', 'display-mode standalone=', 'audioContext: state=', 'sampleRate=', 'baseLatency=', 'audioSession.type: ',
+const FIELDS = ['version: ٦٫٤', 'userAgent: ', 'standalone: navigator.standalone=', 'display-mode standalone=', 'audioContext: state=', 'sampleRate=', 'baseLatency=', 'audioSession.type: ',
   'tone: ', 'mic.permission: ', 'mic.settings: ', 'echoCancellation=', 'noiseSuppression=', 'autoGainControl=', 'channelCount=', 'mic.test5s: ', 'rmsDb=', 'voiced=', 'medianHz=',
   'toneWithMic: ', 'fetch.sameOrigin audio/test.txt: ', 'fetch.everyayah.com: ', 'fetch.cdn.islamic.network: ', 'localAudio: ', 'decodeAudioData(wav): ', 'mediaRecorder: ', 'indexedDB: ', 'localStorage: ', 'reciterVoice: ', 'errors ('];
 const report = p => p.$eval('#dgReport', e => e.value);

@@ -26,7 +26,7 @@ LAYOUT: هيكل تطبيق للجوال: رأس صغير، محتوى، شري�
 :root{color-scheme:light dark;
 --bg:light-dark(#fdfcf8,#0d1220);--card:light-dark(#ffffff,#151b2c);--wash:light-dark(#eef2fb,#18213a);
 --ink:light-dark(#1d1b17,#ebe7dd);--mute:light-dark(#6a665d,#a3a6b3);--rule:light-dark(#e2ded3,#263049);
---lap:light-dark(#1f4aa8,#8fb0ff);--lap2:light-dark(#c9d6f3,#2c3d6b);--ver:light-dark(#d23d22,#ff6b4f);--ver2:light-dark(#f7d5cc,#4a2220);
+--lap:light-dark(#1f4aa8,#8fb0ff);--lap2:light-dark(#c9d6f3,#2c3d6b);--ver:light-dark(#d23d22,#ff6b4f);--near:light-dark(#b8790f,#f2b950);--ver2:light-dark(#f7d5cc,#4a2220);
 --ok:light-dark(#1f4aa8,#8fb0ff);--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(20,30,60,.06)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -66,6 +66,16 @@ label.tog input{width:22px;height:22px;accent-color:var(--lap)}
 input[type=range]{width:100%;accent-color:var(--lap);height:32px}
 .fig{position:relative;height:clamp(270px,48vh,440px);border-radius:16px;overflow:hidden;background:var(--card);border:1px solid var(--rule);margin:10px 0}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.ct{margin:10px 0 0;padding:10px 12px 8px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.ct.play{box-shadow:0 0 0 2px var(--lap),var(--shadow)}
+.ctTop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ctTop b{font-family:Amiri,serif;font-size:19px}
+#ctBody svg{display:block;width:100%;overflow:visible}
+#ctBody .msg{margin:6px 0;font-size:14px;color:var(--ver)}
+.ctLeg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 0;font-size:12px;color:var(--mute)}
+.ctLeg span{display:inline-flex;align-items:center;gap:4px}
+.ctLeg svg{width:13px;height:11px;fill:none;stroke:var(--lap);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ctLeg .pk{width:9px;height:9px;border-radius:50%;background:var(--ver);display:inline-block}
 .fig .over{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:Amiri,serif;font-size:72px;color:var(--lap)}
 .hint{position:absolute;top:10px;inset-inline-end:12px;background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:10px;padding:4px 10px;font-size:14px;font-weight:600}
 .score{display:flex;gap:12px;align-items:baseline}
@@ -189,6 +199,11 @@ details.opts>.note{margin:4px 0 8px}
       <div class="grid2"><select id="qReciter" aria-label="القارئ"></select><select id="qSurah" aria-label="السورة"></select></div>
       <div class="grid2" style="margin-top:8px"><select id="qAyah" aria-label="الآية"></select><span></span></div>
       <p id="ayahText" style="font-family:Amiri,serif;font-size:24px;line-height:1.9;text-align:center;margin:10px 0 0"></p>
+      <div class="card ct" id="ctCard" role="button" tabindex="0" aria-label="خط اللحن: المس لتسمع القارئ">
+        <div class="ctTop"><b>خط اللحن</b><span class="small mute" id="ctState"></span></div>
+        <div id="ctBody"></div>
+        <p class="ctLeg"><span><svg viewBox="0 0 12 12"><path d="M2 10 10 2M10 2H5M10 2v5"/></svg>صعود</span><span><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 10H5M10 10V5"/></svg>نزول</span><span><svg viewBox="0 0 16 12"><path d="M1 6q2-5 4 0t4 0 4 0 2-2"/></svg>تحلية</span><span><i class="pk"></i>أعلى نغمة</span><span data-approx>المحاذاة تقريبية</span></p>
+      </div>
     </div>
     <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint" id="hint" hidden></div><div class="over" id="count"></div><div class="badges"><span class="tag v" id="bApprox" hidden title="أعاد المتصفح إلغاء الصدى أو كبت الضجيج أو الكسب التلقائي مفعّلاً">قياس تقريبي</span><span class="tag v" id="bUnrel" hidden title="فحص الميكروفون: هبط المستوى أكثر من ٣ ديسيبل">القياس غير موثوق</span></div></div>
     <div class="tuner" id="tuner" hidden><div class="tun-row"><span>المطلوب<b id="tuT">—</b></span><span>أنت<b id="tuU">—</b></span><span>الفرق<b id="tuC" dir="ltr">—</b></span></div><div class="tun-bar" dir="ltr"><span class="z"></span><i id="tuN"></i></div><div class="tun-lab small mute" dir="ltr"><span>−١٠٠</span><span>٠</span><span>+١٠٠</span></div></div>
@@ -205,6 +220,7 @@ details.opts>.note{margin:4px 0 8px}
       <label class="tog"><input type="checkbox" id="oGuide">النغمة المرشدة أثناء «ابدأ» (مع سماعة أذن)</label>
       <label class="tog"><input type="checkbox" id="oDrone" checked>نغمة القرار الثابتة (منخفضة أثناء «ابدأ»)</label>
       <label class="tog" id="oFollowL"><input type="checkbox" id="oFollow" checked>انتظرني حتى أصيب الدرجة</label>
+      <label class="tog" id="oFollowQL" hidden><input type="checkbox" id="oFollowQ">انتظرني: لا يتقدّم خط القارئ حتى أوافقه</label>
       <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
       <div id="rvTrain" style="margin-top:8px"></div>
     </details>
