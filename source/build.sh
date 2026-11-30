@@ -13,7 +13,7 @@ cat > dist/manifest.webmanifest <<'M'
 {"name":"مدرّب المقامات","short_name":"المقامات","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#fdfcf8","theme_color":"#1f4aa8","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
 M
 cat > dist/sw.js <<'W'
-const C='maqam-v6.4';
+const C='maqam-v6.5';
 self.addEventListener('install',e=>{self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin&&!/fonts\.(googleapis|gstatic)\.com/.test(u.host))return;

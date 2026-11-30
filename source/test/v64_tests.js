@@ -1,4 +1,4 @@
-// اختبارات ٦٫٤: «خط اللحن» للقارئ (استخراجه وأسهمه وكلماته)، وشبحه على اللوحة، وخط صوتك الرفيع المتصل، و«انتظرني» مع القارئ
+// اختبارات ٦٫٤ (محدَّثة لـ٦٫٥: البطاقة صارت اللوحة الوحيدة، مرسومة على canvas): «خط اللحن» للقارئ (استخراجه وأسهمه وكلماته)، وشبحه على اللوحة، وخط صوتك الرفيع المتصل، و«انتظرني» مع القارئ
 // التشغيل: node test/v64_tests.js (والخادم على 8123 يخدم dist)
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const fs = require('fs'), path = require('path');
@@ -51,7 +51,7 @@ async function launch(mic, seed = BASE, opts = {}) {
   if (opts.audio !== false) await p.route('**/audio/basit/001001.mp3', r => r.fulfill({ status: 200, body: fs.readFileSync(opts.audio || REC), headers: { 'Content-Type': 'audio/wav' } }));
   return { b, p, errs };
 }
-const ready = p => p.waitForFunction(() => document.querySelector('#result').textContent.includes('تلاوة جاهزة') && __T.qari && __T.qari.ct && document.querySelector('#ctSvg'), null, { timeout: 25000 });
+const ready = p => p.waitForFunction(() => document.querySelector('#result').textContent.includes('تلاوة جاهزة') && __T.qari && __T.qari.ct && __C.ct === __T.qari.ct && __C.labelVis, null, { timeout: 25000 });
 const overflow = p => p.evaluate(() => ({ doc: document.documentElement.scrollWidth, vw: innerWidth, card: (() => { const c = document.querySelector('#ctCard'), r = c.getBoundingClientRect(); return Math.round(r.left) >= 0 && Math.round(r.right) <= innerWidth && c.scrollWidth <= c.clientWidth + 1; })() }));
 
 (async () => {
@@ -63,21 +63,20 @@ const overflow = p => p.evaluate(() => ({ doc: document.documentElement.scrollWi
   const dirs = ex.moves.map(m => m.dir > 0 ? 'up' : 'down');
   rec('استخراج اللحن', dirs.length >= 2 && dirs[0] === 'up' && dirs[dirs.length - 1] === 'down' && dirs.filter(d => d === 'up').length === 1 && dirs.filter(d => d === 'down').length === 1 && Math.abs(ex.peak - 500) <= 40 && ex.orns.length >= 1 && ex.runs === 2 && ex.nPts < ex.nRef / 5,
     `الحركات ${JSON.stringify(ex.moves)} · التحلية ${JSON.stringify(ex.orns)} · أعلى نغمة فوق أخفضها بـ${ex.peak}¢ (المتوقع ٥٠٠) · مقطعان ${ex.runs} · نقاط مبسّطة ${ex.nPts} من ${ex.nRef} إطاراً`);
-  const card = await p.evaluate(() => { const svg = document.querySelector('#ctSvg'), ar = [...svg.querySelectorAll('[data-arrow]')].map(e => { const P = e.getAttribute('points').split(' ').map(s => s.split(',').map(Number)); return { dir: e.dataset.dir, tipY: P[0][1], baseY: (P[1][1] + P[2][1]) / 2, tipX: P[0][0], baseX: (P[1][0] + P[2][0]) / 2 }; });
-    const words = [...svg.querySelectorAll('[data-word]')].map(e => ({ w: e.textContent, x: +e.getAttribute('x') }));
-    return { ar, words, paths: svg.querySelectorAll('[data-ct]').length, orn: svg.querySelectorAll('[data-orn]').length, peak: svg.querySelectorAll('[data-peak]').length, approx: (document.querySelector('[data-approx]') || {}).textContent, vis: document.querySelector('#ctCard').checkVisibility(), ayahHidden: document.querySelector('#ayahText').hidden, state: document.querySelector('#ctState').textContent }; });
+  const card = await p.evaluate(() => { __C.draw(); const ar = __C.ghostVis, st = __C.G.st, words = __C.labelVis.map(l => ({ w: l.w, x: l.x }));
+    return { ar, words, paths: st.runs.length, orn: st.orns.length, peak: __C.peakVis ? 1 : 0, approx: (document.querySelector('[data-approx]') || {}).textContent.replace(/^[\s·]+/, ''), approxVis: !document.querySelector('[data-approx]').hidden, vis: document.querySelector('#ctCard').checkVisibility() && document.querySelector('#cv').checkVisibility(), ayahHidden: document.querySelector('#ayahText').hidden, state: document.querySelector('#ctState').textContent }; });
   const arOK = card.ar.length >= 2 && card.ar.every(a => (a.dir === 'up' ? a.tipY < a.baseY : a.tipY > a.baseY) && a.tipX < a.baseX);
   const wordsRTL = card.words.length === 3 && card.words[0].x > card.words[1].x && card.words[1].x > card.words[2].x;
-  rec('بطاقة خط اللحن', card.vis && arOK && card.ar[0].dir === 'up' && card.ar[card.ar.length - 1].dir === 'down' && wordsRTL && card.paths >= 2 && card.orn >= 1 && card.peak === 1 && card.approx === 'المحاذاة تقريبية' && card.ayahHidden,
+  rec('بطاقة خط اللحن', card.vis && arOK && card.ar[0].dir === 'up' && card.ar[card.ar.length - 1].dir === 'down' && wordsRTL && card.paths >= 2 && card.orn >= 1 && card.peak === 1 && card.approx === 'المحاذاة تقريبية' && card.approxVis && card.ayahHidden,
     `ظاهرة ${card.vis} · الأسهم ${card.ar.map(a => a.dir).join('،')} برؤوس صحيحة الاتجاه (والزمن من اليمين إلى اليسار) ${arOK} · الكلمات ${card.words.map(w => w.w).join(' | ')} من اليمين ${wordsRTL} · خطوط ${card.paths} وتحلية ${card.orn} وقمة ${card.peak} · «${card.approx}» · «${card.state}»`);
   const gh = await p.evaluate(() => ({ g: __C.ghostVis, ct: !!__C.ct, ov: __C.overview }));
   rec('الشبح على اللوحة', gh.ct && gh.g && gh.g.length >= 2 && gh.g[0].dir === 'up' && gh.g[gh.g.length - 1].dir === 'down', `لحن القارئ على اللوحة ${gh.ct}، وأسهمه ${gh.g && gh.g.map(a => a.dir).join('،')}`);
   let ov = await overflow(p); await p.screenshot({ path: SHOT('card_chart_375'), fullPage: false, clip: { x: 0, y: 0, width: 375, height: 812 } });
   await (await p.$('#ctCard')).screenshot({ path: SHOT('card') });
   // لمس البطاقة: يُسمع القارئ ويتحرك المؤشر على الخط
-  await p.click('#ctCard'); await p.waitForTimeout(1500); const c1 = await p.evaluate(() => ({ mode: __T.sess && __T.sess.mode, cur: __T.ctCursor && __T.ctCursor.t, vis: document.querySelector('#ctCur').getAttribute('visibility') }));
+  await p.click('#ctCard'); await p.waitForTimeout(1500); const c1 = await p.evaluate(() => ({ mode: __T.sess && __T.sess.mode, cur: __T.ctCursor && __T.ctCursor.t, vis: __C.curVis && document.querySelector('#ctCard').classList.contains('play') ? 'visible' : 'hidden' }));
   await p.waitForTimeout(1200); const c2 = await p.evaluate(() => __T.ctCursor && __T.ctCursor.t); await (await p.$('#ctCard')).screenshot({ path: SHOT('card_playing') }); await p.screenshot({ path: SHOT('listen_chart') });
-  await p.click('#ctCard'); await p.waitForTimeout(200); const c3 = await p.evaluate(() => ({ sess: !!__T.sess, vis: document.querySelector('#ctCur').getAttribute('visibility') }));
+  await p.click('#ctCard'); await p.waitForTimeout(200); const c3 = await p.evaluate(() => ({ sess: !!__T.sess, vis: __C.curVis || document.querySelector('#ctCard').classList.contains('play') ? 'visible' : 'hidden' }));
   rec('لمس البطاقة يُسمع القارئ', c1.mode === 'listen' && c1.vis === 'visible' && c2 > c1.cur + 0.8 && !c3.sess && c3.vis === 'hidden', `جلسة «${c1.mode}» · المؤشر ${c1.cur && c1.cur.toFixed(2)} ← ${c2 && c2.toFixed(2)} ث · اللمسة الثانية توقفه ${!c3.sess}`);
   rec('لا فيض عند ٣٧٥', ov.doc <= 375 && ov.card, `عرض الصفحة ${ov.doc} من ${ov.vw} · البطاقة داخل الشاشة ${ov.card}`);
   rec('أخطاء ١', !L.errs.length, L.errs.join(' | ') || 'لا'); await L.b.close();
@@ -132,15 +131,15 @@ const overflow = p => p.evaluate(() => ({ doc: document.documentElement.scrollWi
   // ٦) نص الآية غير متاح: يظهر الخط بلا كلمات
   L = await launch(null, BASE, { noText: true }); p = L.p;
   await p.goto(URL0 + '#train'); await p.waitForTimeout(400); await p.click('[data-src=qari]'); await ready(p); await p.waitForTimeout(500);
-  const nt = await p.evaluate(() => ({ w: document.querySelectorAll('#ctSvg [data-word]').length, ar: document.querySelectorAll('#ctSvg [data-arrow]').length, hid: document.querySelector('#ayahText').hidden }));
+  const nt = await p.evaluate(() => { __C.draw(); return { w: __C.labelVis.length, ar: __C.ghostVis.length, hid: document.querySelector('#ayahText').hidden }; });
   rec('بلا نص', nt.w === 0 && nt.ar >= 2 && !nt.hid && !L.errs.length, `كلمات ${nt.w} · أسهم ${nt.ar} · عنوان الآية ظاهر ${!nt.hid}`); await L.b.close();
 
   // ٧) تمارين المقام: خط الصوت الجديد بلا أخطاء، والإصدار
   L = await launch(path.join(__dirname, 'tone147.wav')); p = L.p;
   await p.goto(URL0 + '#train'); await p.waitForTimeout(400); await p.selectOption('#tMaqam', 'bayati'); await p.selectOption('#tEx', 'jins1');
-  await p.click('#bLive'); await p.waitForTimeout(5500); const ex2 = await p.evaluate(() => ({ v: __C.voiceVis, ver: document.documentElement.innerHTML.includes('٦٫٤ — ٣٠ نوفمبر') })); await p.screenshot({ path: SHOT('exercise_live') }); await p.click('#bLive'); await p.waitForTimeout(500);
+  await p.click('#bLive'); await p.waitForTimeout(5500); const ex2 = await p.evaluate(() => ({ v: __C.voiceVis, ver: document.documentElement.innerHTML.includes('٦٫٥ — ٣٠ نوفمبر') })); await p.screenshot({ path: SHOT('exercise_live') }); await p.click('#bLive'); await p.waitForTimeout(500);
   const sw = fs.readFileSync(path.join(__dirname, '../dist/sw.js'), 'utf8');
-  rec('التمارين والإصدار', ex2.v && ex2.v.runs >= 1 && /maqam-v6\.4/.test(sw) && !L.errs.length, `مقاطع الخط ${ex2.v && ex2.v.runs} · ذاكرة العامل maqam-v6.4 ${/maqam-v6\.4/.test(sw)} · أخطاء ${L.errs.join(' | ') || 'لا'}`);
+  rec('التمارين والإصدار', ex2.v && ex2.v.runs >= 1 && /maqam-v6\.5/.test(sw) && ex2.ver && !L.errs.length, `مقاطع الخط ${ex2.v && ex2.v.runs} · ذاكرة العامل maqam-v6.5 ${/maqam-v6\.5/.test(sw)} · أخطاء ${L.errs.join(' | ') || 'لا'}`);
   await L.b.close();
   console.log(fails ? `\n${fails} FAIL` : '\nALL PASS');
   process.exit(fails ? 1 : 0);

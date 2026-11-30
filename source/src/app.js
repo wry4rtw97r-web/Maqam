@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٦٫٤ — ٣٠ نوفمبر';
+const D = window.MAQAM_DATA; const VERSION = '٦٫٥ — ٣٠ نوفمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -233,136 +233,226 @@ function buildTargets(m, kind, spb) {
   return out;
 }
 
-/* ================= اللوحة (المقام + صوتك) ================= */
+/* ================= خط اللحن (٦٫٥): اللوحة الوحيدة — الهدف خطّ بأسهم الصعود والنزول، وصوتك يُرسم عليه مباشرة =================
+   الزمن من اليمين إلى اليسار على «شريط» يتّسع لكل كلمة (أو اسم درجة) تحت الخط، والنافذة تتقدّم بنعومة مع مؤشر الآن */
 const Chart = {
-  cv: null, g: null, W: 0, H: 0, dpr: 1, gut: 70,
-  m: null, targets: [], voice: [], now: 0, win: 7, overview: false, dur: 0,
-  lo: -200, hi: 1400, tol: 45, hint: '', hideVoice: false,
+  cv: null, g: null, W: 0, H: 0, dpr: 1,
+  m: null, targets: [], voice: [], now: 0, overview: false, dur: 0,
+  lo: -200, hi: 1400, vlo: -150, vhi: 650, tol: 45, hint: '', hideVoice: false, ref: null, ct: null, rmap: null, rnow: 0, live: null,
   init() { this.cv = $('#cv'); this.g = this.cv.getContext('2d'); const ro = new ResizeObserver(() => this.resize()); ro.observe(this.cv); this.ro = ro; this.resize(); },
-  resize() { const r = this.cv.getBoundingClientRect(); this.dpr = Math.min(3, window.devicePixelRatio || 1); this.W = r.width; this.H = r.height; this.cv.width = Math.max(1, r.width * this.dpr); this.cv.height = Math.max(1, r.height * this.dpr); this.gut = r.width < 420 ? 64 : 78; this.draw(); },
+  resize() { const r = this.cv.getBoundingClientRect(); this.dpr = Math.min(3, window.devicePixelRatio || 1); this.W = r.width; this.H = r.height; this.cv.width = Math.max(1, Math.round(r.width * this.dpr)); this.cv.height = Math.max(1, Math.round(r.height * this.dpr)); this.strip = null; this.draw(); },
   setup(m, targets, ref, ct) {
-    this.m = m; this.targets = targets || []; this.ref = ref || null; this.ct = ref ? ct || null : null; this.rmap = null; this.rnow = 0; this.voice = []; this.now = 0; this.overview = false;
+    this.m = m; this.targets = targets || []; this.ref = ref || null; this.ct = ref ? ct || null : null; this.rmap = null; this.rnow = 0; this.voice = []; this.now = 0; this.overview = false; this.strip = null;
+    // مدى طيّ الأوكتاف في التقييم المباشر (كما كان)
     const rc = (ref || []).filter(p => p.c != null).map(p => p.c).sort((a, b) => a - b);
     const cs = [...m.asc, ...(m.desc || []), ...(m.ext || []), ...this.targets.map(t => t.c), ...(rc.length ? [rc[Math.floor(rc.length * 0.02)], rc[Math.floor(rc.length * 0.98)]] : [])];
     this.lo = Math.min(-150, Math.min(...cs) - 120); this.hi = Math.max(1350, Math.max(...cs) + 120);
-    this.draw();
+    // المدى الرأسي للعرض: ما يستعمله الهدف فقط (لا شبكة درجات)
+    let a, b; if (this.ct) { a = this.ct.lo; b = this.ct.hi; } else if (this.targets.length) { a = Math.min(...this.targets.map(t => t.c)); b = Math.max(...this.targets.map(t => t.c)); } else { a = 0; b = Math.max(...m.asc); }
+    a = Math.min(a, 0); const span = Math.max(450, b - a), mid = (a + b) / 2, pad = Math.max(110, span * 0.12);
+    this.vlo = mid - span / 2 - pad; this.vhi = mid + span / 2 + pad;
+    ctUI(); this.draw();
   },
-  y(c) { const pad = 16; return pad + (this.hi - c) / (this.hi - this.lo) * (this.H - 2 * pad); },
-  plotW() { return this.W - this.gut; },
-  nowX() { return this.plotW() * 0.64; },
-  x(t) { if (this.overview) { const w = this.plotW() - 16; return 8 + w - (t / Math.max(1, this.dur)) * w; } return this.nowX() - (t - this.now) * (this.plotW() / this.win); },
+  mode() { return this.ct ? 'qari' : this.targets.length ? 'ex' : 'free'; },
+  // زمن المحور: زمن القارئ في «قلّد القارئ» (يقف مع «انتظرني»)، وزمن الجلسة فيما عداه
+  axisNow() { return this.ct && this.rmap ? this.rnow : this.mapT(this.now); },
+  tOfP(p) { return this.ct ? (p.rt != null ? p.rt : p.t) : this.mapT(p.t); },
+  // التمارين مع «انتظرني»: تطول الدرجة الحالية في زمن الجلسة، أما على الخط فيقف المؤشر عند آخرها حتى تصيبها
+  mapT(t) {
+    const tg = this.targets; if (!tg.length || this.ct || tg[0].p0 == null) return t;
+    let i = this._mi || 0; if (i >= tg.length || t < tg[i].t0 - 1e-9) i = 0;
+    while (i < tg.length && t > tg[i].t1) i++; this._mi = Math.max(0, i - 1);
+    if (i >= tg.length) { const l = tg[tg.length - 1]; return l.p1 + (t - l.t1); }
+    const n = tg[i]; if (t >= n.t0) return n.p0 + Math.min(t - n.t0, Math.max(0, n.p1 - n.p0 - 0.02));
+    return n.p0 - (n.t0 - t);
+  },
   css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); },
-  colors() { if (!this._c || this._ct !== document.documentElement.dataset.theme) { const s = getComputedStyle(this.cv); const probe = n => { this.cv.style.color = `var(${n})`; return getComputedStyle(this.cv).color; }; this._c = { bg: probe('--card'), ink: probe('--ink'), mute: probe('--mute'), rule: probe('--rule'), lap: probe('--lap'), lap2: probe('--lap2'), ver: probe('--ver'), wash: probe('--wash'), near: probe('--near') }; this._ct = document.documentElement.dataset.theme; } return this._c; },
-  // زمن اللوحة لزمن القارئ rt: في «انتظرني» يتأخر القارئ عنك، فالماضي من سجلّ التقدّم، والآتي بعد الآن
-  tOf(rt) {
-    const M = this.rmap; if (!M || !M.length || this.overview) return rt;
-    if (rt >= this.rnow) return this.now + (rt - this.rnow);
-    let lo = 0, hi = M.length - 1; if (rt <= M[0][1]) return M[0][0] - (M[0][1] - rt);
-    while (lo < hi) { const md = (lo + hi) >> 1; if (M[md][1] < rt) lo = md + 1; else hi = md; } return M[lo][0];
+  colors() { const th = document.documentElement.dataset.theme + '|' + (matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); if (!this._c || this._ct !== th) { const probe = n => { this.cv.style.color = `var(${n})`; return getComputedStyle(this.cv).color; }; this._c = { bg: probe('--card'), ink: probe('--ink'), mute: probe('--mute'), rule: probe('--rule'), lap: probe('--lap'), lap2: probe('--lap2'), ver: probe('--ver'), wash: probe('--wash'), near: probe('--near'), good: probe('--good') }; this._ct = th; } return this._c; },
+  // ===== الشريط: زمن ← موضع (بكسل) يتّسع لكل كلمة أو اسم درجة، خطّياً فيما بينها =====
+  FS() { return this.W < 340 ? 20 : 22; },
+  mkStrip(segs, pps, t0) {
+    const A = [[t0, 0]]; let lt = t0, lx = 0;
+    for (const s of segs) { const a = Math.max(s.a, lt); if (a > lt) { lx += (a - lt) * pps; A.push([a, lx]); } const b = Math.max(s.b, a + 0.01), w = Math.max(s.minW, (b - a) * pps); s.x0 = lx; lx += w; s.x1 = lx; A.push([b, lx]); lt = b; }
+    const sx = t => { if (t <= A[0][0]) return A[0][1] - (A[0][0] - t) * pps; for (let i = 1; i < A.length; i++) if (t <= A[i][0]) { const p = A[i - 1], q = A[i]; return p[1] + (q[1] - p[1]) * (t - p[0]) / ((q[0] - p[0]) || 1e-9); } const l = A[A.length - 1]; return l[1] + (t - l[0]) * pps; };
+    return { A, sx, segs, pps };
   },
-  arrow(g, x, y, ux, uy, L, W) { const H = CT.head(x, y, ux, uy, L, W); g.beginPath(); g.moveTo(H[0][0], H[0][1]); g.lineTo(H[1][0], H[1][1]); g.lineTo(H[2][0], H[2][1]); g.closePath(); g.fill(); g.stroke(); },
-  drawGhost(g, C, PW) {
-    const ct = this.ct, Y = c => this.y(clamp(c, this.lo, this.hi)), vis = [];
+  tw(txt, font) { const k = font + '|' + txt, M = this._tw || (this._tw = new Map()); if (!M.has(k)) { this.g.font = font; M.set(k, this.g.measureText(txt).width); } return M.get(k); },
+  fontW() { return `${this.FS()}px Amiri, "Noto Naskh Arabic", serif`; },
+  fontD: '600 15px "IBM Plex Sans Arabic", system-ui, sans-serif',
+  buildStrip(PWd) {
+    const md = this.mode();
+    if (md === 'qari') {
+      const q = T.qari, key = [this.ct && this.ct.dur, q && q.text, PWd, this.FS()].join('|');
+      if (this.strip && this.strip.key === key && this.strip.ct === this.ct) return this.strip;
+      const ct = this.ct, words = q && q.text ? CT.align(ct, CT.words(q.text)) : [], f = this.fontW(), gap = this.FS() * 0.45;
+      const segs = words.map(w => ({ a: w.a, b: w.b, w: w.w, minW: this.tw(w.w, f) + gap }));
+      const S2 = this.mkStrip(segs, Math.max(44, PWd / 6), Math.min(0, ct.t0) - 0.3); S2.key = key; S2.ct = ct; S2.t0 = ct.t0; S2.t1 = ct.dur; S2.font = f;
+      const anchors = S2.A.map(a => a[0]);
+      S2.runs = ct.runs.map(r => ({ x0: S2.sx(r.t0), x1: S2.sx(r.t1), P: CT.slice(r, r.t0, r.t1, anchors).map(p => [S2.sx(p.t), p.c]) }));
+      S2.moves = ct.moves.map(m => { const c = CT.at(ct, m.at); if (c == null) return null; const t1 = Math.max(m.a.t, m.at - 0.1), t2 = Math.min(m.b.t, m.at + 0.1); return { dir: m.dir > 0 ? 'up' : 'down', x: S2.sx(m.at), c, x1: S2.sx(t1), c1: CT.at(ct, t1) ?? c, x2: S2.sx(t2), c2: CT.at(ct, t2) ?? c }; }).filter(Boolean);
+      S2.orns = ct.orns.map(o => ({ x0: S2.sx(o.t0), x1: S2.sx(o.t1), c: Math.max(CT.at(ct, o.t0) ?? -1e9, CT.at(ct, o.t1) ?? -1e9) })).filter(o => o.c > -1e8 && o.x1 - o.x0 >= 8);
+      S2.peak = { x: S2.sx(ct.peak.t), c: ct.peak.c };
+      S2.labels = segs.map(s => ({ w: s.w, a: s.a, b: s.b, x: (s.x0 + s.x1) / 2 }));
+      S2.degs = [...new Set(ct.runs.flatMap(r => r.pts.map(p => nearestDeg(this.m, p.c))))];
+      return (this.strip = S2);
+    }
+    if (md === 'ex') { // يُبنى كل إطار: مع «انتظرني» تطول الدرجة الحالية وتتأخر ما بعدها
+      const tg = this.targets, f = this.fontD;
+      const segs = tg.map(n => ({ a: n.p0 ?? n.t0, b: n.p1 ?? n.t1, w: degName(this.m, n.c) || westName(this.m.tonicAbs + n.c), minW: 0, n }));
+      segs.forEach(s => { s.minW = this.tw(s.w, f) + 12; });
+      const ov = this.overview && this.dur > 0, pps = ov ? PWd / Math.max(1, this.dur) : Math.max(40, PWd / 7);
+      if (ov) segs.forEach(s => { s.minW = 0; });
+      const S2 = this.mkStrip(segs, pps, ov ? 0 : Math.min(0, tg[0].t0) - 0.6); S2.t0 = tg[0].p0 ?? tg[0].t0; S2.t1 = tg[tg.length - 1].p1 ?? tg[tg.length - 1].t1; S2.font = f;
+      S2.labels = segs.map(s => ({ w: s.w, a: s.a, b: s.b, x: (s.x0 + s.x1) / 2, x0: s.x0, x1: s.x1, n: s.n, fit: s.x1 - s.x0 >= this.tw(s.w, f) + 4 }));
+      S2.degs = [...new Set(tg.map(n => n.c))]; S2.ov = ov;
+      return S2;
+    }
+    const ov = this.overview && this.dur > 0, S2 = this.mkStrip([], ov ? PWd / Math.max(1, this.dur) : Math.max(40, PWd / 7), 0); S2.t0 = 0; S2.t1 = ov ? this.dur : null; S2.labels = []; S2.degs = []; S2.ov = ov; return S2;
+  },
+  // الخطّ الأفقي: موضع الشاشة لموضع الشريط
+  geom() {
+    const side = !!S.sideDeg, gut = side ? 50 : 0, L = 8, R = this.W - 8 - gut, PWd = R - L;
+    const st = this.buildStrip(PWd), md = this.mode(), hasLab = st.labels && st.labels.length;
+    const band = md === 'qari' ? (hasLab ? Math.round(this.FS() * 1.75) : 6) : md === 'ex' ? 30 : 6, top = 30, bot = this.H - band - 8;
+    const an = this.axisNow(), sxN = st.sx(an), sxS = st.sx(st.t0 ?? 0);
+    let v;
+    if (st.ov) v = st.sx(0) + PWd; // عرض كامل: من الصفر عند اليمين
+    else if (st.t1 == null) v = Math.max(sxS - 10, sxN - 0.72 * PWd) + PWd; // حرّ: لا هدف، فالماضي فقط
+    else { const sxE = st.sx(st.t1); v = clamp(sxN - 0.3 * PWd, sxS - 14, Math.max(sxS - 14, sxE + 14 - PWd)) + PWd; }
+    // v: موضع الشريط عند الحافة اليسرى؛ x = L + (v - sx)
+    const X = sx => L + (v - sx), Y = c => top + (this.vhi - clamp(c, this.vlo, this.vhi)) / (this.vhi - this.vlo) * (bot - top);
+    return { st, L, R, PWd, gut, side, top, bot, band, X, Y, an, nowX: X(sxN), md };
+  },
+  nowX() { return this.geom().nowX; },
+  arrow(g, x, y, ux, uy, L, W) { const H = CT.head(x, y, ux, uy, L, W); g.beginPath(); g.moveTo(H[0][0], H[0][1]); g.lineTo(H[1][0], H[1][1]); g.lineTo(H[2][0], H[2][1]); g.closePath(); g.fill(); g.stroke(); return H; },
+  vcol(p, C) { if (p.d == null) return p.ok ? C.good : p.ok === false ? C.ver : C.mute; const a = Math.abs(p.d); return p.ok ? C.good : a <= 2 * (this.tol || 35) ? C.near : C.ver; },
+  // مقاطع خط الصوت (تنقطع في صمت أطول من ١٥٠ م ث) بعد تنعيم خفيف للعرض؛ الزمن زمن المحور
+  userRuns(voice, tMax = Infinity, keep) {
+    const out = []; let cur = null, lt = -9, lst = -9;
+    for (const p of voice) {
+      if (p.t > tMax) break; if (p.c == null) continue; const t = this.tOfP(p);
+      if (cur && p.t - lst <= CT.UGAP && t - lt < 0.002) { lst = p.t; continue; } // «انتظرني»: القارئ واقف، فلا تتكدّس النقاط في موضع واحد
+      if (keep && !keep(t)) { cur = null; lt = -9; continue; }
+      if (!cur || p.t - lst > CT.UGAP) { cur = []; out.push(cur); } cur.push({ t, c: p.c, p }); lt = t; lst = p.t;
+    }
+    return out.map(r => r.map((q, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(r.length - 1, i + 3); j++) { s += r[j].c; n++; } return { t: q.t, c: s / n, p: q.p }; }));
+  },
+  drawTarget(g, C, G) {
+    const { st, X, Y, L, R, md } = G, vis = [], lw = 3, tolPx = Math.abs(Y(0) - Y(this.tol || 35)), halo = clamp(tolPx * 2, 8, 22);
+    const inV = (a, b) => Math.max(a, b) >= L - 30 && Math.min(a, b) <= R + 30;
     g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const r of ct.runs) {
-      const xa = this.x(this.tOf(r.t0)), xb = this.x(this.tOf(r.t1)); if (xa < -20 || xb > PW + 20) continue;
-      const P = r.pts.map(p => [this.x(this.tOf(p.t)), Y(p.c)]);
-      g.strokeStyle = C.lap2; g.lineWidth = 7; g.globalAlpha = 0.85; g.beginPath(); CT.curve(g, P); g.stroke();
-      g.strokeStyle = C.lap; g.lineWidth = 1.4; g.globalAlpha = 0.35; g.setLineDash([5, 5]); g.beginPath(); CT.curve(g, P); g.stroke(); g.setLineDash([]);
+    const stroke = (path, w, col, a, dash) => { g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = a; g.setLineDash(dash || []); g.beginPath(); path(); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; };
+    let peak = null; const arrows = [];
+    if (md === 'qari') {
+      for (const r of st.runs) { const xa = X(r.x0), xb = X(r.x1); if (!inV(xa, xb)) continue; const P = r.P.map(p => [X(p[0]), Y(p[1])]); stroke(() => CT.curve(g, P), halo, C.lap2, 0.7); stroke(() => CT.curve(g, P), lw, C.lap, 1); }
+      for (const o of st.orns) { const xa = X(o.x0), xb = X(o.x1); if (!inV(xa, xb)) continue; const yy = Y(o.c) - 12, n = Math.max(2, Math.round(Math.abs(xa - xb) / 7)); stroke(() => { g.moveTo(xa, yy); for (let k = 1; k <= n; k++) g.quadraticCurveTo(xa + (xb - xa) * (k - 0.5) / n, yy + (k % 2 ? -4 : 4), xa + (xb - xa) * k / n, yy); }, 1.8, C.lap, 1); }
+      for (const m of st.moves) { const x0 = X(m.x); if (x0 < L - 10 || x0 > R + 10) continue; arrows.push({ dir: m.dir, x: x0, y: Y(m.c), dx: X(m.x2) - X(m.x1), dy: Y(m.c2) - Y(m.c1) }); }
+      peak = { x: X(st.peak.x), y: Y(st.peak.c) };
+    } else if (md === 'ex') {
+      const labs = st.labels, act = this.activeT();
+      // مقاطع متصلة: درجة مسطّحة، وانتقال ناعم قصير إلى التالية
+      let path = [], groups = [path];
+      labs.forEach((l, i) => {
+        const xR = X(l.x0), xL = X(l.x1), j = Math.min(7, (xR - xL) * 0.2), y = Y(l.n.c);
+        l.xR = xR - j; l.xL = xL + j; l.y = y;
+        const nx = labs[i + 1];
+        if (path.length && path.gap) { groups.push(path = []); }
+        path.push(l);
+        if (nx && nx.a - l.b > 0.05) path.gap = true;
+      });
+      const draw = (w, col, a) => { for (const grp of groups) { if (!grp.length) continue; const first = grp[0], last = grp[grp.length - 1]; if (!inV(first.xR, last.xL)) continue;
+        stroke(() => { g.moveTo(first.xR, first.y); grp.forEach((l, k) => { g.lineTo(l.xL, l.y); const nx = grp[k + 1]; if (nx) { const xm = (l.xL + nx.xR) / 2; g.bezierCurveTo(xm, l.y, xm, nx.y, nx.xR, nx.y); } }); }, w, col, a); } };
+      draw(halo, C.lap2, 0.7); draw(lw, C.lap, 1);
+      // الدرجة الحالية أعرض
+      if (act) { const l = labs.find(x => x.n === act); if (l) stroke(() => { g.moveTo(l.xR, l.y); g.lineTo(l.xL, l.y); }, 6, C.lap, 1); }
+      // أسهم الانتقال، ووصلة منقّطة عبر الوقفة القصيرة
+      labs.forEach((l, i) => { const nx = labs[i + 1]; if (!nx || Math.abs(nx.n.c - l.n.c) < 20) return; const rest = nx.a - l.b > 0.05; if (rest && nx.a - l.b > 1.6) return;
+        if (rest) stroke(() => { const xm = (l.xL + nx.xR) / 2; g.moveTo(l.xL, l.y); g.bezierCurveTo(xm, l.y, xm, nx.y, nx.xR, nx.y); }, 1.6, C.lap, 0.55, [3, 4]);
+        const xm = (l.xL + nx.xR) / 2; if (xm < L - 10 || xm > R + 10) return; if (st.ov && Math.min(l.xR - l.xL, nx.xR - nx.xL) < 18) return; arrows.push({ dir: nx.n.c > l.n.c ? 'up' : 'down', x: xm, y: (l.y + nx.y) / 2, dx: nx.xR - l.xL, dy: nx.y - l.y, rest, i }); });
+      // الدرجة المميِّزة: عقدة أكبر قليلاً، وأعلى نغمة: نقطة حمراء
+      let pk = null; for (const l of labs) if (!pk || l.n.c > pk.n.c + 1) pk = l;
+      for (const l of labs) { const x = (l.xR + l.xL) / 2; if (x < L - 6 || x > R + 6 || l === pk || (st.ov && l.xR - l.xL < 14)) continue; if (tolFor(this.m, l.n.c).alts.length) { g.fillStyle = C.bg; g.strokeStyle = C.lap; g.lineWidth = 2.2; g.beginPath(); g.arc(x, l.y, 4.8, 0, 7); g.fill(); g.stroke(); } }
+      if (pk) peak = { x: (pk.xR + pk.xL) / 2, y: pk.y };
+      // نسبة الإصابة بعد التقييم
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '600 12px "IBM Plex Sans Arabic",sans-serif';
+      for (const l of labs) { const n = l.n; if (n.hit == null || !(this.overview || !T.sess || this.now > n.t1)) continue; const x = (l.xR + l.xL) / 2; if (x < L || x > R || l.xR - l.xL < 28) continue; g.fillStyle = n.hit >= 0.6 ? C.good : C.ver; g.fillText(AR_DIG(Math.round(n.hit * 100)) + '٪', x, l.y - 13); }
     }
-    for (const o of ct.orns) { const xa = this.x(this.tOf(o.t0)), xb = this.x(this.tOf(o.t1)); if (xa < -10 || xb > PW + 10 || xa - xb < 8) continue; const c = CT.at(ct, o.t0); if (c == null) continue; const yy = Y(c) - 11, n = Math.max(2, Math.round((xa - xb) / 7)); g.strokeStyle = C.lap; g.globalAlpha = 0.5; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xa, yy); for (let k = 1; k <= n; k++) g.quadraticCurveTo(xa + (xb - xa) * (k - 0.5) / n, yy + (k % 2 ? -4 : 4), xa + (xb - xa) * k / n, yy); g.stroke(); }
-    g.fillStyle = C.lap; g.strokeStyle = C.lap; g.lineWidth = 1; g.globalAlpha = 0.55;
-    for (const m of ct.moves) {
-      const ta = m.at, c = CT.at(ct, ta); if (c == null) continue; const x0 = this.x(this.tOf(ta)); if (x0 < -10 || x0 > PW + 10) continue;
-      const t1 = Math.max(m.a.t, ta - 0.1), t2 = Math.min(m.b.t, ta + 0.1), [ux, uy] = CT.dirv(this.x(this.tOf(t2)) - this.x(this.tOf(t1)) || -1, Y(CT.at(ct, t2) ?? c) - Y(CT.at(ct, t1) ?? c), m.dir > 0), y0 = Y(c);
-      this.arrow(g, x0 + ux * 6, y0 + uy * 6, ux, uy, 12, 6); vis.push({ dir: m.dir > 0 ? 'up' : 'down', x: x0, y: y0 });
-    }
+    g.fillStyle = C.lap; g.strokeStyle = C.lap; g.lineWidth = 1.2;
+    for (const a of arrows) { const [ux, uy] = CT.dirv(a.dx || -1, a.dy, a.dir === 'up'), H = this.arrow(g, a.x + ux * 6, a.y + uy * 6, ux, uy, 13, 6.5); vis.push({ dir: a.dir, i: a.i, x: a.x, y: a.y, tipY: H[0][1], baseY: (H[1][1] + H[2][1]) / 2, tipX: H[0][0], baseX: (H[1][0] + H[2][0]) / 2 }); }
+    if (peak && peak.x >= L - 6 && peak.x <= R + 6) { g.fillStyle = C.ver; g.strokeStyle = C.bg; g.lineWidth = 2; g.beginPath(); g.arc(peak.x, peak.y, 5.2, 0, 7); g.fill(); g.stroke(); this.peakVis = peak; } else this.peakVis = null;
     g.restore(); this.ghostVis = vis;
   },
-  vcol(p, C) { if (p.d == null) return p.ok ? C.lap : p.ok === false ? C.ver : C.mute; const a = Math.abs(p.d); return p.ok ? C.lap : a <= 2 * (this.tol || 35) ? C.near : C.ver; },
-  // مقاطع خط الصوت (تنقطع في صمت أطول من ١٥٠ م ث) بعد تنعيم خفيف للعرض
-  userRuns(voice, tMax = Infinity, xa = -Infinity, xb = Infinity) {
-    const out = []; let cur = null, lt = -9;
-    for (const p of voice) { if (p.t > tMax) break; if (p.c == null) continue; const x = this.x(p.t); if (x > xb || x < xa) { cur = null; lt = -9; continue; } if (!cur || p.t - lt > CT.UGAP) { cur = []; out.push(cur); } cur.push(p); lt = p.t; }
-    return out.map(r => r.map((p, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(r.length - 1, i + 3); j++) { s += r[j].c; n++; } return { t: p.t, c: s / n, p }; }));
+  activeT() { if (this.mode() !== 'ex' || !T.sess || this.overview) return null; const s = T.sess; if (s.follow && s.mode === 'live') return s.targets[s.cur] && this.now >= s.targets[s.cur].t0 ? s.targets[s.cur] : null; return this.targets.find(n => this.now >= n.t0 && this.now <= n.t1) || null; },
+  drawLabels(g, C, G) {
+    const { st, X, L, R, md, an } = G, out = []; if (!st.labels || !st.labels.length) { this.labelVis = out; return; }
+    if (st.ov && !st.labels.every(l => l.fit)) { this.labelVis = out; return; } // عرض كامل مزدحم: بلا أسماء خير من اسم واحد
+    const playing = !!T.sess && !this.overview, y = this.H - (md === 'qari' ? Math.round(this.FS() * 0.6) : 10);
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; try { g.direction = 'rtl'; } catch (e) { }
+    for (const l of st.labels) { const x = X(l.x); if (x < L - 60 || x > R + 60) continue; if (st.ov && !l.fit) continue; const cur = playing && an >= l.a && an < l.b;
+      g.font = md === 'qari' ? (cur ? '700 ' : '') + st.font : st.font; const tw = g.measureText(l.w).width || 1, fr = (Math.min(this.W - 2, x + tw / 2) - Math.max(2, x - tw / 2)) / tw, fa = clamp((fr - 0.55) / 0.4, 0, 1); if (!fa) continue; // الكلمة عند حافة اللوحة تظهر تدريجياً لا مقطوعة
+      g.fillStyle = cur ? C.lap : C.ink; g.globalAlpha = fa * (md === 'ex' && playing && an > l.b ? 0.55 : 1); g.fillText(l.w, x, y); out.push({ w: l.w, x, y, cur }); }
+    g.restore(); this.labelVis = out;
   },
-  drawVoice(g, C, PW) {
-    const runs = this.userRuns(this.voice, this.overview ? Infinity : this.now, -6, PW + 6), Y = c => this.y(clamp(c, this.lo, this.hi)); let lastP = null; const arr = [];
-    g.save(); g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+  drawSide(g, C, G) {
+    const { st, Y, R, top, bot } = G; if (!G.side) return; const degs = (st.degs || []).slice().sort((a, b) => b - a); let lastY = -99;
+    g.save(); g.strokeStyle = C.rule; g.lineWidth = 1; g.beginPath(); g.moveTo(R + 6.5, top - 8); g.lineTo(R + 6.5, bot + 4); g.stroke();
+    g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = '500 12px "IBM Plex Sans Arabic",sans-serif';
+    for (const c of degs) { const y = Y(c); if (Math.abs(y - lastY) < 13) continue; lastY = y; g.strokeStyle = C.mute; g.beginPath(); g.moveTo(R + 3, y); g.lineTo(R + 10, y); g.stroke(); g.fillStyle = c === 0 ? C.lap : C.mute; g.fillText(degName(this.m, c) || westName(this.m.tonicAbs + c), this.W - 4, y); }
+    g.restore();
+  },
+  drawVoice(g, C, G) {
+    const { X, Y, st, L, R } = G, sx = st.sx, runs = this.userRuns(this.voice, this.overview || !T.sess ? Infinity : this.now, t => { const x = X(sx(t)); return x >= L - 8 && x <= R + 8; }); let lastP = null; const arr = [];
+    g.save(); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
     for (const r of runs) {
       let col = null, pts = [];
       const flush = () => { if (pts.length > 1) { g.strokeStyle = col; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke(); } };
-      for (const q of r) { const k = this.vcol(q.p, C), xy = [this.x(q.t), Y(q.c)]; if (k !== col) { flush(); const last = pts[pts.length - 1]; pts = last ? [last] : []; col = k; } pts.push(xy); }
-      flush(); if (r.length === 1) { g.fillStyle = col; g.beginPath(); g.arc(this.x(r[0].t), Y(r[0].c), 1.6, 0, 7); g.fill(); }
+      for (const q of r) { const k = this.vcol(q.p, C), xy = [X(sx(q.t)), Y(q.c)]; if (k !== col) { flush(); const last = pts[pts.length - 1]; pts = last ? [last] : []; col = k; } pts.push(xy); }
+      flush(); if (r.length === 1) { g.fillStyle = col; g.beginPath(); g.arc(X(sx(r[0].t)), Y(r[0].c), 1.6, 0, 7); g.fill(); }
       lastP = r[r.length - 1].p;
-      // أسهم اتجاه صوتك: الحركة تُحسب بعد أن يبتعد صوتك ٨٠ سنتاً عن آخر قمة أو قاع
+      // أسهم اتجاه صوتك (صغيرة): الحركة تُحسب بعد أن يبتعد صوتك ٨٠ سنتاً عن آخر قمة أو قاع
       for (const m of CT.turns(r, 80)) {
-        if (m.b.t - m.a.t < 0.08) continue; const q = CT.steep(r, m), i = r.indexOf(q), q1 = r[Math.max(0, i - 5)], q2 = r[Math.min(r.length - 1, i + 5)], x0 = this.x(q.t), y0 = Y(q.c);
-        const [ux, uy] = CT.dirv(this.x(q2.t) - this.x(q1.t) || -1, Y(q2.c) - Y(q1.c), m.dir > 0);
-        g.fillStyle = g.strokeStyle = this.vcol(q.p, C); g.lineWidth = 1; this.arrow(g, x0 + ux * 4, y0 + uy * 4, ux, uy, 9, 4.5); g.lineWidth = 3; arr.push({ dir: m.dir > 0 ? 'up' : 'down', x: x0, y: y0 });
+        if (m.b.t - m.a.t < 0.08) continue; const q = CT.steep(r, m), i = r.indexOf(q), q1 = r[Math.max(0, i - 5)], q2 = r[Math.min(r.length - 1, i + 5)], x0 = X(sx(q.t)), y0 = Y(q.c);
+        const [ux, uy] = CT.dirv(X(sx(q2.t)) - X(sx(q1.t)) || -1, Y(q2.c) - Y(q1.c), m.dir > 0);
+        g.fillStyle = g.strokeStyle = this.vcol(q.p, C); g.lineWidth = 1; this.arrow(g, x0 + ux * 4, y0 + uy * 4, ux, uy, 8, 4); g.lineWidth = 2.4; arr.push({ dir: m.dir > 0 ? 'up' : 'down', x: x0, y: y0 });
       }
     }
     g.restore(); this.voiceVis = { runs: runs.length, arrows: arr }; return lastP;
   },
   draw() {
-    const g = this.g; if (!g || !this.W) return; const C = this.colors(); const m = this.m;
+    const g = this.g; if (!g || !this.W) return; const C = this.colors(), m = this.m, t0p = performance.now();
+    if (T.sess) { const dt = t0p - (this._lf || 0); if (dt > 4 && dt < 200) this.fps = this.fps ? this.fps * 0.95 + 50 / dt : 1000 / dt; } this._lf = t0p;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.W, this.H);
     if (!m) return;
-    const PW = this.plotW();
-    // سطور الدرجات
-    const degs = [];
-    const all = new Set(); [...m.asc, ...(m.desc || []), ...(m.ext || [])].forEach(c => { for (const o of [-1200, 0, 1200]) { const v = c + o; if (v >= this.lo + 20 && v <= this.hi - 20) all.add(v); } });
-    const ascSet = new Set(m.asc.map(c => ((c % 1200) + 1200) % 1200));
-    [...all].sort((a, b) => a - b).forEach(c => degs.push({ c, desc: !ascSet.has(((c % 1200) + 1200) % 1200), t: c % 1200 === 0, gm: c === m.asc[m.ghammaz ?? 3] }));
-    g.lineWidth = 1;
-    for (const d of degs) {
-      const y = Math.round(this.y(d.c)) + 0.5;
-      g.strokeStyle = d.t ? C.lap : d.gm ? C.lap : C.rule; g.globalAlpha = d.t ? 0.9 : d.gm ? 0.6 : 1; g.lineWidth = d.t ? 1.6 : 1;
-      g.setLineDash(d.desc ? [4, 5] : d.gm ? [8, 4] : []); g.beginPath(); g.moveTo(0, y); g.lineTo(PW, y); g.stroke();
+    const G = this.geom(), { X, Y, L, R, top, bot } = G; this.G = G;
+    // سطر القرار الخفيف المتقطع وحده (لا شبكة درجات)
+    const yq = Math.round(Y(0)) + 0.5; g.save(); g.strokeStyle = C.mute; g.globalAlpha = 0.45; g.lineWidth = 1.2; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(L, yq); g.lineTo(R, yq); g.stroke(); g.setLineDash([]);
+    g.restore();
+    this.drawSide(g, C, G);
+    if (G.md !== 'free') this.drawTarget(g, C, G); else { this.ghostVis = []; this.peakVis = null; }
+    if (!G.side) { g.save(); g.font = '500 11px "IBM Plex Sans Arabic",sans-serif'; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.lineJoin = 'round'; g.strokeStyle = C.bg; g.lineWidth = 4; g.strokeText('القرار', L + 2, yq - 3); g.fillStyle = C.mute; g.fillText('القرار', L + 2, yq - 3); g.restore(); }
+    this.drawLabels(g, C, G);
+    const lastP = this.hideVoice ? null : this.drawVoice(g, C, G);
+    if (this.hideVoice) this.voiceVis = { runs: 0, arrows: [] };
+    // مؤشر الآن: خط رأسي، ودائرة على الهدف، ونقطة صوتك
+    const playing = !!T.sess && !this.overview, an = G.an; this.curVis = null;
+    if (playing && an >= -0.05 && G.nowX >= L - 2 && G.nowX <= R + 2) {
+      const nx = G.nowX; g.save(); g.strokeStyle = C.ink; g.globalAlpha = 0.4; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(nx, top - 18); g.lineTo(nx, bot + 6); g.stroke(); g.globalAlpha = 1;
+      const act = this.activeT(), tc = G.md === 'qari' ? CT.at(this.ct, an) : act ? act.c : null;
+      if (tc != null) { g.fillStyle = C.bg; g.strokeStyle = C.ink; g.lineWidth = 2.4; g.beginPath(); g.arc(nx, Y(tc), 5.8, 0, 7); g.fill(); g.stroke(); }
+      if (lastP && this.now - lastP.t < 0.18) { const y = Y(lastP.c), col = this.vcol(lastP, C); g.fillStyle = col; g.globalAlpha = 0.2; g.beginPath(); g.arc(nx, y, 10, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(nx, y, 4.6, 0, 7); g.fill(); }
+      g.restore(); this.curVis = { t: an, x: nx };
+      if (IS_LOCAL) T.ctCursor = { t: an, x: nx };
     }
-    g.setLineDash([]); g.globalAlpha = 1;
-    // ٦٫٤: لحن القارئ «شبحاً» مبسّطاً بأسهم الصعود والنزول، يتقدّم نحو خط الآن فترى ما بعده
-    if (this.ct) this.drawGhost(g, C, PW);
-    else if (this.ref) {
-      g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = C.lap2; g.beginPath(); let pen = false, lt = -9;
-      for (const p of this.ref) { const x = this.x(p.t); if (p.c == null || p.t - lt > CT.GAP || x < -10 || x > PW + 10) { pen = false; lt = p.t; if (p.c == null) continue; } const y = this.y(clamp(p.c, this.lo, this.hi)); if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y); lt = p.t; }
-      g.stroke();
+    // نسبة الإصابة الحية ومستوى الميكروفون (أعلى اليمين، صغيرة)
+    if (this.live && playing) {
+      const Lv = this.live; g.save(); g.textAlign = 'right'; g.textBaseline = 'top';
+      // مستوى الميكروفون: أربعة أعمدة صغيرة كإشارة الجوال
+      const lv = clamp((20 * Math.log10(Lv.level + 1e-6) + 60) / 50, 0, 1), bx = this.W - 8 - 4 * 5;
+      for (let k = 0; k < 4; k++) { const h = 4 + k * 3; g.fillStyle = lv > (k + 0.5) / 4.5 ? C.ink : C.rule; g.globalAlpha = lv > (k + 0.5) / 4.5 ? 0.7 : 1; g.fillRect(bx + k * 5, 18 - h, 3, h); } g.globalAlpha = 1;
+      if (Lv.n > 10 && !this.hideVoice) { g.fillStyle = C.mute; g.font = '600 13px "IBM Plex Sans Arabic",sans-serif'; g.fillText('إصابتك ' + AR_DIG(Math.round(Lv.ok / Lv.n * 100)) + '٪', bx - 8, 4); }
+      g.restore();
     }
-    // أشرطة المقام
-    for (const n of this.targets) {
-      const x1 = this.x(n.t1), x0 = this.x(n.t0); if (x0 < -10 || x1 > PW + 10) continue;
-      const tolPx = Math.abs(this.y(0) - this.y(tolFor(m, n.c).tol)); // سماحية الدرجة (أ٣): أضيق في الدرجة المميِّزة
-      const y = this.y(n.c), act = !this.overview && this.now >= n.t0 && this.now <= n.t1;
-      g.fillStyle = C.lap2; g.globalAlpha = act ? 0.95 : 0.6; rr(g, x1, y - tolPx, Math.max(2, x0 - x1 - 2), tolPx * 2, Math.min(8, tolPx)); g.fill();
-      g.globalAlpha = 1; g.fillStyle = C.lap; const bh = n.ok ? 9 : 5; rr(g, x1, y - bh / 2, Math.max(2, x0 - x1 - 2), bh, bh / 2); g.fill();
-      if (n.txt) { g.fillStyle = C.ink; g.font = '700 17px Amiri,serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(n.txt, (x0 + x1) / 2, y + tolPx + 18); }
-      if (n.hit != null && (this.overview || this.now > n.t1)) { g.fillStyle = n.hit >= 0.6 ? C.lap : C.ver; g.font = '600 12px "IBM Plex Sans Arabic",sans-serif'; g.textAlign = 'center'; g.fillText(AR_DIG(Math.round(n.hit * 100)) + '٪', (x0 + x1) / 2, y - tolPx - 5); }
-    }
-    // ٦٫٤: خط صوتك رفيع ناعم متصل، لا ينقطع إلا في صمت أطول من ١٥٠ م ث، ولونه بقربه من الهدف، وبأسهم حين يتغيّر اتجاهك
-    const lastP = this.hideVoice ? null : this.drawVoice(g, C, PW);
-    if (!this.overview) {
-      // خط الآن
-      const nx = this.nowX(); g.strokeStyle = C.ink; g.globalAlpha = 0.25; g.lineWidth = 1; g.beginPath(); g.moveTo(nx, 0); g.lineTo(nx, this.H); g.stroke(); g.globalAlpha = 1;
-      if (lastP && this.now - lastP.t < 0.18) { const y = this.y(clamp(lastP.c, this.lo, this.hi)); g.fillStyle = this.vcol(lastP, C); g.globalAlpha = 0.18; g.beginPath(); g.arc(nx, y, 9, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(nx, y, 4.5, 0, 7); g.fill(); }
-      // نسبة الإصابة الحية ومستوى الميكروفون
-      if (this.live) {
-        const L = this.live; g.textAlign = 'left'; g.textBaseline = 'top';
-        if (L.n > 10 && !this.hideVoice) { g.fillStyle = C.lap; g.font = '700 22px Amiri,serif'; g.fillText(AR_DIG(Math.round(L.ok / L.n * 100)) + '٪', 10, this.H - 46); }
-        const lv = clamp((20 * Math.log10(L.level + 1e-6) + 60) / 50, 0, 1);
-        g.fillStyle = C.wash; rr(g, 10, this.H - 16, 64, 6, 3); g.fill(); g.fillStyle = lv > 0.15 ? C.lap : C.mute; rr(g, 10, this.H - 16, Math.max(6, 64 * lv), 6, 3); g.fill();
-      }
-    }
-    // عمود الأسماء
-    g.fillStyle = C.bg; g.fillRect(PW, 0, this.gut, this.H); g.strokeStyle = C.rule; g.beginPath(); g.moveTo(PW + 0.5, 0); g.lineTo(PW + 0.5, this.H); g.stroke();
-    g.textAlign = 'right'; g.textBaseline = 'middle';
-    let lastY = -99;
-    for (const d of degs.slice().reverse()) {
-      const y = this.y(d.c); if (Math.abs(y - lastY) < 13) continue; lastY = y;
-      const nm = degName(m, d.c) || westName(m.tonicAbs + d.c);
-      g.fillStyle = d.t ? C.lap : d.desc ? C.mute : C.ink;
-      g.font = (d.t || d.gm ? '700 ' : '500 ') + (this.W < 420 ? 12 : 13) + 'px "IBM Plex Sans Arabic",sans-serif';
-      g.fillText(nm, this.W - 6, y);
-    }
+    const ms = performance.now() - t0p; this.ms = this.ms == null ? ms : this.ms * 0.95 + ms * 0.05;
   }
 };
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -482,63 +572,30 @@ const CT = {
     ts.add(Math.max(ta, run.t0)); ts.add(Math.min(tb, run.t1)); for (const e of extra || []) if (e > Math.max(ta, run.t0) && e < Math.min(tb, run.t1)) ts.add(e);
     return [...ts].sort((a, b) => a - b).map(t => ({ t, c: CT.at({ runs: [run] }, t) }));
   },
-  // ===== بطاقة خط اللحن فوق نص الآية =====
-  state(txt, warn) { const s = $('#ctState'); if (s) s.textContent = txt || ''; const b = $('#ctBody'); if (b && warn != null) b.innerHTML = warn ? `<p class="msg" data-cterr>${esc(warn)}</p>` : ''; const c = $('#ctCard'); if (c) c.classList.toggle('err', !!warn); },
+  // ===== بطاقة خط اللحن (٦٫٥: هي اللوحة الوحيدة، ترسمها Chart على اللوحة) =====
+  state(txt, warn) { const s = $('#ctState'); if (s) s.textContent = txt || ''; const b = $('#ctMsg'); if (b && warn != null) { b.innerHTML = warn ? `<p data-cterr>${esc(warn)}</p>` : ''; b.hidden = !warn; } const c = $('#ctCard'); if (c) c.classList.toggle('err', !!warn); },
   measure(words, px) { const cv = CT._cv || (CT._cv = document.createElement('canvas')), g = cv.getContext('2d'); g.font = `${px}px Amiri, "Noto Naskh Arabic", serif`; return words.map(w => g.measureText(w.w).width); },
   render() {
-    const q = T.qari, body = $('#ctBody'), card = $('#ctCard'); if (!body || !card) return;
-    const ct = q && q.ct; if (!ct) return;
-    const Wd = Math.round(body.clientWidth || card.clientWidth - 24); if (Wd < 60) return; CT._w = Wd;
-    const C = Chart.colors(), words = CT.align(ct, CT.words(q.text)), FS = Wd < 340 ? 21 : 23, pad = 4, gap = FS * 0.42;
-    // تخطيط الأسطر: الكلمات من اليمين، وكل سطر يُبسط على عرض البطاقة، وعرض خانة الكلمة يزيد بنسبة زمنها
-    const rows = []; if (words.length) { const wd = CT.measure(words, FS); let cur = [], w = 0;
-      words.forEach((x, i) => { const need = wd[i] + gap; if (cur.length && w + need > Wd - 2 * pad) { rows.push(cur); cur = []; w = 0; } cur.push({ ...x, tw: wd[i] }); w += need; }); if (cur.length) rows.push(cur); }
-    else rows.push(null);
-    const span = Math.max(300, ct.hi - ct.lo), mid = (ct.hi + ct.lo) / 2, cLo = mid - span / 2 - 30, cHi = mid + span / 2 + 30;
-    const SH = 74, TH = words.length ? FS * 1.7 : 6, RH = SH + TH; let svg = '', L = { rows: [], arrows: [], words: [] };
-    rows.forEach((row, ri) => {
-      const top = ri * RH, y = c => top + 8 + (cHi - clamp(c, cLo, cHi)) / (cHi - cLo) * (SH - 14); let A;
-      if (row) { const ta = row[0].a, tb = row[row.length - 1].b, base = row.reduce((s, x) => s + x.tw + gap, 0), extra = Math.max(0, Wd - 2 * pad - base), dsum = row.reduce((s, x) => s + (x.b - x.a), 0) || 1; let xr = Wd - pad; A = [];
-        row.forEach(x => { const sw = x.tw + gap + extra * (x.b - x.a) / dsum; A.push([x.a, xr]); x.cx = xr - sw / 2; xr -= sw; A.push([x.b, xr]); });
-        A.t0 = ta; A.t1 = tb; }
-      else { A = [[ct.t0, Wd - pad], [ct.dur, pad]]; A.t0 = ct.t0; A.t1 = ct.dur; }
-      const X = t => { if (t <= A[0][0]) return A[0][1]; for (let i = 1; i < A.length; i++) if (t <= A[i][0]) { const a = A[i - 1], b = A[i]; return b[0] - a[0] < 1e-6 ? b[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); } return A[A.length - 1][1]; };
-      const anchors = A.map(a => a[0]), inRow = t => t >= A.t0 - 1e-6 && t <= A.t1 + 1e-6;
-      L.rows.push({ top, t0: A.t0, t1: A.t1, A, X, y });
-      // سطر القرار الخفيف
-      if (0 >= cLo && 0 <= cHi) svg += `<line x1="${pad}" x2="${Wd - pad}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="${C.rule}" stroke-width="1" stroke-dasharray="3 4"/>`;
-      // الخط
-      for (const r of ct.runs) { const P = CT.slice(r, A.t0, A.t1, anchors).map(p => [X(p.t), y(p.c)]); if (P.length > 1) svg += `<path data-ct d="${CT.pathD(P)}" fill="none" stroke="${C.lap}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
-      // التحلية: موجة صغيرة فوق الموضع
-      for (const o of ct.orns) { const t0 = Math.max(o.t0, A.t0), t1 = Math.min(o.t1, A.t1); if (t1 - t0 < 0.08) continue; const xa = X(t0), xb = X(t1), n = Math.max(2, Math.round(Math.abs(xa - xb) / 6)), yy = Math.min(y(CT.at(ct, t0) ?? 0), y(CT.at(ct, t1) ?? 0)) - 9; let d = `M${xa.toFixed(1)} ${yy.toFixed(1)}`; for (let k = 1; k <= n; k++) { const xx = xa + (xb - xa) * k / n; d += `Q${(xa + (xb - xa) * (k - 0.5) / n).toFixed(1)} ${(yy + (k % 2 ? -4 : 4)).toFixed(1)} ${xx.toFixed(1)} ${yy.toFixed(1)}`; } svg += `<path data-orn d="${d}" fill="none" stroke="${C.lap}" stroke-width="1.6" stroke-linecap="round"/>`; }
-      // الأسهم: رأس على ثلثي الحركة، باتجاه الصعود أو النزول
-      for (const m of ct.moves) { const ta = m.at; if (!inRow(ta)) continue; const c = CT.at(ct, ta); if (c == null) continue;
-        const t1 = Math.max(m.a.t, ta - 0.1), t2 = Math.min(m.b.t, ta + 0.1), c1 = CT.at(ct, t1) ?? c, c2 = CT.at(ct, t2) ?? c;
-        const [ux, uy] = CT.dirv(X(t2) - X(t1) || -1, y(c2) - y(c1), m.dir > 0), x0 = X(ta), y0 = y(c), H = CT.head(x0 + ux * 5, y0 + uy * 5, ux, uy);
-        L.arrows.push({ dir: m.dir > 0 ? 'up' : 'down', t: ta, tipY: H[0][1], baseY: (H[1][1] + H[2][1]) / 2 });
-        svg += `<polygon data-arrow data-dir="${m.dir > 0 ? 'up' : 'down'}" points="${H.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${C.lap}" stroke="${C.lap}" stroke-width="1.2" stroke-linejoin="round"/>`; }
-      // أعلى نغمة
-      if (inRow(ct.peak.t)) svg += `<circle data-peak cx="${X(ct.peak.t).toFixed(1)}" cy="${y(ct.peak.c).toFixed(1)}" r="4.6" fill="${C.ver}" stroke="${C.bg}" stroke-width="1.5"/>`;
-      // الكلمات
-      if (row) for (const x of row) { svg += `<text data-word x="${x.cx.toFixed(1)}" y="${(top + SH + FS * 1.05).toFixed(1)}" text-anchor="middle" font-family="Amiri, 'Noto Naskh Arabic', serif" font-size="${FS}" fill="${C.ink}" direction="rtl">${esc(x.w)}</text>`; L.words.push({ w: x.w, a: x.a, b: x.b, x: x.cx, row: ri }); }
-    });
-    const H = rows.length * RH + 2;
-    body.innerHTML = `<svg id="ctSvg" viewBox="0 0 ${Wd} ${H}" height="${H}" role="img" aria-label="خط لحن القارئ فوق كلمات الآية">${svg}<g id="ctCur" visibility="hidden"><line x1="0" x2="0" y1="0" y2="0" stroke="${C.ink}" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><circle r="5.5" fill="${C.bg}" stroke="${C.ink}" stroke-width="2.5"/></g></svg>`;
-    CT.layout = L; $('#ayahText').hidden = !!words.length; CT.state(words.length ? 'المس لتسمع القارئ' : 'المس لتسمع القارئ (نص الآية لم يُحمَّل)');
-    if (IS_LOCAL) T.ctLayout = L;
+    const q = T.qari, ct = q && q.ct; if (!ct) return;
+    const words = q.text ? CT.words(q.text) : [];
+    Chart.strip = null; Chart.draw(); $('#ayahText').hidden = !!words.length; CT.state(words.length ? 'المس لتسمع القارئ' : 'المس لتسمع القارئ (نص الآية لم يُحمَّل)');
+    if (IS_LOCAL) T.ctLayout = { words: (Chart.strip && Chart.strip.labels) || [] };
   },
-  // مؤشر يتحرك على الخط أثناء تشغيل القارئ (أو أثناء تدريبك)
-  cursor(t) {
-    const g = document.getElementById('ctCur'), L = CT.layout, ct = T.qari && T.qari.ct; if (!g || !L || !ct) return;
-    const card = $('#ctCard'); if (card) card.classList.toggle('play', t != null);
-    if (t == null) { g.setAttribute('visibility', 'hidden'); return; }
-    const r = L.rows.find(r => t <= r.t1 + 0.2) || L.rows[L.rows.length - 1], tt = clamp(t, r.t0, r.t1), x = r.X(tt), c = CT.at(ct, tt);
-    g.setAttribute('visibility', 'visible'); const ln = g.firstChild, ci = g.lastChild;
-    ln.setAttribute('x1', x); ln.setAttribute('x2', x); ln.setAttribute('y1', r.top + 4); ln.setAttribute('y2', r.top + 70);
-    ci.setAttribute('cx', x); ci.setAttribute('cy', c == null ? r.top + 66 : r.y(c)); ci.setAttribute('opacity', c == null ? 0.35 : 1);
-    if (IS_LOCAL) T.ctCursor = { t, x, row: L.rows.indexOf(r) };
-  }
+  // المؤشر ترسمه اللوحة نفسها؛ هنا تُعلَّم البطاقة أثناء التشغيل فقط
+  cursor(t) { const card = $('#ctCard'); if (card) card.classList.toggle('play', t != null); }
 };
+// ٦٫٥: عنوان البطاقة ومفتاحها بحسب الوضع (قلّد القارئ / تمارين المقام)
+function ctUI() {
+  const md = Chart.mode(), q = md === 'qari', card = $('#ctCard'), leg = $('#ctLeg'); if (!card || !leg) return;
+  card.classList.toggle('q', T.src === 'qari');
+  const key = md + '|' + (T.src === 'qari'); if (leg.dataset.k === key) return; leg.dataset.k = key;
+  const up = '<span><svg viewBox="0 0 12 12"><path d="M2 10 10 2M10 2H5M10 2v5"/></svg>صعود</span>', dn = '<span><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 10H5M10 10V5"/></svg>نزول</span>';
+  const orn = '<span><svg viewBox="0 0 16 12"><path d="M1 6q2-5 4 0t4 0 4 0 2-2"/></svg>تحلية</span>', pk = '<span><i class="pk"></i>أعلى نغمة</span>', dist = '<span><i class="ds"></i>درجة مميِّزة</span>';
+  const you = '<span>صوتك: <b style="color:var(--good)">مصيب</b>·<b style="color:var(--near)">قريب</b>·<b style="color:var(--ver)">بعيد</b></span>';
+  leg.innerHTML = q ? up + dn + orn + pk + you : md === 'ex' ? up + dn + pk + dist + you : you;
+  const ap = card.querySelector('[data-approx]'); if (ap) ap.hidden = !q;
+  if (!q && T.src !== 'qari') CT.state(md === 'ex' ? 'المس لتسمع التمرين' : '');
+}
 // يُحفظ تحليل الطبقة لكل قارئ وآية (في الذاكرة وفي IndexedDB) فلا يُعاد
 const trPack = (tr, sr) => ({ v: 1, sr, t: Float32Array.from(tr, p => p.t), f: Float32Array.from(tr, p => p.f || 0), r: Float32Array.from(tr, p => p.r || 0) });
 const trUnpack = o => o && o.v === 1 && o.t && o.t.length ? Array.from(o.t, (t, i) => ({ t, f: o.f[i] || null, r: o.r[i] || null })) : null;
@@ -719,10 +776,10 @@ function trainNote() {
     : T.kind === 'qafla' ? (T.m.qafla ? `<span class="tag">${esc(T.m.qafla.label)}</span> ثلاث جمل نازلة تنتهي إلى القرار: ${T.m.qafla.seq.map(ph => ph.map(c => dname(c)).join(' ← ')).join(' ثم ')}. ليست نصّاً في التلاوة؛ والقارئ قد يقفل بغيرها.${citeTag(T.m.qafla.cite)}` : '<b data-noqafla>لا قفلة منصوصة؛ خذها من القارئ.</b> لم نجد في مراجعنا قفلة مكتوبة لهذا المقام. افتح «قلّد القارئ» واستمع إلى ختام الآية، ثم قلّده.')
     : T.kind === 'madd246' ? `<span class="tag">تمرين زمن</span> قل «قَا» معزولة بحركتين، ثم توقّف، ثم بأربع، ثم توقّف، ثم بستّ. كرّره بثلاث سرعات من شريط «السرعة». تعرض الأداة النسبة بين مدّاتك فقط، ولا زمن ثابت للحركة.${maddOK() ? '' : ` <b style="color:var(--ver)">معطّل: ${maddOffWhy()}.</b>`}` + maddNote()
     : T.kind === 'breath' ? 'خذ نفَساً عميقاً من البطن، ثم مُدّ «آ» على القرار بصوت هادئ ثابت أطول ما تستطيع دون إجهاد. تنتهي المحاولة إذا انقطع صوتك ٠٫٣ ثانية، وتُجرى ثلاث محاولات بينها دقيقة وتُعتمد أطولها.'
-    : T.kind === 'holds' ? 'مُدّ كل درجة ثانيتين حتى يصير خطّك أزرق ثابتاً، ثم انتقل. هذا أهم تمرين لضبط ربع التون.'
+    : T.kind === 'holds' ? 'مُدّ كل درجة ثانيتين حتى يصير خطّك أخضر ثابتاً، ثم انتقل. هذا أهم تمرين لضبط ربع التون.'
     : T.kind === 'free'
-    ? 'لا تُعزف نغمة أثناء تلاوتك، بل تُسمَع نغمة القرار مرة قبل البدء فقط. التمرين الحرّ: اقرأ آية بالمقام الذي اخترته، والأداة ترسم خطّك فوق سطور درجاته، ثم تقدّر أقرب مقام لتسجيلك، ومقام افتتاحك وختامك.'
-    : 'اضغط <b>ابدأ</b>: بعد العدّ تتحرك أشرطة المقام نحو الخط، واقرأ معها. خطّك يصير <b style="color:var(--lap)">أزرق</b> حين تصيب الدرجة و<b style="color:var(--ver)">أحمر</b> حين تبتعد. مع «انتظرني» لا ينتقل المقام إلى الدرجة التالية حتى تصيب الحالية. استعمل سماعة أذن ليسمع الميكروفون صوتك وحده.';
+    ? 'لا تُعزف نغمة أثناء تلاوتك، بل تُسمَع نغمة القرار مرة قبل البدء فقط. التمرين الحرّ: اقرأ آية بالمقام الذي اخترته، والأداة ترسم خطّك على اللوحة، ثم تقدّر أقرب مقام لتسجيلك، ومقام افتتاحك وختامك.'
+    : 'اضغط <b>ابدأ</b>: بعد العدّ يتحرك مؤشر على «خط اللحن»، وتحته أسماء الدرجات. السهم الصاعد: ارفع صوتك، والنازل: اخفضه. خطّك الرفيع يصير <b style="color:var(--good)">أخضر</b> حين تصيب الدرجة، و<b style="color:var(--near)">برتقالياً</b> حين تقترب، و<b style="color:var(--ver)">أحمر</b> حين تبتعد. مع «انتظرني» لا ينتقل المقام إلى الدرجة التالية حتى تصيب الحالية. استعمل سماعة أذن ليسمع الميكروفون صوتك وحده.';
 }
 function setBtns(mode) {
   const L = $('#bListen'), V = $('#bLive');
@@ -742,7 +799,7 @@ function stopSession(keep) {
     if (s.wl) try { s.wl.release(); } catch (e) { }
     if (s.stream) micClosed();
   }
-  Chart.live = null; Chart.hideVoice = false; CT.cursor(null); if (AE.ctx) AE.droneOff(); const en = $('#earNote'); if (en) en.hidden = true; const mm = $('#micMsg'); if (mm) mm.hidden = true; const tu = $('#tuner'); if (tu) tu.hidden = true; $('#count').textContent = ''; $('#hint').hidden = true; setBtns('');
+  Chart.live = null; Chart.hideVoice = false; CT.cursor(null); Chart.draw(); if (AE.ctx) AE.droneOff(); const en = $('#earNote'); if (en) en.hidden = true; const mm = $('#micMsg'); if (mm) mm.hidden = true; const tu = $('#tuner'); if (tu) tu.hidden = true; $('#count').textContent = ''; $('#hint').hidden = true; setBtns('');
   if (s && s.mode === 'live' && !keep) finishLive(s);
 }
 function startPlayback(mode, opts = {}) { // mode: listen | live
@@ -750,7 +807,7 @@ function startPlayback(mode, opts = {}) { // mode: listen | live
   const qari = T.src === 'qari' && T.qari && T.qari.ref ? T.qari : null;
   const madd = T.kind === 'madd246' && !qari;
   const targets = qari || T.kind === 'free' ? [] : curTargets();
-  targets.forEach(n => { n.d = n.t1 - n.t0; n.ext = 0; });
+  targets.forEach(n => { n.d = n.t1 - n.t0; n.ext = 0; n.p0 = n.t0; n.p1 = n.t1; }); // p0/p1: الزمن المرسوم على خط اللحن (لا يطول بالانتظار)
   Chart.tol = TOL[S.tol]; Chart.setup(T.m, targets, qari ? qari.ref : null, qari ? qari.ct : null);
   const lead = 2.2, t0 = ctx.currentTime + lead, follow = mode === 'live' && S.follow && targets.length > 0;
   // ٦٫٤: «انتظرني» مع القارئ: لا يتقدّم لحنه إلا حين يوافقه صوتك
@@ -775,7 +832,7 @@ function startPlayback(mode, opts = {}) { // mode: listen | live
   if (s.guard && !S.earHinted) { S.earHinted = true; Store.save(); toast('نصيحة: استعمل سماعة أذن، فصوت النغمة من مكبّر الجوال يدخل الميكروفون ويصعّب المطابقة.', 7000); }
   if (!quran) for (let k = 0; k < 3; k++) AE.tick(t0 - 2 + k);
   if (mode === 'live') { T.lastRec = null; Chart.live = { ok: 0, n: 0, level: 0 }; if (s.rec) { try { s.rec.start(); s.recAt = ctx.currentTime; } catch (e) { s.rec = null; } } }
-  T.sess = s; setBtns(mode); if (qari && qari.ct) ctView();
+  T.sess = s; setBtns(mode); ctView();
   const loop = () => {
     if (T.sess !== s) return;
     const t = ctx.currentTime - s.t0, dt = Math.min(0.1, Math.max(0, t - (s.lastT ?? t))); s.lastT = t; Chart.now = t;
@@ -1016,7 +1073,7 @@ function liveFrame(s, t, dt) {
   if (s.flash && t < s.flash.until) { h.hidden = false; h.textContent = s.flash.txt; h.style.color = s.flash.warn ? 'var(--ver)' : 'var(--lap)'; return; }
   if (s.hidden) { h.hidden = false; h.textContent = 'محاولة بلا خط: اعتمد على أذنك'; h.style.color = 'var(--mute)'; return; }
   if (d != null) {
-    h.hidden = false; const cents = (d > 0 ? '+' : '') + Math.round(d) + '¢';
+    h.hidden = false; const cents = '\u2066' + (d > 0 ? '+' : d < 0 ? '−' : '') + AR_DIG(Math.abs(Math.round(d))) + '¢\u2069'; // عزل اتجاه الرقم وإشارته
     h.textContent = s.ref ? (ok ? 'مع القارئ ✓' : (d > 0 ? 'اخفض ↓ ' : 'ارفع ↑ ') + cents) : !s.targets.length ? `${name} ${cents}` : ok ? `${name} ✓` : `${name}: ${d > 0 ? 'اخفض ↓' : 'ارفع ↑'} ${cents}`;
     h.style.color = ok ? 'var(--lap)' : 'var(--ver)';
   } else if (act && s.follow) { h.hidden = false; h.textContent = 'أنتظرك على ' + degName(T.m, act.c); h.style.color = 'var(--mute)'; }
@@ -1214,7 +1271,7 @@ function qariResult(s) { if (IS_LOCAL) window.__last = s;
   const parts = [qfl, '<div id="pauseBox"></div>', consist, vibHtml(s.rawTr, q.rawRef || null), strainHtml(s.voice), s.visKey ? visHtml(s, acc) : '', /مدّ/.test(verdict) || consist ? maddNote() : ''];
   $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(acc)}٪</b><div><div style="font-weight:600">${verdict}</div><div class="small mute">مطابقة خطّك لخط القارئ، غطّيت ${AR_DIG(cv)}٪ من تلاوته</div></div></div>
    ${Math.abs(koff) > 40 ? `<p class="small" style="margin-top:6px">قرأتَ ${koff > 0 ? 'أعلى' : 'أخفض'} من قرارك بنحو ${AR_DIG(Math.round(Math.abs(koff)))} سنت، فقارنتُ شكل لحنك بلحن القارئ بعد هذا الفرق.</p>` : ''}
-   <p class="small mute" style="margin-top:8px">الخط الباهت ذو الأسهم لحن القارئ منقولاً إلى قرارك، وخطّك الرفيع فوقه: أزرق حيث وافقته، وبرتقالي حيث قاربته، وأحمر حيث خالفته.</p>
+   <p class="small mute" style="margin-top:8px">الخط الأزرق ذو الأسهم لحن القارئ منقولاً إلى قرارك، وخطّك الرفيع عليه: أخضر حيث وافقته، وبرتقالي حيث قاربته، وأحمر حيث خالفته.</p>
    ${report(parts)}
    <div class="row" style="margin-top:8px"><button class="btn voice" data-again>أعد التقليد</button><button class="btn" data-qlisten>▶ استمع للقارئ مرة أخرى</button>${s.rec ? '<button class="btn" id="bHearMe" hidden>اسمع أداءك مع اللوحة</button>' : ''}</div></div>`;
   renderPauses();
@@ -1268,8 +1325,8 @@ async function loadAyah() {
   const rc = RECITERS.find(r => r.id === $('#qReciter').value) || RECITERS[0], su = QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0], ay = +$('#qAyah').value || 1;
   const key = rc.id + ':' + su.n + ':' + ay; stopSession(true); T.qari = { key, urls: ayahUrls(rc, su, ay), buf: null, ref: null, rc };
   $('#ayahText').textContent = `سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`;
-  $('#ayahText').hidden = false; CT.layout = null; CT.state('أحلّل تلاوة القارئ…', '');
-  ayahText(su, ay).then(t => { if (t && T.qari && T.qari.key === key) { $('#ayahText').textContent = t + ' ﴿' + AR_DIG(ay) + '﴾'; T.qari.text = t; if (T.qari.ct) CT.render(); } });
+  $('#ayahText').hidden = false; Chart.setup(T.m, []); CT.state('أحلّل تلاوة القارئ…', '');
+  ayahText(su, ay).then(t => { if (t && T.qari && T.qari.key === key) { $('#ayahText').textContent = t + ' ﴿' + AR_DIG(ay) + '﴾'; T.qari.text = t; if (T.qari.ct && Chart.ct === T.qari.ct) CT.render(); } });
   const box = $('#result'); box.innerHTML = `<div class="card"><b>جارٍ تحميل تلاوة ${esc(rc.name)} وتحليلها…</b><div class="bar" style="margin-top:8px"><i id="anBar"></i></div></div>`;
   const F = await fetchAyah(T.qari.urls, 15000), buf = F.buf;
   if (T.qari.key !== key) return;
@@ -1319,10 +1376,10 @@ function setQariTonic(mode) {
   const first = q.vo.find(p => p.cAbs != null), shift = Math.max(0, (first ? first.t : 0) - 0.4);
   q.shift = shift; q.dur = q.dur0 - shift; q.tonicHz = tonicHz; q.mode = mode; q.tonicAbs = tonicAbs;
   q.ref = q.vo.map(p => ({ t: p.t - shift, c: p.cAbs == null ? null : p.cAbs - tonicAbs }));
-  q.ct = CT.build(q.ref); if (q.ct) CT.render(); else CT.state('', 'لم أجد نغمات واضحة في هذه التلاوة، فلا يظهر خط اللحن.');
+  q.ct = CT.build(q.ref); if (!q.ct) CT.state('', 'لم أجد نغمات واضحة في هذه التلاوة، فلا يظهر خط اللحن.');
   const g = guessMaqam(q.vo, tonicHz); q.guess = g; if (g.length) { T.m = g[0].m; $('#tMaqam').value = T.m.id; }
-  Chart.tol = TOL[S.tol]; Chart.setup(T.m, [], q.ref, q.ct); Chart.voice = []; Chart.dur = q.dur; Chart.overview = true; Chart.draw();
-  $('#result').innerHTML = `<div class="card"><b>تلاوة جاهزة للتقليد</b><p class="small" style="margin:6px 0">خط اللحن فوق الآية وعلى اللوحة لحن القارئ منقولاً إلى قرارك (${AR_DIG(Math.round(S.qarar))} هرتز): السهم الصاعد ارفع صوتك، والنازل اخفضه. المس خط اللحن أو «اسمع»، ثم «ابدأ» وقلّده. لا تُعزف أي نغمة أثناء تلاوتك، فالإرشاد بالرسم فقط.</p>
+  Chart.tol = TOL[S.tol]; Chart.setup(T.m, [], q.ref, q.ct); Chart.voice = []; Chart.dur = q.dur; if (q.ct) CT.render();
+  $('#result').innerHTML = `<div class="card"><b>تلاوة جاهزة للتقليد</b><p class="small" style="margin:6px 0">«خط اللحن» فوق كلمات الآية هو لحن القارئ منقولاً إلى قرارك (${AR_DIG(Math.round(S.qarar))} هرتز): السهم الصاعد ارفع صوتك، والنازل اخفضه. المس خط اللحن أو «اسمع»، ثم «ابدأ» وقلّده. لا تُعزف أي نغمة أثناء تلاوتك، فالإرشاد بالرسم فقط.</p>
    ${g.length ? `<p class="small"><b>تقدير مقام هذه الآية:</b> ${g.map((x, i) => `<button class="chip ${i ? '' : 'on'}" data-open="${x.m.id}">${esc(x.m.name)}، ${AR_DIG(Math.round(x.s * 100))}٪</button>`).join(' ')}</p><p class="small mute">تقدير آلي تقريبي؛ القرار المعتمد ${mode === 'low' ? 'أخفض نغمات القارئ' : 'آخر نغمة (القفلة)'}: <button class="chip" data-qtonic="${mode === 'low' ? 'last' : 'low'}">جرّب ${mode === 'low' ? 'آخر نغمة' : 'أخفض نغمة'}</button></p>` : ''}</div>`;
 }
 function qariListen() {
@@ -1331,17 +1388,17 @@ function qariListen() {
   let s, clock;
   if (q.buf) { const src = ctx.createBufferSource(); src.buffer = q.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.15; src.start(st); s = { mode: 'listen', src, bus, end: q.buf.duration + 0.2 }; clock = () => ctx.currentTime - st; }
   else { const a = new Audio(q.url); a.play().catch(() => toast('تعذّر تشغيل التلاوة؛ تحقق من الإنترنت')); s = { mode: 'listen', audio: a, end: 600 }; clock = () => a.ended ? 1e9 : a.currentTime; }
-  T.sess = s; setBtns('listen'); if (q.ct) ctView();
-  const loop = () => { if (T.sess !== s) return; const el = clock(); if (q.ref) { Chart.now = el - (q.shift || 0); Chart.draw(); CT.cursor(Chart.now >= 0 ? Chart.now : null); } if (el > s.end) { stopSession(true); if (q.ref) { Chart.overview = true; Chart.draw(); } return; } T.raf = requestAnimationFrame(loop); };
+  T.sess = s; setBtns('listen'); ctView();
+  const loop = () => { if (T.sess !== s) return; const el = clock(); if (q.ref) { Chart.now = el - (q.shift || 0); Chart.draw(); CT.cursor(Chart.now >= 0 ? Chart.now : null); } if (el > s.end) { stopSession(true); if (q.ref) { Chart.now = 0; Chart.draw(); } return; } T.raf = requestAnimationFrame(loop); };
   T.raf = requestAnimationFrame(loop);
 }
-// ٦٫٤: أثناء التلاوة تُعرض بطاقة خط اللحن واللوحة معاً (تحت الرأس الثابت)
+// ٦٫٥: أثناء التشغيل والتدريب تُرفع بطاقة خط اللحن تحت الرأس الثابت، فتبقى هي والزرّان في الشاشة
 function ctView() { const c = $('#ctCard'); if (!c || !c.checkVisibility || !c.checkVisibility()) return; const top = c.getBoundingClientRect().top + scrollY - ($('.top') ? $('.top').offsetHeight : 0) - 6; try { scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (e) { scrollTo(0, Math.max(0, top)); } }
 function setSrc(src) {
   T.src = src; document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
   $('#exBox').hidden = src === 'qari'; $('#qariBox').hidden = src !== 'qari'; $('#oFollowL').hidden = src === 'qari'; $('#oFollowQL').hidden = src !== 'qari';
   stopSession(true); $('#result').innerHTML = '';
-  if (src === 'qari') { $('#trainNote').innerHTML = 'اختر القارئ والآية، فيُرسم «خط اللحن» فوق كلمات الآية بأسهم الصعود والنزول، ويظهر على اللوحة باهتاً أمام خط الآن لترى ما بعده. اسمع أولاً، ثم «ابدأ» وقلّده؛ تُقارَن نغماتك بنغماته بعد نقلها إلى قرارك. مع «انتظرني» لا يتقدّم لحن القارئ حتى توافقه. محاذاة الكلمات تقريبية، والأداة لا تقيس التجويد. استعمل سماعة أذن.'; if (!T.qari) loadAyah(); else if (T.qari.ref) { Chart.setup(T.m, [], T.qari.ref, T.qari.ct); Chart.overview = true; Chart.dur = T.qari.dur; Chart.draw(); requestAnimationFrame(() => CT.render()); } }
+  if (src === 'qari') { $('#trainNote').innerHTML = 'اختر القارئ والآية، فيُرسم «خط اللحن» فوق كلمات الآية بأسهم الصعود والنزول. أثناء «ابدأ» يُرسم صوتك على الخط نفسه، ومؤشر الآن يتقدّم فترى ما بعده. اسمع أولاً، ثم «ابدأ» وقلّده؛ تُقارَن نغماتك بنغماته بعد نقلها إلى قرارك. مع «انتظرني» لا يتقدّم لحن القارئ حتى توافقه. محاذاة الكلمات تقريبية، والأداة لا تقيس التجويد. استعمل سماعة أذن.'; if (!T.qari) loadAyah(); else if (T.qari.ref) { Chart.setup(T.m, [], T.qari.ref, T.qari.ct); Chart.dur = T.qari.dur; requestAnimationFrame(() => { Chart.resize(); CT.render(); }); } else Chart.setup(T.m, []); }
   else setTrain();
 }
 function fillAyat() { const su = QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0]; $('#qAyah').innerHTML = Array.from({ length: su.count }, (_, i) => i).map(i => `<option value="${i + 1}">الآية ${AR_DIG(i + 1)}</option>`).join(''); }
@@ -1976,6 +2033,7 @@ function diagReport() {
   L.push('reciterVoice: ' + (RV.ready && RV.meta ? `ready (${RV.meta.name}، ${RV.meta.label || ''}${RV.meta.captured ? '، captured by mic' : ''}; f0=${Math.round(RV.f0)}Hz; ${(RV.x.length / RV.sr).toFixed(2)}s)` : 'not loaded') + '; guideInstrument=' + S.inst);
   L.push(`settings: qarar=${S.qarar}Hz tol=${S.tol} drone=${S.dvol} guideLive=${!!S.guideLive} follow=${!!S.follow} micCheck=${S.micCheck ? (S.micCheck.skipped ? 'skipped' : S.micCheck.reliable + '/' + S.micCheck.drop + 'dB') : 'none'} voiceLevel=${S.vrms ? dB(S.vrms) + 'dB' : 'unknown'}`);
   const q = T.qari; L.push('lastQari: ' + (q ? `${q.key} source=${q.url || 'none'} analysed=${!!q.ref}${q.tries ? ' tries=' + q.tries.map(x => (x.ok ? 'ok ' : 'fail ') + x.u.replace(/^https:\/\/([^/]+).*/, '$1') + (x.err ? '(' + x.err + ')' : '')).join(', ') : ''}` : 'none'));
+  L.push(`chart: single contour canvas ${Math.round(Chart.W)}x${Math.round(Chart.H)}@${Chart.dpr} mode=${Chart.mode()} sideDegrees=${!!S.sideDeg} drawFps=${Chart.fps ? Math.round(Chart.fps) : 'n/a'} drawMs=${Chart.ms != null ? Chart.ms.toFixed(1) : 'n/a'}`);
   const E = window.__errs || []; L.push('errors (' + E.length + '):' + (E.length ? '' : ' none')); E.slice(-15).forEach(e => L.push('  - ' + e));
   return L.join('\n');
 }
@@ -2028,7 +2086,7 @@ function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#
 
 /* ================= التنقّل والأحداث ================= */
 function go(v) { wuStop(); document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
-function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
+function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#oSide').checked = !!S.sideDeg; $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
@@ -2112,15 +2170,18 @@ document.addEventListener('change', e => {
   if (t.id === 'oFollow') { S.follow = t.checked; Store.save(); return; }
   if (t.id === 'oFollowQ') { S.followQ = t.checked; Store.save(); return; }
   if (t.id === 'oGuide') { S.guideLive = t.checked; Store.save(); return; }
+  if (t.id === 'oSide') { S.sideDeg = t.checked; Store.save(); Chart.strip = null; return Chart.draw(); }
   if (t.id === 'fUp' && t.files[0]) { closeSheet(); analyseFile(t.files[0]); t.value = ''; return; }
   if (t.id === 'fRange' && t.files[0]) { analyseFile(t.files[0], 'range'); t.value = ''; return; }
 });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 // ٦٫٤: لمس بطاقة خط اللحن يُسمعك القارئ ومؤشر يتحرك على الخط
-const ctTap = () => { const q = T.qari; if (!q || !q.ct || (T.sess && T.sess.mode === 'live')) return; if (T.sess && T.sess.mode === 'listen') return stopSession(true); qariListen(); };
+// ٦٫٥: والبطاقة هي اللوحة في الوضعين: لمسها كزر «اسمع» (في التمارين يُسمعك التمرين)
+const ctTap = () => { if (T.sess && T.sess.mode !== 'listen') return; if (T.src === 'qari' && !(T.qari && T.qari.ct) && !(T.sess && T.sess.mode === 'listen')) return; $('#bListen').click(); };
 $('#ctCard').addEventListener('click', ctTap); $('#ctCard').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctTap(); } });
-new ResizeObserver(() => { const w = Math.round($('#ctBody').clientWidth); if (w && w !== CT._w && T.qari && T.qari.ct) CT.render(); }).observe($('#ctBody'));
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (T.qari && T.qari.ct) CT.render(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { Chart._tw = null; Chart.strip = null; Chart.draw(); });
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { Chart._tw = null; Chart.strip = null; Chart.draw(); });
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => Chart.draw()); } catch (e) { }
 // ٦٫٣: استئناف الصوت مع كل لمسة، وعند العودة إلى الصفحة (لا بعد «ألم/بحة»)
 ['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('[data-pain]')) return; AE.wake(); }, true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) AE.silOff(); else AE.wake(); });
