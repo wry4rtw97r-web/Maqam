@@ -194,8 +194,8 @@ const peakOK = g => { const b = g.plab; if (!b) return { ok: false, why: 'لا �
   // ٦) الإصدار وذاكرة العامل وسير العمل
   const html = fs.readFileSync(path.join(__dirname, '../dist/index.html'), 'utf8'), sw = fs.readFileSync(path.join(__dirname, '../dist/sw.js'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '../dist/.github/workflows/fetch-audio.yml'), 'utf8'), man = fs.readFileSync(path.join(__dirname, '../dist/audio_manifest.txt'), 'utf8');
   const m88 = ['basit', 'minshawi', 'husarym'].every(id => man.split('\n').filter(l => l.startsWith(id + ' 088')).length === 26) && /basit 001007 /.test(man);
-  rec('الإصدار وسير العمل', html.includes("const VERSION = '٦٫٦ — ٣٠ نوفمبر'") && /const C='maqam-v6\.6'/.test(sw) && /fetch_audio\.sh/.test(wf) && /Request a Pages build/.test(wf) && m88,
-    `VERSION ${html.includes("'٦٫٦ — ٣٠ نوفمبر'")} · maqam-v6.6 ${/maqam-v6\.6/.test(sw)} · خطوة Quran.com ${/fetch_audio\.sh/.test(wf)} · طلب بناء Pages ${/Request a Pages build/.test(wf)} · الغاشية (٢٦ آية) لكل قارئ والفاتحة باقية ${m88}`);
+  rec('الإصدار وسير العمل', /const VERSION = '٦٫[٦-٩] — /.test(html) && /const C='maqam-v6\.[6-9]'/.test(sw) && /fetch_audio\.sh/.test(wf) && /Request a Pages build/.test(wf) && m88,
+    `VERSION ٦٫٦ فأحدث ${/const VERSION = '٦٫[٦-٩]/.test(html)} · maqam-v6.6+ ${/maqam-v6\.[6-9]/.test(sw)} · خطوة Quran.com ${/fetch_audio\.sh/.test(wf)} · طلب بناء Pages ${/Request a Pages build/.test(wf)} · الغاشية (٢٦ آية) لكل قارئ والفاتحة باقية ${m88}`);
   console.log(fails ? `\n${fails} FAIL` : '\nALL PASS');
   process.exit(fails ? 1 : 0);
 })();

@@ -117,7 +117,8 @@ T([4, 17, 34, 35, 5], 'الواجهة', async () => {
   const want = '800,700,500,300,700,500,300,150,500,300,150,0';
   rec(35, q === want && nb.includes('من الموسيقى الفنية') && nr.includes('لا قفلة منصوصة؛ خذها من القارئ') && card.includes('لا قفلة منصوصة؛ خذها من القارئ'), `أهداف البياتي ${q} · وسم «من الموسيقى الفنية»: ${nb.includes('من الموسيقى الفنية')} · الرست: ${nr.includes('لا قفلة منصوصة')} وفي بطاقته: ${card.includes('لا قفلة منصوصة')}`);
   // خ٨/أ١: القيود في الشيفرة
-  const st = /getUserMedia\(\{ audio: \{ echoCancellation: false, noiseSuppression: false, autoGainControl: false \} \}\)/.test(DIST) && !/(echoCancellation|noiseSuppression|autoGainControl)\s*:\s*true/.test(DIST) && !/openMic\((true|aec)/.test(DIST);
+  // ٦٫٧: الطلب الأول في قائمة REQS (مع قناة واحدة) ثم بدائل أقلّ عند رفض الجهاز
+  const st = /REQS = \[\{ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: \{ ideal: 1 \} \}/.test(DIST) && /getUserMedia\(\{ audio: REQS\[k\] \}\)/.test(DIST) && !/(echoCancellation|noiseSuppression|autoGainControl)\s*:\s*true/.test(DIST) && !/openMic\((true|aec)/.test(DIST);
   rec('5a', st, 'الشيفرة لا تطلب أي خاصية من الثلاث بقيمة true: ' + st);
   const ov = await p.evaluate(() => document.documentElement.scrollWidth <= 390);
   rec('ui', ov && !L.errs.length, 'لا فيض أفقي على ٣٩٠: ' + ov + ' · أخطاء الصفحة: ' + (L.errs.length ? L.errs : 'لا'));

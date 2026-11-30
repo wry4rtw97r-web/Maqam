@@ -6,14 +6,15 @@ python3 - <<'PY'
 s=open('src/shell.html',encoding='utf8').read()
 d=open('src/data.js',encoding='utf8').read(); p=open('src/pitch.js',encoding='utf8').read().replace("if (typeof module !== 'undefined') module.exports = Pitch;","")
 a=open('src/app.js',encoding='utf8').read()
-s=s.replace('<!--DATA-->','<script>\n'+d+'</script>').replace('<!--APP-->','<script>\n'+p+'\n'+a+'</script>')
+c=open('src/contour.js',encoding='utf8').read().replace("if (typeof module !== 'undefined') module.exports = { CT, median, segments, guessMaqam, peakdet, holdsOf, tonicOf, confOf, maqamFit, pitchHist };","")
+s=s.replace('<!--DATA-->','<script>\n'+d+'</script>').replace('<!--APP-->','<script>\n'+p+'\n'+c+'\n'+a+'</script>')
 open('dist/index.html','w',encoding='utf8').write(s)
 PY
 cat > dist/manifest.webmanifest <<'M'
 {"name":"مدرّب المقامات","short_name":"المقامات","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#fdfcf8","theme_color":"#1f4aa8","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
 M
 cat > dist/sw.js <<'W'
-const C='maqam-v6.6';
+const C='maqam-v6.7';
 self.addEventListener('install',e=>{self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin&&!/fonts\.(googleapis|gstatic)\.com/.test(u.host))return;

@@ -153,7 +153,7 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;f
 .btn.big{min-height:62px;font-size:19px;border-radius:16px;padding:8px 14px}
 .btn.big svg{width:24px;height:24px}
 .bigbtns{margin:0 0 10px}
-details.opts{padding:4px 14px 10px;margin-top:12px}
+details.opts{display:block;padding:4px 14px 10px;margin-top:12px} /* ٦٫٧: لا شبكة عمودين (تخصّ أزرار الاختيار في الأذن)؛ كانت تضع «خيارات» عموداً ضيقاً في Chrome الحديث */
 details.opts summary{font-size:17px;gap:8px}
 details.opts summary::after{content:"▾";margin-inline-start:auto;color:var(--mute)}
 details.opts[open] summary::after{content:"▴"}
@@ -227,6 +227,8 @@ details.opts>.note{margin:4px 0 8px}
       <label class="tog"><input type="checkbox" id="oDrone" checked>نغمة القرار الثابتة (منخفضة أثناء «ابدأ»)</label>
       <label class="tog" id="oFollowL"><input type="checkbox" id="oFollow" checked>انتظرني حتى أصيب الدرجة</label>
       <label class="tog"><input type="checkbox" id="oSide">أسماء الدرجات على الجانب</label>
+      <label class="tog"><input type="checkbox" id="oLowMic">ميكروفون ضعيف (كسب أعلى وترشيح للضجيج)</label>
+      <p class="small mute" id="lowMicTip" hidden style="margin:0 0 6px"></p>
       <label class="tog" id="oFollowQL" hidden><input type="checkbox" id="oFollowQ">انتظرني: لا يتقدّم خط القارئ حتى أوافقه</label>
       <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
       <div id="rvTrain" style="margin-top:8px"></div>
