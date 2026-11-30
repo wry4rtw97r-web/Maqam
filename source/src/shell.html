@@ -174,9 +174,19 @@ details.opts>.note{margin:4px 0 8px}
 #dgReport{display:block;width:100%;margin-top:4px;padding:8px;border-radius:10px;border:1px solid var(--rule);background:var(--wash);color:var(--ink);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;resize:vertical}
 #micMsg{margin:0 0 8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#notice{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,14,26,.72);backdrop-filter:blur(3px)}
+#notice .box{background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:18px;max-width:420px;width:100%;padding:22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#notice h2{margin:0 0 10px;font-size:22px}#notice p{margin:0 0 10px;line-height:1.8}#notice .btn{width:100%;margin-top:8px}
 </style>
 </head>
 <body>
+<div id="notice" role="dialog" aria-modal="true" aria-labelledby="noticeT" hidden><div class="box">
+<h2 id="noticeT">تنبيه</h2>
+<p>هذا تطبيق يستخدم الذكاء الاصطناعي، وما زال قيد التطوير.</p>
+<p>لذلك لا نجزم بصحة ما فيه: نصّ القرآن الكريم المعروض، وطرق التلاوة، والمقامات، والنطق.</p>
+<p>فارجع في نصّ القرآن إلى مصحف معتمد، وفي التلاوة والنطق إلى شيخ متقن.</p>
+<button class="btn" id="noticeOk" type="button">فهمت</button></div></div>
+
 <header class="top">
   <h1>مدرّب المقامات</h1>
   <button class="chip" id="qChip" aria-label="القرار والإعدادات"><span id="qText">القرار</span></button>

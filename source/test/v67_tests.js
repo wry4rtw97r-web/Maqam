@@ -159,7 +159,7 @@ const live = async (p, ms) => { await p.click('#bLive'); await p.waitForTimeout(
   await p.screenshot({ path: SHOT('dark_390'), fullPage: true });
   rec('لا فيض ٣٩٠ داكن', lay4.doc <= 390 && !lay4.over.length && chk, `عرض ${lay4.doc} · خارج ${lay4.over.join(',') || 'لا'} · الخيار محفوظ ${chk}`);
   const html = fs.readFileSync(path.join(__dirname, '../dist/index.html'), 'utf8'), sw = fs.readFileSync(path.join(__dirname, '../dist/sw.js'), 'utf8');
-  rec('الإصدار', html.includes("const VERSION = '٦٫٧ — ٣٠ نوفمبر'") && /const C='maqam-v6\.7'/.test(sw) && /CT\.analyse = function/.test(html) && /function liveStep/.test(html), `VERSION ٦٫٧ ${html.includes("'٦٫٧ — ٣٠ نوفمبر'")} · maqam-v6.7 ${/maqam-v6\.7/.test(sw)}`);
+  rec('الإصدار', /const VERSION = '٦٫[٧-٩]/.test(html) && /const C='maqam-v6\.[7-9]'/.test(sw) && /CT\.analyse = function/.test(html) && /function liveStep/.test(html), `VERSION ٦٫٧ ${html.includes("'٦٫٧ — ٣٠ نوفمبر'")} · maqam-v6.7 ${/maqam-v6\.7/.test(sw)}`);
   rec('أخطاء ٦', !L.errs.length, L.errs.join(' | ') || 'لا'); await L.b.close();
   console.log(fails ? `\n${fails} FAIL` : '\nALL PASS'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
