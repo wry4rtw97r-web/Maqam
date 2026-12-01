@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٢ — ١ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٣ — ١ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -38,7 +38,7 @@ const Store = {
 };
 
 function fixState() {
-  if (S.memo === true) S.memo = 3; if (typeof S.memo !== 'number') S.memo = 0; if (!S.dayMin || typeof S.dayMin !== 'object') S.dayMin = {};
+  if (S.memo === true) S.memo = 3; if (typeof S.memo !== 'number') S.memo = 0; if (!S.dayMin || typeof S.dayMin !== 'object') S.dayMin = {}; if (!S.dsLog || typeof S.dsLog !== 'object') S.dsLog = {};
   // ٦٫٣: أُضيفت «فحص جهازي» خطوةً أولى في الدرس الأول، فتُزاح خطوات تقدّمه المحفوظة بواحدة
   if (!S.lv) { const d = S.done && typeof S.done === 'object' ? S.done : (S.done = {}); const old = [0, 1, 2, 3].map(i => d['voice:' + i]); [0, 1, 2, 3].forEach(i => delete d['voice:' + i]); old.forEach((v, i) => { if (v) d['voice:' + (i + 1)] = v; }); S.lv = 2; }
   if (!S.voiced || typeof S.voiced !== 'object') S.voiced = { day: '', sec: 0, cool: '' }; if (!S.maddCal || typeof S.maddCal !== 'object') S.maddCal = {}; if (!S.vis || typeof S.vis !== 'object') S.vis = {}; }
@@ -1059,8 +1059,8 @@ function memoHead(w) { const M = '[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]*', m =
 function memoAyah() { tjUI(); const e = $('#ayahText'); if (!e) return; const on = !!S.memo && T.src === 'qari'; const r = $('#memoLv'); if (r) r.innerHTML = MEMO.map(([v, l]) => `<button class="chip ${S.memo === v ? 'on' : ''}" data-memo="${v}">${l}</button>`).join(''); e.classList.toggle('memo', on); e.classList.remove('peek'); }
 // ٧٫٠ تقويم آخر ٣٠ يوماً: الخانة الملوّنة يوم تدرّبت فيه، والرقم دقائق التصويت
 function renderCal() { const box = $('#calBox'); if (!box) return; const d = new Date(); d.setDate(d.getDate() - 29); const cells = []; let days = 0, mins = 0;
-  for (let i = 0; i < 30; i++) { const k = dayKey(d), on = S.days.includes(k), m = Math.round((S.dayMin[k] || 0) / 60); if (on) days++; mins += m; cells.push(`<i class="${on ? 'on' : ''}${i === 29 ? ' today' : ''}" title="${AR_DIG(d.getDate())}/${AR_DIG(d.getMonth() + 1)}${m ? '، ' + AR_DIG(m) + ' دقيقة' : ''}">${m ? AR_DIG(m) : AR_DIG(d.getDate())}</i>`); d.setDate(d.getDate() + 1); }
-  box.innerHTML = `<summary>أيام تدريبك (آخر ٣٠ يوماً): ${AR_DIG(days)} ${days === 1 ? 'يوم' : 'أيام'}، ${AR_DIG(mins)} دقيقة تصويت</summary><div class="cal">${cells.join('')}</div><p class="small mute" style="margin:6px 0 0">الخانة الملوّنة يوم تدرّبت فيه، والرقم فيها دقائق التصويت، وإلا فرقم اليوم من الشهر.</p>`; }
+  for (let i = 0; i < 30; i++) { const k = dayKey(d), on = S.days.includes(k), m = Math.round((S.dayMin[k] || 0) / 60), ds = !!(S.dsLog && S.dsLog[k]); if (on) days++; mins += m; cells.push(`<i class="${on ? 'on' : ''}${ds ? ' ds' : ''}${i === 29 ? ' today' : ''}" title="${AR_DIG(d.getDate())}/${AR_DIG(d.getMonth() + 1)}${m ? '، ' + AR_DIG(m) + ' دقيقة' : ''}${ds ? '، جلسة اليوم' : ''}">${m ? AR_DIG(m) : AR_DIG(d.getDate())}</i>`); d.setDate(d.getDate() + 1); }
+  box.innerHTML = `<summary>أيام تدريبك (آخر ٣٠ يوماً): ${AR_DIG(days)} ${days === 1 ? 'يوم' : 'أيام'}، ${AR_DIG(mins)} دقيقة تصويت</summary><div class="cal">${cells.join('')}</div><p class="small mute" style="margin:6px 0 0">الخانة الملوّنة يوم تدرّبت فيه، والرقم فيها دقائق التصويت، وإلا فرقم اليوم من الشهر. والخط تحت الخانة: أتممت فيه جلسة اليوم.</p>`; }
 function markDay() { const d = new Date(); const k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (!S.days.includes(k)) { S.days.push(k); if (S.days.length > 90) S.days.shift(); Store.save(); renderLessons(); } }
 function streak() { let n = 0; const d = new Date(); const key = x => x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); if (!S.days.includes(key(d))) d.setDate(d.getDate() - 1); while (S.days.includes(key(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
 /* ===== التقرير: محوران مقيسان (الصوت والنغم) ومحور غير مقيس (أ٨) ===== */
@@ -1115,6 +1115,7 @@ function showScore(r, ctx = {}) {
   $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(pct)}٪</b><div><div style="font-weight:600">${verdict}</div><div class="small mute">${esc(T.m.name)}، ${esc(EXN[T.kind])}، أفضل نتيجة ${AR_DIG(best)}٪</div></div></div>
    ${rows ? `<p class="small mute" style="margin-top:10px">انحرافك عن كل درجة (بالسنت؛ ١٠٠ سنت = نصف تون، ٥٠ = ربع تون). اليسار أخفض واليمين أعلى. والدرجة المميِّزة سماحيتها ±${AR_DIG(Math.min(TOL[S.tol], TOL_DIST))}:</p><div class="devs">${rows}</div>` : '<p class="small mute">لم أسمع صوتاً واضحاً. اقترب من الميكروفون وقلّل الضجيج.</p>'}
    ${report(parts)}</div>`;
+  if (DS.on && DS_ST[DS.st][0] === 'scale' && T.m.id === DS.m && T.kind === 'scale') DS.res.scale = Math.max(DS.res.scale || 0, pct);
   lessonProgress(pct); Store.save();
 }
 
@@ -1219,6 +1220,7 @@ function qariResult(s) { if (IS_LOCAL) window.__last = s;
   renderPauses();
   S.best['qari:' + (T.qari && T.qari.key)] = Math.max(S.best['qari:' + (T.qari && T.qari.key)] || 0, acc); Store.save();
   if (pending) { const l = lessonList()[pending.i], st = l.steps[pending.k]; if (st.a === 'qari' && acc >= (st.pass || 45)) { S.done[l.id + ':' + pending.k] = true; toast('أحسنت! أُنجزت خطوة «' + st.t + '»'); pending = null; renderLessons(); Store.save(); } }
+  if (DS.on && DS_ST[DS.st][0] === 'ayah') DS.res.ayah = Math.max(DS.res.ayah || 0, acc);
   if (T.seq && T.seq.mode === 'live') seqStep({ acc, cv }, !!s.natural);
 }
 const pad3 = n => String(n).padStart(3, '0');
@@ -1877,7 +1879,7 @@ function lessonOpen(idx) { const L = lessonList(); return idx === 0 || lessonDon
 function renderLessons() {
   const L = lessonList(); let done = 0, total = 0;
   L.forEach(l => l.steps.forEach((s, i) => { if (!s.optional) { total++; if (stepDone(l, i)) done++; } }));
-  renderCal(); const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? `، تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
+  renderCal(); dsBtn(); const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? `، تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
   $('#startGuide').hidden = done >= 4; $('#pathBar').style.width = (total ? done / total * 100 : 0) + '%';
   $('#lessonList').innerHTML = L.map((l, i) => { const open = lessonOpen(i), fin = lessonDone(l); return `<button class="item ${fin ? 'done' : ''} ${open ? '' : 'lock'}" data-lesson="${i}"><span class="ic">${fin ? '✓' : AR_DIG(i + 1)}</span><span class="tx"><b>${esc(l.title)}</b><span>${esc(l.sub || '')}</span></span>${open ? '' : '<span class="tag">مقفل</span>'}</button>`; }).join('');
 }
@@ -1939,7 +1941,7 @@ function needHealth(then) { if (S.healthAck) return false; healthCard(then); ret
 function painStop() {
   const t0 = performance.now(); MIC.gen++; AE.hold = true;
   stopSession(true); [...MIC.all].forEach(st => { try { st.getTracks().forEach(t => t.stop()); } catch (e) { } }); MIC.all.clear();
-  clearPreview(); clearInterval(breatheGuide.h); wuStop();
+  clearPreview(); clearInterval(breatheGuide.h); wuStop(); if (DS.on) { DS.on = false; clearInterval(DS.h); pending = null; dsBar(); }
   AE.hold = true; if (AE.ctx) { AE.stopAll(); try { AE.ctx.suspend(); } catch (e) { } } AE.silOff(); setSession();
   T.pain = { at: t0, ms: performance.now() - t0 };
   openSheet(`<div class="grab"></div><div class="between"><h2>توقّف وأرح صوتك</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
@@ -1987,29 +1989,29 @@ function micCheckDone(fr) {
 /* ================= الإحماء والتبريد (أ٦، أ٥) ================= */
 // سبع خطوات بمؤقتات؛ والانزلاقات داخل المدى المريح المقيس. الإحماء ليس تلاوة فتجوز فيه النغمة، والخطوة الأخيرة (الآيات) بلا نغمة
 const WARM = [
-  { k: 'neck', t: 'إرخاء الرقبة والكتفين', d: 'أمِل رأسك ببطء يميناً ثم يساراً، ثم دوّر كتفيك إلى الخلف. بلا صوت.', full: 60, short: 30 },
-  { k: 'breath', t: 'تنفّس ٤/٤', d: 'شهيق من الأنف أربع عدّات، ثم زفير بطيء أربع عدّات، والكتفان ساكنتان.', full: 60, short: 40 },
-  { k: 'hum', t: 'همهمة /م/', d: 'أطبق شفتيك وهمهم «مممم» خفيفة على نغمة مريحة، وأحسّ بالاهتزاز في الشفتين والأنف.', full: 60, short: 40, tone: 'hum' },
-  { k: 'lips', t: 'رفرفة الشفاه مع انزلاقات', d: 'أرخِ شفتيك وانفخ فيهما حتى ترفرفا «بررر» مع صوت، ثم انزلق صعوداً ونزولاً داخل مداك المريح. إن صعبت فاضغط وجنتيك بإصبعيك.', full: 90, short: 50, tone: 'glide' },
-  { k: 'z', t: '«ززز» لينة', d: 'صوّت «ززز» هادئة ثابتة، ثم انزلق بها قليلاً، دون ضغط.', full: 60, short: 30, tone: 'glide' },
-  { k: 'onset', t: 'بدء متوازن', d: 'قل «آ» كأن قبلها هاءً خفيفة لا تُسمع: بلا صدمة في الحلق ولا نفَس زائد.', full: 60, short: 30, tone: 'hum' },
-  { k: 'ayat', t: 'آيات بالترتيل', d: 'اقرأ آيتين أو ثلاثاً بالترتيل على صوتك العادي، بلا مقام وبلا رفع. لا نغمة مع التلاوة.', full: 120, short: 60 }];
+  { k: 'neck', t: 'إرخاء الرقبة والكتفين', d: 'أمِل رأسك ببطء يميناً ثم يساراً، ثم دوّر كتفيك إلى الخلف. بلا صوت.', full: 60, short: 30, day: 10 },
+  { k: 'breath', t: 'تنفّس ٤/٤', d: 'شهيق من الأنف أربع عدّات، ثم زفير بطيء أربع عدّات، والكتفان ساكنتان.', full: 60, short: 40, day: 20 },
+  { k: 'hum', t: 'همهمة /م/', d: 'أطبق شفتيك وهمهم «مممم» خفيفة على نغمة مريحة، وأحسّ بالاهتزاز في الشفتين والأنف.', full: 60, short: 40, tone: 'hum', day: 25 },
+  { k: 'lips', t: 'رفرفة الشفاه مع انزلاقات', d: 'أرخِ شفتيك وانفخ فيهما حتى ترفرفا «بررر» مع صوت، ثم انزلق صعوداً ونزولاً داخل مداك المريح. إن صعبت فاضغط وجنتيك بإصبعيك.', full: 90, short: 50, tone: 'glide', day: 30 },
+  { k: 'z', t: '«ززز» لينة', d: 'صوّت «ززز» هادئة ثابتة، ثم انزلق بها قليلاً، دون ضغط.', full: 60, short: 30, tone: 'glide', day: 20 },
+  { k: 'onset', t: 'بدء متوازن', d: 'قل «آ» كأن قبلها هاءً خفيفة لا تُسمع: بلا صدمة في الحلق ولا نفَس زائد.', full: 60, short: 30, tone: 'hum', day: 15 },
+  { k: 'ayat', t: 'آيات بالترتيل', d: 'اقرأ آيتين أو ثلاثاً بالترتيل على صوتك العادي، بلا مقام وبلا رفع. لا نغمة مع التلاوة.', full: 120, short: 60, day: 0 }];
 const COOL = [
-  { k: 'cglide', t: 'انزلاق نازل بالهمهمة', d: 'همهم «مممم» من نغمة مريحة وانزلق نازلاً ببطء، وكرّر.', dur: 80, tone: 'down' },
-  { k: 'yawn', t: 'تثاؤب يعقبه تنهّد', d: 'تثاءب بفم مفتوح، ثم أخرج تنهيدة لينة نازلة «هااه».', dur: 60 },
-  { k: 'cbreath', t: 'تنفّس هادئ', d: 'شهيق هادئ، وزفير أطول منه، والكتفان مرتخيتان.', dur: 60 }];
+  { k: 'cglide', t: 'انزلاق نازل بالهمهمة', d: 'همهم «مممم» من نغمة مريحة وانزلق نازلاً ببطء، وكرّر.', dur: 80, tone: 'down', day: 50 },
+  { k: 'yawn', t: 'تثاؤب يعقبه تنهّد', d: 'تثاءب بفم مفتوح، ثم أخرج تنهيدة لينة نازلة «هااه».', dur: 60, day: 35 },
+  { k: 'cbreath', t: 'تنفّس هادئ', d: 'شهيق هادئ، وزفير أطول منه، والكتفان مرتخيتان.', dur: 60, day: 35 }];
 const VOICE_LIMIT = 15 * 60; // ١٥ دقيقة تصويت في اليوم* (عتبة تُعاير)
 const WU = { kind: null, list: [], i: 0, left: 0, h: 0, run: false, auto: false };
 const mmss = x => AR_DIG(Math.floor(x / 60)) + ':' + AR_DIG(String(Math.round(x % 60)).padStart(2, '0'));
 function comfortHz() { const r = S.rangeHz; if (r && r[0] && r[2] && r[2] > r[0]) return [r[0], r[2]]; return [S.qarar, S.qarar * Math.pow(2, 7 / 12)]; }
-function wuList(kind) { return kind === 'cool' ? COOL.map(x => ({ ...x })) : WARM.map(x => ({ ...x, dur: x[kind] })); }
+function wuList(kind) { if (kind === 'cday') return COOL.map(x => ({ ...x, dur: x.day })); return kind === 'cool' ? COOL.map(x => ({ ...x })) : WARM.map(x => ({ ...x, dur: x[kind] })).filter(x => x.dur > 0); } // day/cday: إحماء الجلسة وتبريدها (دقيقتان لكل منهما)
 function wuStop() { clearInterval(WU.h); WU.h = 0; WU.run = false; }
 function openWarm(kind, auto) {
   wuStop(); WU.kind = kind; WU.list = wuList(kind); WU.i = 0; WU.left = WU.list[0].dur; WU.auto = !!auto; renderWarm();
 }
 function renderWarm() {
-  const L = WU.list, st = L[WU.i], tot = L.reduce((a, x) => a + x.dur, 0), cool = WU.kind === 'cool';
-  const title = cool ? 'التبريد' : WU.kind === 'short' ? 'الإحماء القصير' : 'الإحماء الكامل';
+  const L = WU.list, st = L[WU.i], tot = L.reduce((a, x) => a + x.dur, 0), cool = WU.kind === 'cool' || WU.kind === 'cday';
+  const title = WU.kind === 'day' ? 'إحماء جلسة اليوم' : WU.kind === 'cday' ? 'تبريد جلسة اليوم' : cool ? 'التبريد' : WU.kind === 'short' ? 'الإحماء القصير' : 'الإحماء الكامل';
   openSheet(`<div class="grab"></div><div class="between"><h2>${title}، ${mmss(tot)}</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
    ${WU.auto ? `<p class="note small" data-cool-auto>بلغتَ ${AR_DIG(VOICE_LIMIT / 60)} دقيقة من التصويت اليوم. أرح صوتك بهذا التبريد (٣–٥ دقائق)، أو تخطَّه.</p>` : ''}
    <ol class="wu" data-wu-steps="${L.length}">${L.map((x, i) => `<li class="${i === WU.i ? 'on' : i < WU.i ? 'done' : ''}" data-dur="${x.dur}"><span>${esc(x.t)}</span><span class="mute">${mmss(x.dur)}</span></li>`).join('')}</ol>
@@ -2028,7 +2030,7 @@ function wuTone() {
 function wuNext() { if (WU.i < WU.list.length - 1) { WU.i++; WU.left = WU.list[WU.i].dur; renderWarm(); } else wuFinish(); }
 function wuFinish() {
   wuStop(); const k = WU.kind, l = lessonList().find(x => x.id === 'warm'); if (l) { const idx = l.steps.findIndex(x => (k === 'cool' ? x.a === 'cooldown' : x.a === 'warmup' && x.v === k)); if (idx >= 0) { S.done['warm:' + idx] = true; Store.save(); renderLessons(); } }
-  closeSheet(); toast(k === 'cool' ? 'انتهى التبريد. أحسنت.' : 'انتهى الإحماء. صوتك جاهز.');
+  closeSheet(); if (DS.on && (k === 'day' || k === 'cday')) return dsNext(); toast(k === 'cool' ? 'انتهى التبريد. أحسنت.' : 'انتهى الإحماء. صوتك جاهز.');
 }
 function wuTick() {
   const c = $('#wuClock'); if (!WU.run || !c || !$('#sheet').classList.contains('on')) return wuStop(); // أُغلقت الورقة: لا صوت ولا نافذة بعدها
@@ -2036,7 +2038,67 @@ function wuTick() {
   if (WU.left <= 0) { if (WU.list[WU.i].k !== 'ayat') { try { AE.init(); AE.tick(AE.ctx.currentTime + 0.02); } catch (e) { } } wuNext(); } // لا نغمة عند انتهاء خطوة الآيات
   else c.textContent = mmss(WU.left);
 }
-function coolCheck() { if (S.voiced.sec >= VOICE_LIMIT && S.voiced.cool !== S.voiced.day) { S.voiced.cool = S.voiced.day; Store.save(); setTimeout(() => openWarm('cool', true), 500); } }
+function coolCheck() { if (S.voiced.sec >= VOICE_LIMIT && S.voiced.cool !== S.voiced.day) { S.voiced.cool = S.voiced.day; Store.save(); if (!DS.on) setTimeout(() => openWarm('cool', true), 500); } }
+
+/* ================= ٧٫٣ جلسة اليوم: إحماء ← مقام اليوم ← آية مع القارئ ← تبريد (نحو عشر دقائق) ================= */
+// تُستعمل الأجزاء الموجودة كما هي: الإحماء والتبريد (WARM/COOL بمدد day)، وتمرين السلّم، و«قلّد القارئ» بالمقطع المتتابع
+const DS_ST = [['warm', 'إحماء', 120], ['scale', 'مقام اليوم صعوداً ونزولاً', 180], ['ayah', 'آية مع القارئ', 180], ['cool', 'تبريد', 120]];
+const DS = { on: false, st: 0, end: 0, h: 0, m: null, rev: false, res: {}, v0: 0, t0: 0, cut: false };
+const dsPath = () => lessonList().filter(l => /^m-/.test(l.id));
+const dayNum = (d = new Date()) => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5);
+// مقام اليوم: أول مقام في مسار المبتدئ لم يُتقن درسه بعد، وكل ثالث يوم (أو إن أُتقنت كلها) يُعاد أضعف المتقَن للمراجعة
+function dsPick(d = new Date()) {
+  const P = dsPath(), first = P.find(l => !lessonDone(l)), done = P.filter(l => lessonDone(l));
+  if (done.length && (!first || dayNum(d) % 3 === 0)) { const sc = l => S.best[l.focus + ':scale'] || 0; const w = done.reduce((a, l) => sc(l) < sc(a) ? l : a); return { m: w.focus, rev: true }; }
+  return { m: (first || P[0]).focus, rev: false };
+}
+function dsToday() { const k = dayKey(); if (!S.ds || S.ds.day !== k || !MQ[S.ds.m]) { const p = dsPick(); S.ds = { day: k, m: p.m, rev: p.rev }; Store.save(); } return S.ds; }
+const dsOver = () => S.voiced.day === dayKey() && S.voiced.sec >= VOICE_LIMIT;
+function dsBtn() { const b = $('#dsSub'); if (!b) return; const t = dsToday(), m = MQ[t.m], did = S.dsLog && S.dsLog[t.day];
+  b.textContent = (did ? '✓ أنجزتها اليوم، وتستطيع إعادتها. ' : 'نحو عشر دقائق بلا اختيار: ') + 'إحماء، ثم ' + (m ? m.name : '') + (t.rev ? ' (مراجعة)' : '') + '، ثم آية مع القارئ، ثم تبريد.'; }
+function dsStart() {
+  if (needHealth(dsStart)) return;
+  const t = dsToday(); seqStop(); Object.assign(DS, { on: true, m: t.m, rev: t.rev, res: {}, v0: S.voiced.day === dayKey() ? S.voiced.sec : 0, t0: Date.now(), cut: false });
+  if (dsOver()) { DS.cut = true; toast('بلغتَ حدّ التصويت اليومي، فجلسة اليوم تبريد فقط.', 4500); return dsGo(3); }
+  dsGo(0);
+}
+function dsLesson() { const L = lessonList(), i = L.findIndex(l => l.id === 'm-' + DS.m); return { i, l: L[i] }; }
+function dsGo(n) {
+  DS.st = n; const [k, , dur] = DS_ST[n]; clearInterval(DS.h); DS.end = k === 'warm' || k === 'cool' ? 0 : Date.now() + dur * 1000; DS.h = setInterval(dsTick, 1000);
+  if (k === 'warm' || k === 'cool') { go('lessons'); openWarm(k === 'warm' ? 'day' : 'cday'); WU.run = true; WU.h = setInterval(wuTick, 1000); renderWarm(); }
+  else { const { i, l } = dsLesson(); go('train');
+    if (k === 'scale') { const sk = l ? l.steps.findIndex(s => s.a === 'train' && s.ex === 'scale') : -1; pending = sk >= 0 ? { i, k: sk } : null; if (T.src === 'qari') setSrc('ex'); setTrain(DS.m, 'scale'); }
+    else { const qk = l ? l.steps.findIndex(s => s.a === 'qari') : -1, st = qk >= 0 ? l.steps[qk] : { r: 'basit', su: 1, ay: 1 }; pending = qk >= 0 ? { i, k: qk } : null;
+      $('#qReciter').value = st.r || 'basit'; $('#qSurah').value = st.su || 1; fillAyat(); $('#qAyah').value = st.ay || 1; T.qari = null; setSrc('qari');
+      const su = QURAN.find(q => q.n === +(st.su || 1)) || QURAN[0]; fillTo(); const to = Math.min(su.count, (st.ay || 1) + 2), e = $('#qTo'); if (e && [...e.options].some(o => +o.value === to)) { e.value = to; fillTo(); } } }
+  dsBar();
+}
+function dsNext() { if (!DS.on) return; const n = DS.st + 1; if (n >= DS_ST.length) return dsFinish(); if (n < 3 && dsOver()) { DS.cut = true; toast('بلغتَ حدّ التصويت اليومي، فننتقل إلى التبريد.', 4500); return dsGo(3); } dsGo(n); }
+function dsTick() {
+  if (!DS.on) return clearInterval(DS.h); const k = DS_ST[DS.st][0];
+  if ((k === 'scale' || k === 'ayah') && dsOver() && !T.sess) { DS.cut = true; toast('بلغتَ حدّ التصويت اليومي، فننتقل إلى التبريد.', 4500); return dsGo(3); }
+  if (DS.end) { const left = Math.round((DS.end - Date.now()) / 1000); if (left <= 0 && (!T.sess || left <= -60)) return dsNext(); } // لا تُقطع محاولة جارية إلا بعد دقيقة زائدة
+  dsBar(false);
+}
+function dsBar(full = true) { const b = $('#dsBar'); if (!b) return; b.hidden = !DS.on; if (!DS.on) return; const [k, t] = DS_ST[DS.st], m = MQ[DS.m];
+  const left = DS.end ? Math.max(0, Math.round((DS.end - Date.now()) / 1000)) : null, clk = left != null ? ' — ' + (left ? 'بقي ' + mmss(left) : 'انتهى الوقت، أكمل محاولتك') : '';
+  const c = b.querySelector('[data-dsclk]'); if (!full && c && b.dataset.st === String(DS.st)) { c.textContent = clk; return; } // يُحدَّث المؤقت وحده فلا تتبدّل الأزرار تحت الإصبع
+  b.dataset.st = DS.st;
+  b.innerHTML = `<div class="between"><div><b>جلسة اليوم ${AR_DIG(DS.st + 1)}/${AR_DIG(DS_ST.length)}: ${esc(t)}</b><div class="small mute">${esc(m ? m.name : '')}${DS.rev ? '، مراجعة' : ''}<span data-dsclk>${clk}</span>${k === 'scale' ? ' — اضغط «ابدأ» وردّد السلّم' : k === 'ayah' ? ' — اسمع ثم «ابدأ» وقلّد' : ''}</div></div>
+   <div class="row" style="flex:none"><button class="chip" data-dsnext>${DS.st === DS_ST.length - 1 ? 'إنهاء' : 'التالي'}</button><button class="chip" data-dsend aria-label="إيقاف الجلسة">×</button></div></div>`; }
+function dsFinish(early) {
+  if (!DS.on) return; DS.on = false; clearInterval(DS.h); seqStop(); const k = dayKey(), m = MQ[DS.m], vm = Math.max(0, Math.round(((S.voiced.day === k ? S.voiced.sec : 0) - DS.v0) / 60)), min = Math.max(1, Math.round((Date.now() - DS.t0) / 60000));
+  if (!early) { markDay(); S.dsLog = S.dsLog || {}; S.dsLog[k] = { m: DS.m, rev: DS.rev, scale: DS.res.scale ?? null, ayah: DS.res.ayah ?? null, cut: DS.cut }; const ks = Object.keys(S.dsLog); if (ks.length > 60) delete S.dsLog[ks[0]]; Store.save(); }
+  pending = null; dsBar(); go('lessons'); renderLessons();
+  const best = S.best[DS.m + ':scale'];
+  openSheet(`<div class="grab"></div><div class="between"><h2>${early ? 'أوقفتَ جلسة اليوم' : 'انتهت جلسة اليوم'}</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+   <div class="card" data-ds-sum><p><b>مقام اليوم:</b> ${esc(m ? m.name : '')}${DS.rev ? ' (مراجعة للأضعف)' : ''}</p>
+   <p><b>السلّم صعوداً ونزولاً:</b> ${DS.res.scale != null ? 'أفضل محاولة اليوم ' + AR_DIG(DS.res.scale) + '٪' + (best ? '، وأفضل نتيجة لك ' + AR_DIG(best) + '٪' : '') : 'لم تُسجَّل محاولة'}</p>
+   <p><b>الآية مع القارئ:</b> ${DS.res.ayah != null ? 'أفضل مطابقة ' + AR_DIG(DS.res.ayah) + '٪' : 'لم تُسجَّل محاولة'}</p>
+   <p class="small mute">المدة نحو ${AR_DIG(min)} ${min === 1 ? 'دقيقة' : 'دقائق'}، والتصويت فيها ${AR_DIG(vm)} ${vm === 1 ? 'دقيقة' : 'دقائق'}.${DS.cut ? ' اختُصرت الجلسة لبلوغ حدّ التصويت اليومي.' : ''}${early ? ' لم يُسجَّل اليوم جلسةً كاملة.' : ' سُجّل اليوم في تقويم أيام تدريبك.'}</p></div>
+   <div class="row" style="margin-top:8px"><button class="btn pri" data-close>إغلاق</button></div>`);
+}
+
 
 /* ================= فحص جهازي (٦٫٣): اختبارات على الجهاز خطوة خطوة، وتقرير نصّي ================= */
 const DG = { r: {}, mic: null, cur: 'tone' };
@@ -2300,8 +2362,11 @@ document.addEventListener('click', async e => {
   if ('mlater' in d) { S.micCheck = { skipped: true, at: Date.now() }; Store.save(); closeSheet(); const f = MC.after; MC.after = null; if (f) f(); return; }
   if ('mcont' in d) { closeSheet(); const f = MC.after; MC.after = null; if (f) f(); return; }
   if ('pain' in d) return painStop();
+  if ('ds' in d) return dsStart();
+  if ('dsnext' in d) { if (DS_ST[DS.st][0] === 'warm' || DS_ST[DS.st][0] === 'cool') { wuStop(); closeSheet(); } stopSession(true); return dsNext(); }
+  if ('dsend' in d) { wuStop(); closeSheet(); stopSession(true); return dsFinish(true); }
   if (d.warm) return openWarm(d.warm);
-  if (d.wu) { if (d.wu === 'go') { if (WU.run) wuStop(); else { WU.run = true; clearInterval(WU.h); WU.h = setInterval(wuTick, 1000); } return renderWarm(); } if (d.wu === 'next') return wuNext(); if (d.wu === 'tone') return wuTone(); if (d.wu === 'skip') { wuStop(); WU.kind = null; return closeSheet(); } return; }
+  if (d.wu) { if (d.wu === 'go') { if (WU.run) wuStop(); else { WU.run = true; clearInterval(WU.h); WU.h = setInterval(wuTick, 1000); } return renderWarm(); } if (d.wu === 'next') return wuNext(); if (d.wu === 'tone') return wuTone(); if (d.wu === 'skip') { const k = WU.kind; wuStop(); WU.kind = null; closeSheet(); if (DS.on && (k === 'day' || k === 'cday')) dsNext(); return; } return; }
   if ('cough' in d) { (T.pauseWarn || []).pop(); return renderPauses(); }
   if (d.trainx) { const [id, k] = d.trainx.split(':'); closeSheet(); go('train'); if (T.src === 'qari') setSrc('ex'); return setTrain(id, k); }
   if (d.open) return openMaqam(d.open);
@@ -2406,7 +2471,7 @@ const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].incl
 badges(); Store.remote(); RV.init();
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
