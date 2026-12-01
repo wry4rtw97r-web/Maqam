@@ -33,6 +33,7 @@ LAYOUT: هيكل تطبيق للجوال: رأس صغير، محتوى، شري�
 --bg:light-dark(#fdfcf8,#0d1220);--card:light-dark(#ffffff,#151b2c);--wash:light-dark(#eef2fb,#18213a);
 --ink:light-dark(#1d1b17,#ebe7dd);--mute:light-dark(#6a665d,#a3a6b3);--rule:light-dark(#e2ded3,#263049);
 --lap:light-dark(#1f4aa8,#8fb0ff);--lap2:light-dark(#c9d6f3,#2c3d6b);--ver:light-dark(#d23d22,#ff6b4f);--near:light-dark(#b8790f,#f2b950);--ver2:light-dark(#f7d5cc,#4a2220);
+--tj-gh:light-dark(#15803d,#4ade80);--tj-ik:light-dark(#0f766e,#2dd4bf);--tj-id:light-dark(#7e22ce,#c084fc);--tj-iq:light-dark(#be185d,#f472b6);--tj-qa:light-dark(#0369a1,#38bdf8);--tj-ml:light-dark(#991b1b,#fca5a5);--tj-mw:light-dark(#dc2626,#f87171);--tj-mj:light-dark(#c2410c,#fb923c);
 --ok:light-dark(#1f4aa8,#8fb0ff);--good:light-dark(#13804a,#4fd68f);--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(20,30,60,.06)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -65,7 +66,9 @@ nav.tabs button.on{color:var(--lap);font-weight:600}
 .btn:disabled{opacity:.45}
 .btn svg{width:20px;height:20px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#ayahText.memo:not(.peek){filter:blur(7px);cursor:pointer}#ayahText.memo{transition:filter .2s}
+#ayahText.memo:not(.peek){filter:blur(7px);cursor:pointer}#ayahText.memo:not(.peek) .tj{color:inherit}
+.tj-gh{color:var(--tj-gh)}.tj-ik{color:var(--tj-ik)}.tj-id{color:var(--tj-id)}.tj-iq{color:var(--tj-iq)}.tj-qa{color:var(--tj-qa)}.tj-ml{color:var(--tj-ml)}.tj-mw{color:var(--tj-mw)}.tj-mj{color:var(--tj-mj)}
+.tjKey{margin:6px 0 10px;padding:8px 12px}.tjKey summary{cursor:pointer;font-size:14px}.tjSw{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px}.tjSw span{display:inline-flex;align-items:center;gap:5px}.tjSw i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}.tjSw small{color:var(--mute)}#ayahText.memo{transition:filter .2s}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.cal i{font-style:normal;font-size:11px;text-align:center;padding:5px 0;border-radius:6px;background:var(--wash);color:var(--mute)}.cal i.on{background:var(--good);color:var(--bg)}.cal i.today{outline:2px solid var(--lap)}
 .mute{color:var(--mute)}.small{font-size:13px}
 select{min-height:46px;border-radius:12px;border:1px solid var(--rule);background:var(--card);padding:6px 10px;font-size:16px;width:100%}
@@ -232,6 +235,7 @@ details.opts>.note{margin:4px 0 8px}
       <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint" id="hint" hidden></div><div class="over" id="count"></div><div class="ctMsg" id="ctMsg" hidden></div><div class="badges"><span class="tag v" id="bApprox" hidden title="أعاد المتصفح إلغاء الصدى أو كبت الضجيج أو الكسب التلقائي مفعّلاً">قياس تقريبي</span><span class="tag v" id="bUnrel" hidden title="فحص الميكروفون: هبط المستوى أكثر من ٣ ديسيبل">القياس غير موثوق</span></div></div>
       <p class="ctLeg" id="ctLeg"></p>
     </div>
+    <details class="card tjKey" id="tjKey" hidden><summary>مفتاح ألوان التجويد</summary><div id="tjKeyB"></div></details>
     <div class="grid2 bigbtns">
       <button class="btn pri big" id="bListen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>اسمع</button>
       <button class="btn voice big" id="bLive"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>ابدأ</button>
@@ -252,6 +256,7 @@ details.opts>.note{margin:4px 0 8px}
       <label class="tog"><input type="checkbox" id="oLowMic">ميكروفون ضعيف (كسب أعلى وترشيح للضجيج)</label>
       <p class="small mute" id="lowMicTip" hidden style="margin:0 0 6px"></p>
       <div id="oMemoL" hidden style="margin:4px 0 8px"><span class="small mute">وضع الحفظ (تُكشف الكلمة حين ينطقها القارئ)</span><div class="row" id="memoLv"></div></div>
+      <label class="tog" id="oTjL" hidden><input type="checkbox" id="oTj" checked>تلوين أحكام التجويد في نص الآية</label>
       <label class="tog" id="oFollowQL" hidden><input type="checkbox" id="oFollowQ">انتظرني: لا يتقدّم خط القارئ حتى أوافقه</label>
       <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
       <div class="row" style="margin-top:6px"><span class="small mute">محرّك التحليل</span><div class="row" id="engines"></div></div>
@@ -768,7 +773,7 @@ const Ess = (() => {
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫١ — ١ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٢ — ١ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -777,7 +782,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= الحالة والحفظ ================= */
 const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'voice', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
-  healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, memo: 0, dayMin: {}, vrms: 0, lv: 0, engine: 'basic' };
+  healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, memo: 0, tj: true, dayMin: {}, vrms: 0, lv: 0, engine: 'basic' };
 const TOL = { beg: 35, mid: 22, adv: 14 };
 const Store = {
   ref: null, busy: false, t: 0,
@@ -1183,7 +1188,7 @@ const Chart = {
     for (const l of st.labels) { const x = X(l.x); if (x < L - 60 || x > R + 60) continue; if (st.ov && !l.fit) continue; const cur = playing && an >= l.a && an < l.b;
       g.font = md === 'qari' ? (cur ? '700 ' : '') + st.font : st.font; const tw = g.measureText(l.w).width || 1, fr = (Math.min(this.W - 2, x + tw / 2) - Math.max(2, x - tw / 2)) / tw, fa = clamp((fr - 0.55) / 0.4, 0, 1); if (!fa) continue; // الكلمة عند حافة اللوحة تظهر تدريجياً لا مقطوعة
       const mi = l.i ?? st.labels.indexOf(l); if (md === 'qari' && S.memo && !(playing && an >= l.a) && !(S.memo === 2 && mi % 2 === 0)) { if (S.memo === 1) { const h = memoHead(l.w); g.textAlign = 'right'; g.fillStyle = C.ink; g.globalAlpha = fa * 0.8; g.fillText(h, x + tw / 2, y); g.textAlign = 'center'; continue; } g.globalAlpha = fa * 0.5; g.strokeStyle = C.mute; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - tw / 2 + 3, y - 4); g.lineTo(x + tw / 2 - 3, y - 4); g.stroke(); continue; } // ٧٫٠ وضع الحفظ: خط مكان الكلمة حتى ينطقها القارئ
-      g.fillStyle = cur ? C.lap : C.ink; g.globalAlpha = fa * (md === 'ex' && playing && an > l.b ? 0.55 : 1); g.fillText(l.w, x, y); out.push({ w: l.w, x, y, cur }); }
+      g.fillStyle = cur ? C.lap : C.ink; g.globalAlpha = fa * (md === 'ex' && playing && an > l.b ? 0.55 : 1); g.fillText(l.w, x, y); if (md === 'qari') TJ.paint(g, l.w, mi, x, y, tw, this.FS()); out.push({ w: l.w, x, y, cur }); }
     g.restore(); this.labelVis = out;
   },
   drawSide(g, C, G) {
@@ -1822,7 +1827,7 @@ function noMic(e) {
 // مستويات الحفظ: ١ أول حرف من كل كلمة، ٢ إخفاء كلمة وإظهار كلمة، ٣ إخفاء الكل
 const MEMO = [[0, 'بلا إخفاء'], [1, 'أول حرف'], [2, 'كلمة وكلمة'], [3, 'إخفاء الكل']];
 function memoHead(w) { const M = '[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]*', m = String(w).match(new RegExp('^([اٱ]' + M + 'ل' + M + ')?[^\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]' + M)); const h = m ? m[0] : String(w).slice(0, 1); return /[اأإآٱءدذرزوؤة][\u064B-\u065F\u0670\u06D6-\u06ED]*$/.test(h) || h === w ? h : h + 'ـ'; } // أول حرف (ومعه «ال» إن وُجدت)
-function memoAyah() { const e = $('#ayahText'); if (!e) return; const on = !!S.memo && T.src === 'qari'; const r = $('#memoLv'); if (r) r.innerHTML = MEMO.map(([v, l]) => `<button class="chip ${S.memo === v ? 'on' : ''}" data-memo="${v}">${l}</button>`).join(''); e.classList.toggle('memo', on); e.classList.remove('peek'); }
+function memoAyah() { tjUI(); const e = $('#ayahText'); if (!e) return; const on = !!S.memo && T.src === 'qari'; const r = $('#memoLv'); if (r) r.innerHTML = MEMO.map(([v, l]) => `<button class="chip ${S.memo === v ? 'on' : ''}" data-memo="${v}">${l}</button>`).join(''); e.classList.toggle('memo', on); e.classList.remove('peek'); }
 // ٧٫٠ تقويم آخر ٣٠ يوماً: الخانة الملوّنة يوم تدرّبت فيه، والرقم دقائق التصويت
 function renderCal() { const box = $('#calBox'); if (!box) return; const d = new Date(); d.setDate(d.getDate() - 29); const cells = []; let days = 0, mins = 0;
   for (let i = 0; i < 30; i++) { const k = dayKey(d), on = S.days.includes(k), m = Math.round((S.dayMin[k] || 0) / 60); if (on) days++; mins += m; cells.push(`<i class="${on ? 'on' : ''}${i === 29 ? ' today' : ''}" title="${AR_DIG(d.getDate())}/${AR_DIG(d.getMonth() + 1)}${m ? '، ' + AR_DIG(m) + ' دقيقة' : ''}">${m ? AR_DIG(m) : AR_DIG(d.getDate())}</i>`); d.setDate(d.getDate() + 1); }
@@ -2029,13 +2034,106 @@ async function fetchAyah(urls, ms, onStep) {
 }
 // نص الآية من مصدره (رواية حفص، الرسم العثماني من Tanzil عبر alquran.cloud) — لا يُكتب النص من الذاكرة
 async function ayahText(su, a) {
-  const k = 'ayah:' + (su.off + a); try { const c = localStorage.getItem(k); if (c) return c; } catch (e) { }
+  const k = 'ayah:' + (su.off + a); try { const c = localStorage.getItem(k); if (c) return a === 1 && su.n !== 1 && su.n !== 9 ? noBasmala(c) : c; } catch (e) { }
   try {
     const r = await fetch(`https://api.alquran.cloud/v1/ayah/${su.off + a}/quran-uthmani`); const j = await r.json(); let t = (j.data && j.data.text || '').replace(/﻿/g, '');
-    if (a === 1 && su.n !== 1 && su.n !== 9) t = t.replace(/^بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\s*/, '');
+    if (a === 1 && su.n !== 1 && su.n !== 9) t = noBasmala(t);
     if (t) { try { localStorage.setItem(k, t); } catch (e) { } return t; }
   } catch (e) { }
   return '';
+}
+// ٧٫٢: تُحذف البسملة من أول السورة كما يحذفها مصدر ألوان التجويد: الكلمة الأولى بهيكلها (قد تحمل شدة أو تنويناً من وصل ما قبلها، كما في ٩٥:١) والبقية حرفاً بحرف
+const BASM = '\u0628\u0650\u0633\u0652\u0645\u0650 \u0671\u0644\u0644\u0651\u064E\u0647\u0650 \u0671\u0644\u0631\u0651\u064E\u062D\u0652\u0645\u064E\u0670\u0646\u0650 \u0671\u0644\u0631\u0651\u064E\u062D\u0650\u064A\u0645\u0650' /* بسملة الفاتحة كما في نص تنزيل (الشدة قبل الفتحة) */, skel = w => w.replace(/[ً-ْ]/g, '');
+function noBasmala(t) { const i = t.indexOf(' '), rest = BASM.slice(BASM.indexOf(' ') + 1); return i > 0 && skel(t.slice(0, i)) === skel(BASM.slice(0, BASM.indexOf(' '))) && t.startsWith(rest + ' ', i + 1) ? t.slice(i + 1 + rest.length + 1) : t; }
+
+// ===== ٧٫٢: نص الآية ملوّناً بأحكام التجويد =====
+// البيانات من مستودع Quran-Lab/quran-g2p (رخصة NPL-1.3: مجانية ولا تُباع)، مثبّتة على إيداع بعينه لتثبت مواضع الحروف. تُنزَّل من مصدرها عند أول استعمال
+// وتُحفظ على الجهاز وحده، ولا تُرفع إلى مستودع التطبيق. المواضع بالحرف في نص تنزيل العثماني ١٫١ (ويتحقق التطبيق من بصمته)؛ يُطابق نصّه بنص الآية المعروض،
+// وتُنقل المواضع إن اختلف النصان اختلافاً يسيراً، ولا يُلوَّن إن كثر الاختلاف.
+const TJ_SRC = 'https://raw.githubusercontent.com/Quran-Lab/quran-g2p/61d88584bfae933c788bd26de4494421933a6c07/', TJ_SHA = 'bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8';
+const TJ_CATS = [ // بترتيب الغلبة عند التداخل: اللاحق يغلب السابق (المد اللازم آخراً: في «الٓمٓ» يغلب الإدغامَ والغنةَ على الحرف نفسه)
+  ['mj', 'مد جائز وفرعي', 'المنفصل، والعارض للسكون، واللين، والبدل، والعوض، والصلة الكبرى', ['R186_MUNFASIL', 'R189_AARED', 'R190_LEEN', 'R181_BADAL', 'R121_MADD_EWAD', 'R184_SILAH_KUBRA']],
+  ['mw', 'المد المتصل', '', ['R185_MUTTASIL', 'R185_MUTTASIL_WAQF']],
+  ['qa', 'القلقلة', '', ['R200_QALQALAH_SUGHRA', 'R201_QALQALAH_KUBRA', 'R202_QALQALAH_AKBAR']],
+  ['gh', 'الغنة', 'النون والميم المشددتان', ['R170_GHUNNA_MUSHADDADAH']],
+  ['id', 'الإدغام', 'بغنة وبلا غنة، والمثلين والشمسي', ['R141_IDGHAM_GHUNNA', 'R141_IDGHAM_GHUNNA_NAQIS', 'R142_IDGHAM_BILA_GHUNNA', 'R133_R160_IDGHAM_KAMIL', 'R160_MUTAMATHILAYN']],
+  ['ik', 'الإخفاء', 'الحقيقي والشفوي', ['R144_IKHFA', 'R150_IKHFA_SHAFAWI']],
+  ['iq', 'الإقلاب', '', ['R143_IQLAB']],
+  ['ml', 'المد اللازم', '', ['R187_LAZIM_MUTHAQQAL', 'R187_R188_LAZIM', 'R188_AIN_LEEN_LAZIM']],
+];
+const TJ_MARK = /[ً-ٰٟۖ-ۭ]/;
+// مطابقة نصين متقاربين: لكل حرف من a موضعه في b (أو ‎-1)؛ null إن كثر الاختلاف
+function tjAlign(a, b) {
+  const n = a.length, m = b.length, lim = Math.max(3, Math.round(n * 0.05)); if (Math.abs(n - m) > lim) return null;
+  const D = new Uint16Array((n + 1) * (m + 1)), at = (i, j) => i * (m + 1) + j;
+  for (let i = 0; i <= n; i++) D[at(i, 0)] = i; for (let j = 0; j <= m; j++) D[at(0, j)] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[at(i, j)] = Math.min(D[at(i - 1, j)] + 1, D[at(i, j - 1)] + 1, D[at(i - 1, j - 1)] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  if (D[at(n, m)] > lim) return null;
+  const mp = new Int32Array(n).fill(-1); let i = n, j = m;
+  while (i > 0 && j > 0) { const d = D[at(i, j)]; if (d === D[at(i - 1, j - 1)] + (a[i - 1] === b[j - 1] ? 0 : 1)) { mp[i - 1] = j - 1; i--; j--; } else if (d === D[at(i - 1, j)] + 1) i--; else j--; }
+  return mp;
+}
+const TJ = {
+  d: null, st: 'idle', p: null, err: '', _c: null, _ct: '', _wk: '', _w: null,
+  ok() { return !!this.d; },
+  need() {
+    if (this.d || this.p || !S.tj) return this.p;
+    this.st = 'load'; tjUI();
+    return (this.p = this.load().then(d => { this.d = d; this.st = 'ok'; this._wk = ''; tjRefresh(); }, e => { this.st = 'err'; this.err = (e && e.message) || 'خطأ'; logErr('tajweed', e); }).finally(() => { this.p = null; tjUI(); }));
+  },
+  async load() {
+    const c = await KV.get('tj1').catch(() => null); if (c && c.sha === TJ_SHA && c.spans && c.text) return c;
+    const get = async (f, bin) => { const r = await fetch(TJ_SRC + f); if (!r.ok) throw new Error('HTTP ' + r.status); return bin ? r.arrayBuffer() : r.text(); };
+    const [sp, tb] = await Promise.all([get('artifacts/spans/spans-tanzil.jsonl'), get('data/tanzil-uthmani.txt', true)]);
+    // بصمة النص الذي حُسبت عليه المواضع
+    if (crypto.subtle) { const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', tb))].map(x => x.toString(16).padStart(2, '0')).join(''); if (h !== TJ_SHA) throw new Error('بصمة النص لا تطابق'); }
+    const text = {}; for (const ln of new TextDecoder().decode(tb).replace(/^﻿/, '').split('\n')) { const l = ln.trim(); if (!l || l[0] === '#') continue; const a = l.indexOf('|'), b = l.indexOf('|', a + 1); const su = +l.slice(0, a), ay = +l.slice(a + 1, b); let t = l.slice(b + 1); if (ay === 1 && su !== 1 && su !== 9) t = noBasmala(t); text[su + ':' + ay] = t; }
+    const R = {}; TJ_CATS.forEach((c, i) => c[3].forEach(r => R[r] = i));
+    const spans = {}; let man = null;
+    for (const ln of sp.split('\n')) { if (!ln.trim()) continue; const o = JSON.parse(ln); if (o.manifest) { man = o.manifest; continue; } const a = []; for (const x of o.spans) if (R[x.rule] != null) a.push(R[x.rule], x.start, x.end); spans[o.surah + ':' + o.ayah] = a; }
+    if (!man || man.edition_sha256 !== TJ_SHA || Object.keys(spans).length !== 6236) throw new Error('ملف المواضع غير المتوقع');
+    const d = { sha: TJ_SHA, spans, text }; KV.set('tj1', d).catch(() => { }); return d;
+  },
+  // فئة كل حرف من النص المعروض (‎-1 بلا حكم)، والحرف وحركاته فئة واحدة؛ null إن لم يطابق نصُّ المصدر
+  map(su, ay, t) {
+    if (!this.d) return null; const k = su + ':' + ay, ref = this.d.text[k], sp = this.d.spans[k]; if (ref == null || !sp) return null;
+    const mp = ref === t ? null : tjAlign(ref, t); if (ref !== t && !mp) return null;
+    const cat = new Int8Array(t.length).fill(-1);
+    for (let i = 0; i < sp.length; i += 3) for (let j = sp[i + 1]; j < sp[i + 2]; j++) { const x = mp ? mp[j] : j; if (x >= 0 && x < t.length && /\S/.test(t[x]) && sp[i] > cat[x]) cat[x] = sp[i]; }
+    for (let i = 0; i < t.length;) { let j = i + 1; while (j < t.length && TJ_MARK.test(t[j])) j++; let c = -1; for (let x = i; x < j; x++) c = Math.max(c, cat[x]); cat.fill(c, i, j); i = j; }
+    return cat;
+  },
+  html(su, ay, t) {
+    const cat = S.tj ? this.map(su, ay, t) : null; if (!cat) return esc(t);
+    let h = ''; for (let i = 0; i < t.length;) { const c = cat[i]; let j = i + 1; while (j < t.length && cat[j] === c) j++; const s = esc(t.slice(i, j)); h += c < 0 ? s : `<span class="tj tj-${TJ_CATS[c][0]}">${s}</span>`; i = j; }
+    return h;
+  },
+  // مقاطع كل كلمة على اللوحة: [فئة، بداية، نهاية] بمواضع داخل الكلمة
+  words(q) {
+    if (!q || !q.text || !this.d) return null; const k = q.key + '|' + q.text; if (this._wk === k) return this._w;
+    const [, s, a] = q.key.split(':'), cat = this.map(+s, +a, q.text); let out = null;
+    if (cat) { out = []; let o = 0; for (const w of CT.words(q.text)) { let i = q.text.indexOf(w.w, o); if (i < 0) i = q.text.indexOf(w.w.split(' ')[0], o); const R = []; if (i >= 0) { for (let j = 0; j < w.w.length;) { const c = cat[i + j]; let e = j + 1; while (e < w.w.length && cat[i + e] === c) e++; if (c >= 0) R.push([c, j, e]); j = e; } o = i + w.w.length; } out.push(R); } }
+    this._wk = k; this._w = out; return out;
+  },
+  cols() { const th = document.documentElement.dataset.theme + '|' + (matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); if (!this._c || this._ct !== th) { const cv = Chart.cv, o = cv.style.color; this._c = TJ_CATS.map(c => { cv.style.color = `var(--tj-${c[0]})`; return getComputedStyle(cv).color; }); cv.style.color = o; this._ct = th; } return this._c; },
+  // يُرسم الحكم فوق الكلمة المرسومة: الكلمة كاملة بلونه مقصوصة على موضع حروفه، فلا ينكسر وصل الحروف
+  paint(g, w, i, x, y, tw, fs) {
+    if (!S.tj) return; const W = this.words(T.qari), R = W && W[i]; if (!R || !R.length) return; const C = this.cols(), xr = x + tw / 2;
+    const pw = n => n <= 0 ? 0 : n >= w.length ? tw : g.measureText(w.slice(0, n) + '‍').width;
+    for (const [c, s, e] of R) { const a = pw(s), b = Math.min(tw, pw(e)); if (b - a < 0.5) continue; g.save(); g.beginPath(); g.rect(xr - b, y - fs * 1.8, b - a, fs * 2.8); g.clip(); g.fillStyle = C[c]; g.fillText(w, x, y); g.restore(); }
+  },
+};
+function curAyah() { const q = T.qari; if (!q || !q.key) return null; const [, s, a] = q.key.split(':'); return { su: QURAN.find(x => x.n === +s), ay: +a, q }; }
+function ayahHTML(su, ay, t) { return t ? TJ.html(su.n, ay, t) + ' ﴿' + AR_DIG(ay) + '﴾' : esc(`سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`); }
+function tjRefresh() { const c = curAyah(); if (c && c.su && c.q.text) $('#ayahText').innerHTML = ayahHTML(c.su, c.ay, c.q.text); Chart.draw(); tjUI(); }
+function tjUI() {
+  const k = $('#tjKey'); if (!k) return; const on = T.src === 'qari' && !!S.tj; k.hidden = !on; const o = $('#oTj'); if (o) o.checked = !!S.tj; if (!on) return;
+  const c = curAyah(), miss = TJ.ok() && c && c.q.text && !TJ.map(c.su.n, c.ay, c.q.text);
+  const st = TJ.st === 'load' ? 'تُنزَّل بيانات التلوين مرة واحدة (نحو ١ ميغابايت)…' : TJ.st === 'err' ? 'تعذّر تنزيل بيانات التلوين، وتُعاد المحاولة عند الآية التالية.' : miss ? 'نص هذه الآية يختلف عن النص الذي حُسبت عليه الألوان، فلم تُلوَّن.' : '';
+  $('#tjKeyB').innerHTML = `<div class="tjSw">${TJ_CATS.slice().reverse().map(c => `<span><i style="background:var(--tj-${c[0]})"></i>${c[1]}${c[2] ? `<small> (${c[2]})</small>` : ''}</span>`).join('')}</div>
+    ${st ? `<p class="small" style="margin:6px 0 0;color:var(--ver)">${st}</p>` : ''}
+    <p class="small mute" style="margin:6px 0 0">المد الطبيعي لا يُلوَّن. الألوان من بيانات مشروع «quran-g2p» لمختبر القرآن، ويذكر المصدر أنها لرواية حفص عن عاصم على نص تنزيل العثماني. التلوين يقرّب موضع الحكم في الحروف ولا يغني عن شيخ متقن، وفي وضع الحفظ لا تُلوَّن الكلمة المخفية.</p>
+    <button class="chip" data-tjoff style="margin-top:6px">أطفئ التلوين</button>`;
 }
 // ٧٫١: تحضير آية (تحميل وفكّ ترميز وتحليل) منفصل عن عرضها، فيصلح للتحميل المسبق للآية التالية في المقطع.
 // fg(): هل هذه الآية المعروضة الآن (لتحديث شريط التقدم والحالة)؛ في الخلفية يُقسَّم التحليل شرائح قصيرة فلا يتقطّع الرسم الحيّ
@@ -2071,12 +2169,12 @@ async function prepAyah0(rc, su, ay, bg) {
   P.tr = tr; P.rawRef = tr.map(p => ({ t: p.t, c: p.r ? 1200 * Math.log2(p.r / 55) : null })); P.rawRef.win = 512 / (sr / fac); P.rawRef.tonicHz = 55;
   return P;
 }
-function showAyahText(su, ay, t) { $('#ayahText').textContent = t ? t + ' ﴿' + AR_DIG(ay) + '﴾' : `سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`; $('#ayahText').hidden = false; }
+function showAyahText(su, ay, t) { $('#ayahText').innerHTML = ayahHTML(su, ay, t); $('#ayahText').hidden = false; if (t && S.tj) TJ.need(); tjUI(); }
 // يعرض آية محضَّرة على اللوحة؛ يُرجع false إن تعذّر تحميل تلاوتها
 function applyPrep(P) {
   const q = T.qari; if (!q || q.key !== P.key) return false;
   q.tries = P.tries; q.url = P.url; q.wseg = P.wseg;
-  P.textP.then(t => { if (t && T.qari === q) { showAyahText(P.su, P.ay, t); q.text = t; if (q.ct && Chart.ct === q.ct) CT.render(); } });
+  P.textP.then(t => { if (t && T.qari === q) { q.text = t; showAyahText(P.su, P.ay, t); if (q.ct && Chart.ct === q.ct) CT.render(); } });
   if (!P.buf) {
     CT.state('', 'تعذّر تحميل تلاوة القارئ لهذه الآية، فلا يظهر خط اللحن الآن. بقية التدريب تعمل.');
     $('#result').innerHTML = `<div class="card"><b>مصدر التلاوة لا يسمح بتحليلها مباشرة</b><p class="small" style="margin:6px 0">يمكنك سماعها بزر «اسمع». ولترى خط القارئ: انزع السماعة، وارفع صوت الجوال، ثم اضغط الزر التالي، فتسمع الأداة التلاوة عبر الميكروفون وترسم خطّها.</p><div class="row"><button class="btn pri" data-qcap>حلّل التلاوة بالاستماع</button><button class="chip" data-diag>فحص جهازي</button></div></div>`;
@@ -2230,7 +2328,7 @@ function qariListen() {
 function ctView() { const c = $('#ctCard'); if (!c || !c.checkVisibility || !c.checkVisibility()) return; const top = c.getBoundingClientRect().top + scrollY - ($('.top') ? $('.top').offsetHeight : 0) - 6; try { scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (e) { scrollTo(0, Math.max(0, top)); } }
 function setSrc(src) {
   T.src = src; seqStop(); document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
-  $('#exBox').hidden = src === 'qari'; $('#qariBox').hidden = src !== 'qari'; $('#oFollowL').hidden = src === 'qari'; $('#oFollowQL').hidden = src !== 'qari'; $('#oMemoL').hidden = src !== 'qari'; memoAyah();
+  $('#exBox').hidden = src === 'qari'; $('#qariBox').hidden = src !== 'qari'; $('#oFollowL').hidden = src === 'qari'; $('#oFollowQL').hidden = src !== 'qari'; $('#oMemoL').hidden = src !== 'qari'; $('#oTjL').hidden = src !== 'qari'; memoAyah();
   stopSession(true); $('#result').innerHTML = '';
   if (src === 'qari') { $('#trainNote').innerHTML = 'اختر القارئ والآية، فيُرسم «خط اللحن» فوق كلمات الآية بأسهم الصعود والنزول. أثناء «ابدأ» يُرسم صوتك على الخط نفسه، ومؤشر الآن يتقدّم فترى ما بعده. اسمع أولاً، ثم «ابدأ» وقلّده؛ تُقارَن نغماتك بنغماته بعد نقلها إلى قرارك. مع «انتظرني» لا يتقدّم لحن القارئ حتى توافقه. محاذاة الكلمات دقيقة حين تتوفّر توقيتات كلمات القارئ (من Quran.com)، وإلا فتقريبية، والأداة لا تقيس التجويد. استعمل سماعة أذن.'; if (!T.qari) loadAyah(); else if (T.qari.ref) { Chart.setup(T.m, [], T.qari.ref, T.qari.ct); Chart.dur = T.qari.dur; requestAnimationFrame(() => { Chart.resize(); CT.render(); }); } else Chart.setup(T.m, []); }
   else setTrain();
@@ -2947,7 +3045,7 @@ function openSettings() {
    <p class="small mute">زمن التصويت اليوم: ${AR_DIG(Math.round((S.voiced.day === dayKey() ? S.voiced.sec : 0) / 60))} دقيقة، ويُعرض التبريد عند ${AR_DIG(VOICE_LIMIT / 60)} دقيقة.</p></div>
   <p class="small mute">الإصدار ${VERSION}</p>
   <p class="small mute" id="essCredit">${ESS_CREDIT}</p>
-  <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p>${maddNote()}<p class="small">ما لا تقيسه الأداة: أحكام التجويد (الغنة والإخفاء والإدغام والتفخيم والروم والقلقلة ولحن الحروف) تُدرَّس استماعاً وتقليداً بلا درجة، والإشمام إشارة بلا صوت. ولا يُقاس جمال الصوت ولا الرنين ولا المعنى ولا الخشوع، ولا تُعطى درجة شاملة للتلاوة. وتقدير المقام تقدير لا تعرّف يقيني، ودرجات نصف البيمول لا يُدّعى أنها مقيسة من التلاوة.</p></details>
+  <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p>${maddNote()}<p class="small">ما لا تقيسه الأداة: أحكام التجويد (الغنة والإخفاء والإدغام والتفخيم والروم والقلقلة ولحن الحروف) تُدرَّس استماعاً وتقليداً بلا درجة، والإشمام إشارة بلا صوت. ولا يُقاس جمال الصوت ولا الرنين ولا المعنى ولا الخشوع، ولا تُعطى درجة شاملة للتلاوة. وتقدير المقام تقدير لا تعرّف يقيني، ودرجات نصف البيمول لا يُدّعى أنها مقيسة من التلاوة.</p><p class="small">ألوان التجويد في نص الآية: من بيانات مشروع quran-g2p لمختبر القرآن (Quran-Lab) برخصة NPL-1.3 (مجانية، ولا يجوز بيعها ولا أخذ مقابل عليها)، تُنزَّل من مصدرها عند أول استعمال وتُحفظ على جهازك فقط، ويذكر المصدر أنها لرواية حفص عن عاصم على نص تنزيل العثماني ١٫١ (tanzil.net). ويمكن إطفاؤها من «خيارات».</p></details>
   <div id="resetBox"><button class="btn ghost" data-reset>مسح تقدّمي</button></div>`);
 }
 function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#qText').textContent = 'القرار ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'; const v = $('#qVal'); if (v) v.textContent = AR_DIG(Math.round(S.qarar)); Store.save(); }
@@ -2957,6 +3055,7 @@ function go(v) { wuStop(); if (v !== 'train') seqStop(); document.querySelectorA
 function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#oSide').checked = !!S.sideDeg; memoAyah(); $('#oLowMic').checked = !!S.lowMic; lowMicTip(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); $('#engines').innerHTML = [['basic', 'الأساسي'], ['ess', 'إسنشيا (أدق، أبطأ)']].map(([v, l]) => `<button class="chip ${(S.engine || 'basic') === v ? 'on' : ''}" data-engine="${v}" aria-pressed="${(S.engine || 'basic') === v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
 
 document.addEventListener('click', async e => {
+  if (e.target.closest && e.target.closest('[data-tjoff]')) { S.tj = false; Store.save(); return tjRefresh(); }
   const mb = e.target.closest && e.target.closest('[data-memo]'); if (mb) { S.memo = +mb.dataset.memo; Store.save(); memoAyah(); return Chart.draw(); }
   const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
   const d = b.dataset;
@@ -3046,6 +3145,7 @@ document.addEventListener('change', e => {
   if (t.id === 'rvSu') { const su = QURAN.find(q => q.n === +t.value) || QURAN[0]; $('#rvAy').innerHTML = Array.from({ length: su.count }, (_, i) => `<option value="${i + 1}">الآية ${AR_DIG(i + 1)}</option>`).join(''); return; }
   if (t.id === 'oFollow') { S.follow = t.checked; Store.save(); return; }
   if (t.id === 'oFollowQ') { S.followQ = t.checked; Store.save(); return; }
+  if (t.id === 'oTj') { S.tj = t.checked; Store.save(); if (S.tj) TJ.need(); return tjRefresh(); }
   if (t.id === 'oGuide') { S.guideLive = t.checked; Store.save(); return; }
   if (t.id === 'oLowMic') { S.lowMic = t.checked; S.lowMicAuto = false; Store.save(); lowMicTip(); return toast(t.checked ? 'ميكروفون ضعيف: كسب أعلى وترشيح للضجيج من الجلسة التالية' : 'عاد الميكروفون إلى الوضع العادي'); }
   if (t.id === 'oSide') { S.sideDeg = t.checked; Store.save(); Chart.strip = null; return Chart.draw(); }
@@ -3077,7 +3177,7 @@ const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].incl
 badges(); Store.remote(); RV.init();
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });

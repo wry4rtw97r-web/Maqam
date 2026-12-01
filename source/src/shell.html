@@ -33,6 +33,7 @@ LAYOUT: هيكل تطبيق للجوال: رأس صغير، محتوى، شري�
 --bg:light-dark(#fdfcf8,#0d1220);--card:light-dark(#ffffff,#151b2c);--wash:light-dark(#eef2fb,#18213a);
 --ink:light-dark(#1d1b17,#ebe7dd);--mute:light-dark(#6a665d,#a3a6b3);--rule:light-dark(#e2ded3,#263049);
 --lap:light-dark(#1f4aa8,#8fb0ff);--lap2:light-dark(#c9d6f3,#2c3d6b);--ver:light-dark(#d23d22,#ff6b4f);--near:light-dark(#b8790f,#f2b950);--ver2:light-dark(#f7d5cc,#4a2220);
+--tj-gh:light-dark(#15803d,#4ade80);--tj-ik:light-dark(#0f766e,#2dd4bf);--tj-id:light-dark(#7e22ce,#c084fc);--tj-iq:light-dark(#be185d,#f472b6);--tj-qa:light-dark(#0369a1,#38bdf8);--tj-ml:light-dark(#991b1b,#fca5a5);--tj-mw:light-dark(#dc2626,#f87171);--tj-mj:light-dark(#c2410c,#fb923c);
 --ok:light-dark(#1f4aa8,#8fb0ff);--good:light-dark(#13804a,#4fd68f);--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(20,30,60,.06)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -65,7 +66,9 @@ nav.tabs button.on{color:var(--lap);font-weight:600}
 .btn:disabled{opacity:.45}
 .btn svg{width:20px;height:20px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#ayahText.memo:not(.peek){filter:blur(7px);cursor:pointer}#ayahText.memo{transition:filter .2s}
+#ayahText.memo:not(.peek){filter:blur(7px);cursor:pointer}#ayahText.memo:not(.peek) .tj{color:inherit}
+.tj-gh{color:var(--tj-gh)}.tj-ik{color:var(--tj-ik)}.tj-id{color:var(--tj-id)}.tj-iq{color:var(--tj-iq)}.tj-qa{color:var(--tj-qa)}.tj-ml{color:var(--tj-ml)}.tj-mw{color:var(--tj-mw)}.tj-mj{color:var(--tj-mj)}
+.tjKey{margin:6px 0 10px;padding:8px 12px}.tjKey summary{cursor:pointer;font-size:14px}.tjSw{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px}.tjSw span{display:inline-flex;align-items:center;gap:5px}.tjSw i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}.tjSw small{color:var(--mute)}#ayahText.memo{transition:filter .2s}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.cal i{font-style:normal;font-size:11px;text-align:center;padding:5px 0;border-radius:6px;background:var(--wash);color:var(--mute)}.cal i.on{background:var(--good);color:var(--bg)}.cal i.today{outline:2px solid var(--lap)}
 .mute{color:var(--mute)}.small{font-size:13px}
 select{min-height:46px;border-radius:12px;border:1px solid var(--rule);background:var(--card);padding:6px 10px;font-size:16px;width:100%}
@@ -232,6 +235,7 @@ details.opts>.note{margin:4px 0 8px}
       <div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint" id="hint" hidden></div><div class="over" id="count"></div><div class="ctMsg" id="ctMsg" hidden></div><div class="badges"><span class="tag v" id="bApprox" hidden title="أعاد المتصفح إلغاء الصدى أو كبت الضجيج أو الكسب التلقائي مفعّلاً">قياس تقريبي</span><span class="tag v" id="bUnrel" hidden title="فحص الميكروفون: هبط المستوى أكثر من ٣ ديسيبل">القياس غير موثوق</span></div></div>
       <p class="ctLeg" id="ctLeg"></p>
     </div>
+    <details class="card tjKey" id="tjKey" hidden><summary>مفتاح ألوان التجويد</summary><div id="tjKeyB"></div></details>
     <div class="grid2 bigbtns">
       <button class="btn pri big" id="bListen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>اسمع</button>
       <button class="btn voice big" id="bLive"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>ابدأ</button>
@@ -252,6 +256,7 @@ details.opts>.note{margin:4px 0 8px}
       <label class="tog"><input type="checkbox" id="oLowMic">ميكروفون ضعيف (كسب أعلى وترشيح للضجيج)</label>
       <p class="small mute" id="lowMicTip" hidden style="margin:0 0 6px"></p>
       <div id="oMemoL" hidden style="margin:4px 0 8px"><span class="small mute">وضع الحفظ (تُكشف الكلمة حين ينطقها القارئ)</span><div class="row" id="memoLv"></div></div>
+      <label class="tog" id="oTjL" hidden><input type="checkbox" id="oTj" checked>تلوين أحكام التجويد في نص الآية</label>
       <label class="tog" id="oFollowQL" hidden><input type="checkbox" id="oFollowQ">انتظرني: لا يتقدّم خط القارئ حتى أوافقه</label>
       <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
       <div class="row" style="margin-top:6px"><span class="small mute">محرّك التحليل</span><div class="row" id="engines"></div></div>
