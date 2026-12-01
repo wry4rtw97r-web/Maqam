@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٦٫٩ — ٣٠ نوفمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٠ — ١ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -11,7 +11,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= الحالة والحفظ ================= */
 const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'voice', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
-  healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, vrms: 0, lv: 0, engine: 'basic' };
+  healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, memo: 0, dayMin: {}, vrms: 0, lv: 0, engine: 'basic' };
 const TOL = { beg: 35, mid: 22, adv: 14 };
 const Store = {
   ref: null, busy: false, t: 0,
@@ -38,6 +38,7 @@ const Store = {
 };
 
 function fixState() {
+  if (S.memo === true) S.memo = 3; if (typeof S.memo !== 'number') S.memo = 0; if (!S.dayMin || typeof S.dayMin !== 'object') S.dayMin = {};
   // ٦٫٣: أُضيفت «فحص جهازي» خطوةً أولى في الدرس الأول، فتُزاح خطوات تقدّمه المحفوظة بواحدة
   if (!S.lv) { const d = S.done && typeof S.done === 'object' ? S.done : (S.done = {}); const old = [0, 1, 2, 3].map(i => d['voice:' + i]); [0, 1, 2, 3].forEach(i => delete d['voice:' + i]); old.forEach((v, i) => { if (v) d['voice:' + (i + 1)] = v; }); S.lv = 2; }
   if (!S.voiced || typeof S.voiced !== 'object') S.voiced = { day: '', sec: 0, cool: '' }; if (!S.maddCal || typeof S.maddCal !== 'object') S.maddCal = {}; if (!S.vis || typeof S.vis !== 'object') S.vis = {}; }
@@ -415,6 +416,7 @@ const Chart = {
     g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; try { g.direction = 'rtl'; } catch (e) { }
     for (const l of st.labels) { const x = X(l.x); if (x < L - 60 || x > R + 60) continue; if (st.ov && !l.fit) continue; const cur = playing && an >= l.a && an < l.b;
       g.font = md === 'qari' ? (cur ? '700 ' : '') + st.font : st.font; const tw = g.measureText(l.w).width || 1, fr = (Math.min(this.W - 2, x + tw / 2) - Math.max(2, x - tw / 2)) / tw, fa = clamp((fr - 0.55) / 0.4, 0, 1); if (!fa) continue; // الكلمة عند حافة اللوحة تظهر تدريجياً لا مقطوعة
+      const mi = l.i ?? st.labels.indexOf(l); if (md === 'qari' && S.memo && !(playing && an >= l.a) && !(S.memo === 2 && mi % 2 === 0)) { if (S.memo === 1) { const h = memoHead(l.w); g.textAlign = 'right'; g.fillStyle = C.ink; g.globalAlpha = fa * 0.8; g.fillText(h, x + tw / 2, y); g.textAlign = 'center'; continue; } g.globalAlpha = fa * 0.5; g.strokeStyle = C.mute; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - tw / 2 + 3, y - 4); g.lineTo(x + tw / 2 - 3, y - 4); g.stroke(); continue; } // ٧٫٠ وضع الحفظ: خط مكان الكلمة حتى ينطقها القارئ
       g.fillStyle = cur ? C.lap : C.ink; g.globalAlpha = fa * (md === 'ex' && playing && an > l.b ? 0.55 : 1); g.fillText(l.w, x, y); out.push({ w: l.w, x, y, cur }); }
     g.restore(); this.labelVis = out;
   },
@@ -880,7 +882,7 @@ function maddOK() { return !!(S.micCheck && S.micCheck.reliable === true); }
 function maddOffWhy() { return S.micCheck && S.micCheck.reliable === false ? 'القياس غير موثوق في هذا الجهاز (فحص الميكروفون)' : 'لم يُجرَ فحص الميكروفون بعد (الإعدادات ← فحص الميكروفون)، وقياس المدود يحتاج صوتاً خاماً ثابت المستوى'; }
 function maxD6() { const v = Object.values(S.maddCal || {}).map(x => x && x.d6).filter(x => x > 0); return v.length ? Math.max(...v) : null; }
 function playingNow(s, t) { const out = []; if (s.drone) out.push(0); if (s.bus) for (const n of s.targets) if (t >= n.t0 - 0.05 && t <= n.t1 + 0.15) out.push(n.c); for (const n of s.cues) if (t >= n.t - 0.05 && t <= n.t + n.d + 0.15) out.push(n.c); return out; }
-function addVoiced(dt) { const k = dayKey(); if (S.voiced.day !== k) S.voiced = { day: k, sec: 0, cool: '' }; S.voiced.sec += dt; }
+function addVoiced(dt) { const k = dayKey(); if (S.voiced.day !== k) S.voiced = { day: k, sec: 0, cool: '' }; S.voiced.sec += dt; S.dayMin[k] = (S.dayMin[k] || 0) + dt; const ks = Object.keys(S.dayMin); if (ks.length > 60) delete S.dayMin[ks[0]]; }
 function reward(s, t) { if (!s.hidden) s.flash = { txt: '✓ أحسنت', until: t + 0.7 }; }
 function nearestDeg(m, c) { let best = null; for (const d of [...m.asc, ...(m.desc || []), ...(m.ext || [])]) for (const o of [-1200, 0, 1200]) { const v = d + o; if (best == null || Math.abs(c - v) < Math.abs(c - best)) best = v; } return best; }
 // ٦٫٣: «أسمعك لكن…» / «لا يصلني صوت»: بعد ٤ ثوانٍ بلا إطار مصوَّت
@@ -1048,6 +1050,15 @@ function noMic(e) {
   <div class="row"><button class="btn pri" data-diag>فحص جهازي</button></div>
   <details><summary>بديل مؤقت: تحليل مقطع مسجّل</summary><p class="small">إن احتجت الآن فقط: اختر مقطعاً صوتياً لك، فيتحرك خطّك فوق المقام أثناء إعادة تشغيله.</p><label class="btn" for="fUp">اختر مقطعاً</label></details>`);
 }
+// ٧٫٠ وضع الحفظ: نص الآية المكتوب يُطمس، ويُكشف بلمسه
+// مستويات الحفظ: ١ أول حرف من كل كلمة، ٢ إخفاء كلمة وإظهار كلمة، ٣ إخفاء الكل
+const MEMO = [[0, 'بلا إخفاء'], [1, 'أول حرف'], [2, 'كلمة وكلمة'], [3, 'إخفاء الكل']];
+function memoHead(w) { const M = '[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]*', m = String(w).match(new RegExp('^([اٱ]' + M + 'ل' + M + ')?[^\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]' + M)); const h = m ? m[0] : String(w).slice(0, 1); return /[اأإآٱءدذرزوؤة][\u064B-\u065F\u0670\u06D6-\u06ED]*$/.test(h) || h === w ? h : h + 'ـ'; } // أول حرف (ومعه «ال» إن وُجدت)
+function memoAyah() { const e = $('#ayahText'); if (!e) return; const on = !!S.memo && T.src === 'qari'; const r = $('#memoLv'); if (r) r.innerHTML = MEMO.map(([v, l]) => `<button class="chip ${S.memo === v ? 'on' : ''}" data-memo="${v}">${l}</button>`).join(''); e.classList.toggle('memo', on); e.classList.remove('peek'); }
+// ٧٫٠ تقويم آخر ٣٠ يوماً: الخانة الملوّنة يوم تدرّبت فيه، والرقم دقائق التصويت
+function renderCal() { const box = $('#calBox'); if (!box) return; const d = new Date(); d.setDate(d.getDate() - 29); const cells = []; let days = 0, mins = 0;
+  for (let i = 0; i < 30; i++) { const k = dayKey(d), on = S.days.includes(k), m = Math.round((S.dayMin[k] || 0) / 60); if (on) days++; mins += m; cells.push(`<i class="${on ? 'on' : ''}${i === 29 ? ' today' : ''}" title="${AR_DIG(d.getDate())}/${AR_DIG(d.getMonth() + 1)}${m ? '، ' + AR_DIG(m) + ' دقيقة' : ''}">${m ? AR_DIG(m) : AR_DIG(d.getDate())}</i>`); d.setDate(d.getDate() + 1); }
+  box.innerHTML = `<summary>أيام تدريبك (آخر ٣٠ يوماً): ${AR_DIG(days)} ${days === 1 ? 'يوم' : 'أيام'}، ${AR_DIG(mins)} دقيقة تصويت</summary><div class="cal">${cells.join('')}</div><p class="small mute" style="margin:6px 0 0">الخانة الملوّنة يوم تدرّبت فيه، والرقم فيها دقائق التصويت، وإلا فرقم اليوم من الشهر.</p>`; }
 function markDay() { const d = new Date(); const k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (!S.days.includes(k)) { S.days.push(k); if (S.days.length > 90) S.days.shift(); Store.save(); renderLessons(); } }
 function streak() { let n = 0; const d = new Date(); const key = x => x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); if (!S.days.includes(key(d))) d.setDate(d.getDate() - 1); while (S.days.includes(key(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
 /* ===== التقرير: محوران مقيسان (الصوت والنغم) ومحور غير مقيس (أ٨) ===== */
@@ -1376,7 +1387,7 @@ function qariListen() {
 function ctView() { const c = $('#ctCard'); if (!c || !c.checkVisibility || !c.checkVisibility()) return; const top = c.getBoundingClientRect().top + scrollY - ($('.top') ? $('.top').offsetHeight : 0) - 6; try { scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (e) { scrollTo(0, Math.max(0, top)); } }
 function setSrc(src) {
   T.src = src; document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
-  $('#exBox').hidden = src === 'qari'; $('#qariBox').hidden = src !== 'qari'; $('#oFollowL').hidden = src === 'qari'; $('#oFollowQL').hidden = src !== 'qari';
+  $('#exBox').hidden = src === 'qari'; $('#qariBox').hidden = src !== 'qari'; $('#oFollowL').hidden = src === 'qari'; $('#oFollowQL').hidden = src !== 'qari'; $('#oMemoL').hidden = src !== 'qari'; memoAyah();
   stopSession(true); $('#result').innerHTML = '';
   if (src === 'qari') { $('#trainNote').innerHTML = 'اختر القارئ والآية، فيُرسم «خط اللحن» فوق كلمات الآية بأسهم الصعود والنزول. أثناء «ابدأ» يُرسم صوتك على الخط نفسه، ومؤشر الآن يتقدّم فترى ما بعده. اسمع أولاً، ثم «ابدأ» وقلّده؛ تُقارَن نغماتك بنغماته بعد نقلها إلى قرارك. مع «انتظرني» لا يتقدّم لحن القارئ حتى توافقه. محاذاة الكلمات دقيقة حين تتوفّر توقيتات كلمات القارئ (من Quran.com)، وإلا فتقريبية، والأداة لا تقيس التجويد. استعمل سماعة أذن.'; if (!T.qari) loadAyah(); else if (T.qari.ref) { Chart.setup(T.m, [], T.qari.ref, T.qari.ct); Chart.dur = T.qari.dur; requestAnimationFrame(() => { Chart.resize(); CT.render(); }); } else Chart.setup(T.m, []); }
   else setTrain();
@@ -1516,8 +1527,8 @@ async function analyseFile(file, purpose = 'train') {
   if (purpose === 'range') return rangeResult(vo);
   const segs = segments(vo.map(p => ({ t: p.t, c: p.cAbs })));
   if (!segs.length) { box.innerHTML = '<div class="note v">لم أسمع نغمة واضحة في التسجيل. سجّل في مكان هادئ وبصوت مسموع.</div>'; return; }
-  T.upload = { buf, vo, segs, win: 512 / dsr };
-  renderUpload(T.kind === 'free' ? 'last' : 'first');
+  T.upload = { buf, vo, segs, win: 512 / dsr, recit: purpose === 'recit', long: n > sr * 180 };
+  renderUpload(T.kind === 'free' || purpose === 'recit' ? 'last' : 'first');
 }
 function renderUpload(tonicMode) {
   const { buf, vo, segs } = T.upload;
@@ -1528,7 +1539,7 @@ function renderUpload(tonicMode) {
   const raw = vo.map(p => ({ t: p.t, c: p.rAbs == null ? null : p.rAbs - tonicAbs })); raw.win = T.upload.win; raw.tonicHz = tonicHz; // المسار الخام قبل الوسيط (للاهتزاز)
   stopSession(true);
   Chart.tol = TOL[S.tol];
-  if (T.kind === 'free') { Chart.setup(T.m, []); voice.forEach(p => { if (p.c != null) { const nd = nearestDeg(T.m, p.c); p.ok = okAt(T.m, nd, p.c); } }); showFreeResult(voice, tonicHz, tonicMode, { raw }); }
+  if (T.kind === 'free' || T.upload.recit) { Chart.setup(T.m, []); voice.forEach(p => { if (p.c != null) { const nd = nearestDeg(T.m, p.c); p.ok = okAt(T.m, nd, p.c); } }); showFreeResult(voice, tonicHz, tonicMode, { raw }); }
   else {
     const tg = curTargets(); const sg = segs.map(s => ({ ...s, c: s.c - tonicAbs }));
     const map = alignTargets(tg, sg);
@@ -1696,7 +1707,7 @@ function lessonOpen(idx) { const L = lessonList(); return idx === 0 || lessonDon
 function renderLessons() {
   const L = lessonList(); let done = 0, total = 0;
   L.forEach(l => l.steps.forEach((s, i) => { if (!s.optional) { total++; if (stepDone(l, i)) done++; } }));
-  const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? `، تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
+  renderCal(); const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? `، تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
   $('#startGuide').hidden = done >= 4; $('#pathBar').style.width = (total ? done / total * 100 : 0) + '%';
   $('#lessonList').innerHTML = L.map((l, i) => { const open = lessonOpen(i), fin = lessonDone(l); return `<button class="item ${fin ? 'done' : ''} ${open ? '' : 'lock'}" data-lesson="${i}"><span class="ic">${fin ? '✓' : AR_DIG(i + 1)}</span><span class="tx"><b>${esc(l.title)}</b><span>${esc(l.sub || '')}</span></span>${open ? '' : '<span class="tag">مقفل</span>'}</button>`; }).join('');
 }
@@ -2100,9 +2111,10 @@ function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#
 
 /* ================= التنقّل والأحداث ================= */
 function go(v) { wuStop(); document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
-function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#oSide').checked = !!S.sideDeg; $('#oLowMic').checked = !!S.lowMic; lowMicTip(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); $('#engines').innerHTML = [['basic', 'الأساسي'], ['ess', 'إسنشيا (أدق، أبطأ)']].map(([v, l]) => `<button class="chip ${(S.engine || 'basic') === v ? 'on' : ''}" data-engine="${v}" aria-pressed="${(S.engine || 'basic') === v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
+function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#oSide').checked = !!S.sideDeg; memoAyah(); $('#oLowMic').checked = !!S.lowMic; lowMicTip(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); $('#engines').innerHTML = [['basic', 'الأساسي'], ['ess', 'إسنشيا (أدق، أبطأ)']].map(([v, l]) => `<button class="chip ${(S.engine || 'basic') === v ? 'on' : ''}" data-engine="${v}" aria-pressed="${(S.engine || 'basic') === v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
 
 document.addEventListener('click', e => {
+  const mb = e.target.closest && e.target.closest('[data-memo]'); if (mb) { S.memo = +mb.dataset.memo; Store.save(); memoAyah(); return Chart.draw(); }
   const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
   const d = b.dataset;
   if (b.closest('#tabs')) return go(d.v);
@@ -2188,6 +2200,7 @@ document.addEventListener('change', e => {
   if (t.id === 'oGuide') { S.guideLive = t.checked; Store.save(); return; }
   if (t.id === 'oLowMic') { S.lowMic = t.checked; S.lowMicAuto = false; Store.save(); lowMicTip(); return toast(t.checked ? 'ميكروفون ضعيف: كسب أعلى وترشيح للضجيج من الجلسة التالية' : 'عاد الميكروفون إلى الوضع العادي'); }
   if (t.id === 'oSide') { S.sideDeg = t.checked; Store.save(); Chart.strip = null; return Chart.draw(); }
+  if (t.id === 'fRecit' && t.files[0]) { const f = t.files[0]; t.value = ''; analyseFile(f, 'recit').then(() => { const b = $('#result'); if (T.upload && T.upload.recit && b) { b.insertAdjacentHTML('afterbegin', `<div class="note small" data-recit>تحليل تلاوة من ملف: يُقترح أقرب مقام من الدرجات المسموعة${T.upload.long ? ' في أول ٣ دقائق' : ''}. هذا اقتراح آلي لا يقين، وقد يخطئ بين المقامات المتقاربة؛ والمرجع شيخ متقن.</div>`); b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }); return; }
   if (t.id === 'fUp' && t.files[0]) { closeSheet(); analyseFile(t.files[0]); t.value = ''; return; }
   if (t.id === 'fRange' && t.files[0]) { analyseFile(t.files[0], 'range'); t.value = ''; return; }
 });
@@ -2195,6 +2208,7 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeS
 // ٦٫٤: لمس بطاقة خط اللحن يُسمعك القارئ ومؤشر يتحرك على الخط
 // ٦٫٥: والبطاقة هي اللوحة في الوضعين: لمسها كزر «اسمع» (في التمارين يُسمعك التمرين)
 const ctTap = () => { if (T.sess && T.sess.mode !== 'listen') return; if (T.src === 'qari' && !(T.qari && T.qari.ct) && !(T.sess && T.sess.mode === 'listen')) return; $('#bListen').click(); };
+$('#ayahText').addEventListener('click', e => { const t = e.currentTarget; if (t.classList.contains('memo')) { e.stopPropagation(); t.classList.toggle('peek'); } });
 $('#ctCard').addEventListener('click', ctTap); $('#ctCard').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctTap(); } });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { Chart._tw = null; Chart.strip = null; Chart.draw(); });
 if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { Chart._tw = null; Chart.strip = null; Chart.draw(); });
@@ -2214,7 +2228,7 @@ const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].incl
 badges(); Store.remote(); RV.init();
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });

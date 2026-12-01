@@ -65,6 +65,8 @@ nav.tabs button.on{color:var(--lap);font-weight:600}
 .btn:disabled{opacity:.45}
 .btn svg{width:20px;height:20px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ayahText.memo:not(.peek){filter:blur(7px);cursor:pointer}#ayahText.memo{transition:filter .2s}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.cal i{font-style:normal;font-size:11px;text-align:center;padding:5px 0;border-radius:6px;background:var(--wash);color:var(--mute)}.cal i.on{background:var(--good);color:var(--bg)}.cal i.today{outline:2px solid var(--lap)}
 .mute{color:var(--mute)}.small{font-size:13px}
 select{min-height:46px;border-radius:12px;border:1px solid var(--rule);background:var(--card);padding:6px 10px;font-size:16px;width:100%}
 label.tog{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
@@ -202,7 +204,7 @@ details.opts>.note{margin:4px 0 8px}
   <section class="view" id="v-lessons">
     <button class="diagLink" data-diag><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--lap)" stroke-width="1.8" aria-hidden="true" style="flex:none"><path d="M12 3a4 4 0 0 0-4 4v4a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path d="M19 4l2-2M21 7h2" stroke-linecap="round"/></svg><span class="grow"><b>فحص جهازي</b><br><span class="small mute">هل يعمل الصوت والميكروفون وتلاوات القرّاء في جوالك؟</span></span><span aria-hidden="true">←</span></button>
     <div class="teach"><button class="btn" data-teacher>اسأل المعلّم 🎙</button><p class="small mute" data-teachnote>يشرح بالصوت ولا يحكم على نغمتك؛ اللوحة هي التي تقيس. يستهلك رصيد ElevenLabs.</p></div>
-    <div class="card"><div class="between"><div><h2>مسار المبتدئ</h2><p class="mute small" id="pathSum"></p></div></div><div class="bar" style="margin-top:8px"><i id="pathBar"></i></div></div>
+    <div class="card"><div class="between"><div><h2>مسار المبتدئ</h2><p class="mute small" id="pathSum"></p></div></div><div class="bar" style="margin-top:8px"><i id="pathBar"></i></div><details id="calBox" style="margin-top:8px"></details></div>
     <div class="note" id="startGuide" style="margin-bottom:12px"><b>ابدأ من هنا:</b> ١) الدرس الأول يفحص جوالك ويضبط الأداة على طبقة صوتك. ٢) في كل مقام: «اسمع» أولاً، ثم «ابدأ» واتبع «خط اللحن» بصوتك. ٣) استعمل سماعة أذن، وارفع صوت الجوال.</div>
     <div class="list" id="lessonList"></div>
   </section>
@@ -235,6 +237,8 @@ details.opts>.note{margin:4px 0 8px}
     <p class="note v small" id="micMsg" role="status" hidden></p>
     <div class="tuner" id="tuner" hidden><div class="tun-row"><span>المطلوب<b id="tuT">—</b></span><span>أنت<b id="tuU">—</b></span><span>الفرق<b id="tuC" dir="ltr">—</b></span></div><div class="tun-bar" dir="ltr"><span class="z"></span><i id="tuN"></i></div><div class="tun-lab small mute" dir="ltr"><span>−١٠٠</span><span>٠</span><span>+١٠٠</span></div></div>
     <p class="small" id="earNote" hidden style="color:var(--ver);margin:0 0 8px">استعمل سماعة أذن: صوت النغمة من مكبّر الجوال قد يُحسب صوتاً لك.</p>
+    <p class="row" style="margin:0 0 8px"><label class="btn" for="fRecit" id="bRecit">حلّل تلاوة من ملف</label><span class="small mute">يقترح أقرب مقام</span></p>
+    <input type="file" id="fRecit" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.mp4,.mov,.webm" hidden>
     <input type="file" id="fUp" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.mp4,.mov,.webm" hidden>
     <div id="result"></div>
     <details class="card opts" id="trainOpts"><summary>خيارات</summary>
@@ -245,6 +249,7 @@ details.opts>.note{margin:4px 0 8px}
       <label class="tog"><input type="checkbox" id="oSide">أسماء الدرجات على الجانب</label>
       <label class="tog"><input type="checkbox" id="oLowMic">ميكروفون ضعيف (كسب أعلى وترشيح للضجيج)</label>
       <p class="small mute" id="lowMicTip" hidden style="margin:0 0 6px"></p>
+      <div id="oMemoL" hidden style="margin:4px 0 8px"><span class="small mute">وضع الحفظ (تُكشف الكلمة حين ينطقها القارئ)</span><div class="row" id="memoLv"></div></div>
       <label class="tog" id="oFollowQL" hidden><input type="checkbox" id="oFollowQ">انتظرني: لا يتقدّم خط القارئ حتى أوافقه</label>
       <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
       <div class="row" style="margin-top:6px"><span class="small mute">محرّك التحليل</span><div class="row" id="engines"></div></div>
