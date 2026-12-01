@@ -91,7 +91,7 @@ const Pitch = (() => {
       let y = null;
       if (rmsList[idx] >= gate) { y = yin(data.subarray(p, p + frame), sr, opts.minF || 70, opts.maxF || 1000, opts.thr || 0.1); if (y && y.conf < HY) y = null; }
       out.push({ t: (p + frame / 2) / sr, f: y && y.conf >= CONF ? y.f : null, y }); info.push(y);
-      if (onProgress && performance.now() - last > 30) { last = performance.now(); onProgress(p / data.length); await new Promise(r => setTimeout(r, 0)); }
+      if (onProgress && performance.now() - last > (opts.slice || 30)) { last = performance.now(); onProgress(p / data.length); await new Promise(r => setTimeout(r, 0)); }
       else if (!onProgress && idx % 400 === 0) await null;
     }
     // تخلّف: إطار ثقته بين HY و CONF يُقبل إن جاور إطاراً مقبولاً وقاربه (≤ ٨٠ سنتاً)، ذهاباً وإياباً

@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٠ — ١ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫١ — ١ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -729,7 +729,7 @@ function startPlayback(mode, opts = {}) { // mode: listen | live
   const guide = mode === 'listen' || !!S.guideLive;
   s.cues = []; s.leakN = 0; s.cleanR = []; s.lvH = []; s.hv = 0; s.hl = 0; s.sr = s.sr || ctx.sampleRate;
   s.vrms = clamp(S.vrms > 0 ? S.vrms : 0.05, 0.003, 0.3); // صوتك المصوَّت الجاري: يبدأ من آخر قياس لصوتك (أو قيمة نموذجية)
-  if (quran) { AE.ping(0, 1.2); } // نغمة القرار مرة قبل التلاوة فقط
+  if (quran && !(T.seq && T.seq.pinged)) { AE.ping(0, 1.2); if (T.seq) T.seq.pinged = true; } // نغمة القرار مرة قبل التلاوة فقط (وقبل المقطع كله في الآيات المتتابعة)
   if (!quran && !follow && guide) s.bus = AE.seq(targets, S.qarar, t0, mode === 'listen' ? 0.24 : 0.12);
   if (follow) s.gbus = AE.bus();
   s.guideOn = guide;
@@ -747,7 +747,7 @@ function startPlayback(mode, opts = {}) { // mode: listen | live
     if (s.mode === 'live') liveFrame(s, t, dt);
     if (s.ref) { if (!s.followQ) s.rt = t; Chart.rmap = s.rmap; Chart.rnow = s.rt; CT.cursor(s.rt >= 0 ? s.rt : null); }
     Chart.voice = s.voice; Chart.draw();
-    if (t > s.end) { stopSession(); return; }
+    if (t > s.end) { s.natural = true; stopSession(); return; }
     T.raf = requestAnimationFrame(loop);
   };
   T.raf = requestAnimationFrame(loop);
@@ -829,7 +829,9 @@ async function startLive() {
     if (T.kind === 'madd246' && !maddOK()) { if (S.micCheck && S.micCheck.reliable === false) return toast('القياس غير موثوق في هذا الجهاز، فعُطّل تمرين ٢:٤:٦. أعد فحص الميكروفون من الإعدادات.'); toast('تمرين ٢:٤:٦ يحتاج فحص الميكروفون أولاً.'); return micCheckSheet(startLive, true); }
     if (T.kind === 'breath') { const B = S.breathSet, w = B && B.list.length < 3 ? 60 - (Date.now() - B.last) / 1000 : 0; if (w > 0) return toast('استرح دقيقة بين المحاولات: بقي ' + AR_DIG(Math.ceil(w)) + ' ثانية'); }
   }
-  const mic = await openMic(); if (!mic) return; try { if (navigator.wakeLock) mic.wl = await navigator.wakeLock.request('screen'); } catch (e) { } startPlayback('live', mic);
+  const mic = await openMic(); if (!mic) { seqStop(); return; } try { if (navigator.wakeLock) mic.wl = await navigator.wakeLock.request('screen'); } catch (e) { }
+  if (T.src === 'qari' && T.qari && T.qari.ref && !T.seq && seqStart('live')) seqProgress('قلّد الآن: الآية ' + AR_DIG(T.seq.i));
+  startPlayback('live', mic);
 }
 // اختبار المدى مباشرة: ١٥ ثانية
 async function rangeLive() {
@@ -1217,6 +1219,7 @@ function qariResult(s) { if (IS_LOCAL) window.__last = s;
   renderPauses();
   S.best['qari:' + (T.qari && T.qari.key)] = Math.max(S.best['qari:' + (T.qari && T.qari.key)] || 0, acc); Store.save();
   if (pending) { const l = lessonList()[pending.i], st = l.steps[pending.k]; if (st.a === 'qari' && acc >= (st.pass || 45)) { S.done[l.id + ':' + pending.k] = true; toast('أحسنت! أُنجزت خطوة «' + st.t + '»'); pending = null; renderLessons(); Store.save(); } }
+  if (T.seq && T.seq.mode === 'live') seqStep({ acc, cv }, !!s.natural);
 }
 const pad3 = n => String(n).padStart(3, '0');
 const QURAN = [
@@ -1268,40 +1271,114 @@ async function ayahText(su, a) {
   } catch (e) { }
   return '';
 }
-async function loadAyah() {
-  const rc = RECITERS.find(r => r.id === $('#qReciter').value) || RECITERS[0], su = QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0], ay = +$('#qAyah').value || 1;
-  const key = rc.id + ':' + su.n + ':' + ay; stopSession(true); T.qari = { key, urls: ayahUrls(rc, su, ay), buf: null, ref: null, rc };
-  $('#ayahText').textContent = `سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`;
-  $('#ayahText').hidden = false; Chart.setup(T.m, []); CT.state('أحلّل تلاوة القارئ…', '');
-  ayahText(su, ay).then(t => { if (t && T.qari && T.qari.key === key) { $('#ayahText').textContent = t + ' ﴿' + AR_DIG(ay) + '﴾'; T.qari.text = t; if (T.qari.ct && Chart.ct === T.qari.ct) CT.render(); } });
-  const box = $('#result'); box.innerHTML = `<div class="card"><b>جارٍ تحميل تلاوة ${esc(rc.name)} وتحليلها…</b><div class="bar" style="margin-top:8px"><i id="anBar"></i></div></div>`;
-  const segP = loadSegs(rc, su), F = await fetchAyah(T.qari.urls, 15000), buf = F.buf;
-  if (T.qari.key !== key) return;
-  T.qari.tries = F.tries; T.qari.url = F.url || F.play;
+// ٧٫١: تحضير آية (تحميل وفكّ ترميز وتحليل) منفصل عن عرضها، فيصلح للتحميل المسبق للآية التالية في المقطع.
+// fg(): هل هذه الآية المعروضة الآن (لتحديث شريط التقدم والحالة)؛ في الخلفية يُقسَّم التحليل شرائح قصيرة فلا يتقطّع الرسم الحيّ
+const PREP = new Map();
+function prepAyah(rc, su, ay, bg) {
+  const k = rc.id + ':' + su.n + ':' + ay + ':' + (S.engine === 'ess' ? 'e' : 'y');
+  if (!PREP.has(k)) { const pr = prepAyah0(rc, su, ay, bg).then(r => { if (!r.buf) PREP.delete(k); return r; }, e => { PREP.delete(k); logErr('prep', e); return { buf: null, tries: [], url: null, play: ayahUrls(rc, su, ay)[0] }; }); PREP.set(k, pr); }
+  const v = PREP.get(k); PREP.delete(k); PREP.set(k, v); while (PREP.size > 3) PREP.delete(PREP.keys().next().value); // لا تُبقى في الذاكرة أكثر من ثلاث آيات مفكوكة
+  return v;
+}
+async function prepAyah0(rc, su, ay, bg) {
+  const key = rc.id + ':' + su.n + ':' + ay, urls = ayahUrls(rc, su, ay), fg = () => !bg && T.qari && T.qari.key === key;
+  const textP = ayahText(su, ay), segP = loadSegs(rc, su), F = await fetchAyah(urls, 15000), buf = F.buf, url = F.url || F.play;
   // ٦٫٦: توقيتات الكلمات تصلح للملف المحلي وحده (جُلبا معاً من المصدر نفسه)
-  const SJ = await segP; if (T.qari.key !== key) return;
-  T.qari.wseg = /^audio\//.test(T.qari.url || '') && SJ ? CT.segNorm(SJ[pad3(su.n) + pad3(ay)]) : null;
-  if (!buf) {
-    CT.state('', 'تعذّر تحميل تلاوة القارئ لهذه الآية، فلا يظهر خط اللحن الآن. بقية التدريب تعمل.');
-    box.innerHTML = `<div class="card"><b>مصدر التلاوة لا يسمح بتحليلها مباشرة</b><p class="small" style="margin:6px 0">يمكنك سماعها بزر «اسمع». ولترى خط القارئ: انزع السماعة، وارفع صوت الجوال، ثم اضغط الزر التالي، فتسمع الأداة التلاوة عبر الميكروفون وترسم خطّها.</p><div class="row"><button class="btn pri" data-qcap>حلّل التلاوة بالاستماع</button><button class="chip" data-diag>فحص جهازي</button></div></div>`;
-    return;
-  }
+  const SJ = await segP, wseg = /^audio\//.test(url || '') && SJ ? CT.segNorm(SJ[pad3(su.n) + pad3(ay)]) : null;
+  const P = { key, rc, su, ay, urls, tries: F.tries, url, wseg, buf, textP };
+  if (!buf) return P;
   const sr = buf.sampleRate, fac = Math.max(1, Math.round(sr / 16000)); let mono = buf.getChannelData(0);
   if (buf.numberOfChannels > 1) { const b2 = buf.getChannelData(1), mx = new Float32Array(buf.length); for (let i = 0; i < mx.length; i++) mx[i] = (mono[i] + b2[i]) / 2; mono = mx; }
   // ٦٫٤: تحليل الطبقة يُحفظ لكل قارئ وآية (لا يُعاد في المرة التالية)
   // ٦٫٩: بمحرّك «إسنشيا» مفتاح مستقل (tr2e:)؛ وإن فشل يُستعمل مسار YIN ولا يُحفظ تحت مفتاح إسنشيا
-  const useE = S.engine === 'ess', ckY = 'tr2:' + key + ':' + F.url; let ck = useE ? 'tr2e:' + key + ':' + F.url : ckY;
+  const useE = S.engine === 'ess', ckY = 'tr2:' + key + ':' + url; let ck = useE ? 'tr2e:' + key + ':' + url : ckY;
   let tr = CT.mem.get(ck) || trUnpack(await KV.get(ck).catch(() => null));
   if (!tr) {
-    const x = Pitch.decimate(mono, fac), bar = p => { const b = $('#anBar'); if (b) b.style.width = Math.round(p * 100) + '%'; };
+    const x = Pitch.decimate(mono, fac), bar = p => { if (!fg()) return; const b = $('#anBar'); if (b) b.style.width = Math.round(p * 100) + '%'; }, opt = bg ? { slice: 8 } : {};
     let trY = CT.mem.get(ckY) || trUnpack(await KV.get(ckY).catch(() => null));
     // إسنشيا يُطلب بعد YIN (يحتاج مسار YIN للدمج، ولا يتنافسان على معالج الجوال)
-    if (!trY) { trY = await Pitch.track(x, sr / fac, useE ? p => bar(p * 0.4) : bar); KV.set(ckY, trPack(trY, sr / fac)).catch(() => { }); CT.mem.set(ckY, trY); }
+    if (!trY) { trY = await Pitch.track(x, sr / fac, useE ? p => bar(p * 0.4) : bar, opt); KV.set(ckY, trPack(trY, sr / fac)).catch(() => { }); CT.mem.set(ckY, trY); }
     tr = trY;
-    if (useE) { if (T.qari.key !== key) return; CT.state('أحلّل بمحرّك «إسنشيا»…', ''); bar(0.45); const te = await essTrack(x, sr / fac, trY); if (te) { tr = te; KV.set(ck, trPack(tr, sr / fac)).catch(() => { }); } else ck = ckY; bar(1); }
+    if (useE) { if (fg()) CT.state('أحلّل بمحرّك «إسنشيا»…', ''); bar(0.45); const te = await essTrack(x, sr / fac, trY); if (te) { tr = te; KV.set(ck, trPack(tr, sr / fac)).catch(() => { }); } else ck = ckY; bar(1); }
   }
-  CT.mem.set(ck, tr); if (T.qari.key !== key) return;
-  T.qari.buf = buf; T.qari.rawRef = tr.map(p => ({ t: p.t, c: p.r ? 1200 * Math.log2(p.r / 55) : null })); T.qari.rawRef.win = 512 / (sr / fac); T.qari.rawRef.tonicHz = 55; useVo(tr, buf.duration);
+  CT.mem.set(ck, tr);
+  P.tr = tr; P.rawRef = tr.map(p => ({ t: p.t, c: p.r ? 1200 * Math.log2(p.r / 55) : null })); P.rawRef.win = 512 / (sr / fac); P.rawRef.tonicHz = 55;
+  return P;
+}
+function showAyahText(su, ay, t) { $('#ayahText').textContent = t ? t + ' ﴿' + AR_DIG(ay) + '﴾' : `سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`; $('#ayahText').hidden = false; }
+// يعرض آية محضَّرة على اللوحة؛ يُرجع false إن تعذّر تحميل تلاوتها
+function applyPrep(P) {
+  const q = T.qari; if (!q || q.key !== P.key) return false;
+  q.tries = P.tries; q.url = P.url; q.wseg = P.wseg;
+  P.textP.then(t => { if (t && T.qari === q) { showAyahText(P.su, P.ay, t); q.text = t; if (q.ct && Chart.ct === q.ct) CT.render(); } });
+  if (!P.buf) {
+    CT.state('', 'تعذّر تحميل تلاوة القارئ لهذه الآية، فلا يظهر خط اللحن الآن. بقية التدريب تعمل.');
+    $('#result').innerHTML = `<div class="card"><b>مصدر التلاوة لا يسمح بتحليلها مباشرة</b><p class="small" style="margin:6px 0">يمكنك سماعها بزر «اسمع». ولترى خط القارئ: انزع السماعة، وارفع صوت الجوال، ثم اضغط الزر التالي، فتسمع الأداة التلاوة عبر الميكروفون وترسم خطّها.</p><div class="row"><button class="btn pri" data-qcap>حلّل التلاوة بالاستماع</button><button class="chip" data-diag>فحص جهازي</button></div></div>`;
+    return false;
+  }
+  q.buf = P.buf; q.rawRef = P.rawRef; useVo(P.tr, P.buf.duration); return true;
+}
+function qariSel() { return { rc: RECITERS.find(r => r.id === $('#qReciter').value) || RECITERS[0], su: QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0], ay: +$('#qAyah').value || 1 }; }
+function setQari(rc, su, ay) { const key = rc.id + ':' + su.n + ':' + ay; T.qari = { key, urls: ayahUrls(rc, su, ay), buf: null, ref: null, rc }; showAyahText(su, ay); return key; }
+async function loadAyah() {
+  const { rc, su, ay } = qariSel(); seqStop(); fillTo();
+  stopSession(true); const key = setQari(rc, su, ay);
+  Chart.setup(T.m, []); CT.state('أحلّل تلاوة القارئ…', '');
+  $('#result').innerHTML = `<div class="card"><b>جارٍ تحميل تلاوة ${esc(rc.name)} وتحليلها…</b><div class="bar" style="margin-top:8px"><i id="anBar"></i></div></div>`;
+  const P = await prepAyah(rc, su, ay); if (!T.qari || T.qari.key !== key) return;
+  applyPrep(P);
+}
+/* ================= ٧٫١: تلاوة آيات متتابعة =================
+ * «من الآية» هي اختيار الآية، و«إلى» حتى ١٠ آيات في السورة نفسها. تنتقل اللوحة إلى الآية التالية تلقائياً عند انتهاء الحالية،
+ * مع «انتظرني» ووضع الحفظ كما هما (كل آية جلسة عادية). نغمة القرار مرة واحدة قبل المقطع، لا بين الآيات.
+ * الآية التالية تُحمَّل وتُحلَّل في الخلفية أثناء الحالية. في الختام: إصابة كل آية على حدة، بلا درجة كلية ولا تجويد. */
+const SEQ_MAX = 10, REPS = [[1, 'مرة'], [3, '٣ مرات'], [0, 'بلا توقف']];
+function fillTo() {
+  const el = $('#qTo'); if (!el) return; const { su, ay } = qariSel(), old = +el.value, top = Math.min(su.count, ay + SEQ_MAX - 1);
+  el.innerHTML = Array.from({ length: top - ay + 1 }, (_, i) => ay + i).map(a => `<option value="${a}">${a === ay ? 'آية واحدة' : 'إلى الآية ' + AR_DIG(a)}</option>`).join('');
+  el.value = old >= ay && old <= top ? old : ay;
+  const r = $('#qRep'); if (r) { r.innerHTML = REPS.map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); r.value = S.qRep ?? 1; }
+  const w = $('#qSeqRow'); if (w) w.classList.toggle('one', el.value == ay);
+}
+function seqWant() { const { rc, su, ay } = qariSel(), to = +(($('#qTo') || {}).value || ay); return to > ay ? { rc, su, from: ay, to, rep: S.qRep ?? 1 } : null; }
+function seqStart(mode) { const w = seqWant(); T.seq = w ? { ...w, mode, i: w.from, round: 1, res: [], pinged: false, gap: false, v0: S.voiced.sec } : null; if (T.seq) seqPrefetch(); return T.seq; }
+function seqStop() { T.seq = null; }
+function seqAfter(q) { let i = q.i + 1, round = q.round; if (i > q.to) { i = q.from; round++; } return (q.rep && round > q.rep) ? null : { i, round }; }
+function seqPrefetch() { const q = T.seq, n = q && seqAfter(q); if (n && n.i !== q.i) prepAyah(q.rc, q.su, n.i, true); }
+const seqLabel = q => `الآيات ${AR_DIG(q.from)}–${AR_DIG(q.to)}` + (q.rep === 1 ? '' : ` · الدورة ${AR_DIG(q.round)}${q.rep ? ' من ' + AR_DIG(q.rep) : ''}`);
+function seqProgress(msg) {
+  const q = T.seq; if (!q) return;
+  const by = {}; q.res.forEach(r => (by[r.ay] = by[r.ay] || []).push(r.acc));
+  $('#result').innerHTML = `<div class="card" data-seqprog><b>${esc(msg)}</b><p class="small mute" style="margin:4px 0 0">${seqLabel(q)}</p>${q.res.length ? `<p class="small" style="margin:6px 0 0">${Object.keys(by).map(a => `الآية ${AR_DIG(a)}: ${by[a].map(x => AR_DIG(x) + '٪').join('، ')}`).join(' · ')}</p>` : ''}<div class="row" style="margin-top:8px"><button class="btn" data-seqstop>أوقف المقطع</button></div></div>`;
+}
+// تُستدعى عند انتهاء آية في المقطع: res = { acc, cv } في التقليد، وnull في الاستماع؛ natural: انتهت وحدها لا بإيقاف المستخدم
+async function seqStep(res, natural) {
+  const q = T.seq; if (!q) return;
+  if (res && natural) q.res.push({ ay: q.i, round: q.round, acc: res.acc, cv: res.cv });
+  // يُحترم حد التصويت اليومي: إن تجاوزه المستخدم أثناء المقطع لا تبدأ آية جديدة تلقائياً
+  const over = q.mode === 'live' && q.v0 < VOICE_LIMIT && S.voiced.sec >= VOICE_LIMIT, n = natural && !over ? seqAfter(q) : null;
+  if (!n) return seqEnd();
+  q.i = n.i; q.round = n.round; q.gap = true;
+  $('#qAyah').value = q.i; const key = setQari(q.rc, q.su, q.i);
+  if (q.mode === 'live') { const V = $('#bLive'); V.disabled = false; V.lastChild.textContent = 'إيقاف'; $('#bListen').disabled = true; }
+  else { const L = $('#bListen'); L.disabled = false; L.lastChild.textContent = 'إيقاف'; $('#bLive').disabled = true; }
+  seqProgress(q.mode === 'live' ? `التالي: الآية ${AR_DIG(q.i)} — استعدّ` : `التالي: الآية ${AR_DIG(q.i)}`);
+  const P = await prepAyah(q.rc, q.su, q.i); if (!T.qari || T.qari.key !== key) return;
+  if (T.seq !== q) { const h = $('#result').innerHTML; applyPrep(P); $('#result').innerHTML = h; return; } // أُوقف المقطع أثناء الانتظار: تُعرض الآية دون أن تبدأ
+  if (!applyPrep(P)) { q.gap = false; T.seq = null; setBtns(''); return; } // تعذّر تحميلها: يتوقف المقطع وتظهر رسالة الآية // تعذّر تحميلها: يتوقف المقطع وتظهر رسالة الآية
+  seqPrefetch(); q.gap = false; seqProgress((q.mode === 'live' ? 'قلّد الآن: الآية ' : 'تسمع الآن: الآية ') + AR_DIG(q.i));
+  if (q.mode === 'live') return startLive(); return qariListen();
+}
+function seqEnd() {
+  const q = T.seq; T.seq = null; setBtns(T.sess ? T.sess.mode : '');
+  T.lastSeq = q; if (!q || q.mode !== 'live' || !q.res.length) return;
+  const ays = []; for (let a = q.from; a <= q.to; a++) ays.push(a);
+  const rows = ays.map(a => { const L = q.res.filter(r => r.ay === a); if (!L.length) return `<li class="mute">الآية ${AR_DIG(a)}: لم تُقرأ</li>`; const best = Math.max(...L.map(r => r.acc)), c = best >= 75 ? 'var(--good)' : best >= 55 ? 'var(--near)' : 'var(--ver)';
+    return `<li data-seqay="${a}" data-acc="${best}"><b style="color:${c}">الآية ${AR_DIG(a)}: ${AR_DIG(best)}٪</b>${L.length > 1 ? ` <span class="small mute">(${L.map(r => AR_DIG(r.acc) + '٪').join('، ')})</span>` : ''}</li>`; });
+  const weak = ays.filter(a => q.res.some(r => r.ay === a)).sort((a, b) => Math.max(...q.res.filter(r => r.ay === a).map(r => r.acc)) - Math.max(...q.res.filter(r => r.ay === b).map(r => r.acc)))[0];
+  $('#result').innerHTML = `<div class="card" data-seqres><b>نتيجة المقطع: ${seqLabel({ ...q, rep: 1 })}</b><p class="small mute" style="margin:4px 0">مطابقة خطّك لخط القارئ في كل آية على حدة (أفضل محاولة، وبين القوسين كل الدورات). ليست درجة تلاوة ولا تجويد.</p><ul class="evs">${rows.join('')}</ul>
+   ${weak ? `<p class="small">أضعفها الآية ${AR_DIG(weak)}: <button class="chip" data-seqone="${weak}">تدرّب عليها وحدها</button></p>` : ''}
+   <p class="small unm">${UNMEASURED}</p><div class="row" style="margin-top:8px"><button class="btn voice" data-seqagain>أعد المقطع</button></div></div>`;
 }
 /* ================= ٦٫٩: محرّك «إسنشيا» الاختياري (Essentia.js، MTG جامعة بومبيو فابرا، AGPL-3.0) =================
  * لا يُحمَّل عند فتح التطبيق: يُنشأ العامل ess-worker.js عند أول تحليل لتلاوة قارئ وخيار «محرّك التحليل» على «إسنشيا».
@@ -1380,13 +1457,13 @@ function qariListen() {
   if (q.buf) { const src = ctx.createBufferSource(); src.buffer = q.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.15; src.start(st); s = { mode: 'listen', src, bus, end: q.buf.duration + 0.2 }; clock = () => ctx.currentTime - st; }
   else { const a = new Audio(q.url); a.play().catch(() => toast('تعذّر تشغيل التلاوة؛ تحقق من الإنترنت')); s = { mode: 'listen', audio: a, end: 600 }; clock = () => a.ended ? 1e9 : a.currentTime; }
   T.sess = s; setBtns('listen'); ctView();
-  const loop = () => { if (T.sess !== s) return; const el = clock(); if (q.ref) { Chart.now = el - (q.shift || 0); Chart.draw(); CT.cursor(Chart.now >= 0 ? Chart.now : null); } if (el > s.end) { stopSession(true); if (q.ref) { Chart.now = 0; Chart.draw(); } return; } T.raf = requestAnimationFrame(loop); };
+  const loop = () => { if (T.sess !== s) return; const el = clock(); if (q.ref) { Chart.now = el - (q.shift || 0); Chart.draw(); CT.cursor(Chart.now >= 0 ? Chart.now : null); } if (el > s.end) { stopSession(true); if (q.ref) { Chart.now = 0; Chart.draw(); } if (T.seq && T.seq.mode === 'listen') seqStep(null, true); return; } T.raf = requestAnimationFrame(loop); };
   T.raf = requestAnimationFrame(loop);
 }
 // ٦٫٥: أثناء التشغيل والتدريب تُرفع بطاقة خط اللحن تحت الرأس الثابت، فتبقى هي والزرّان في الشاشة
 function ctView() { const c = $('#ctCard'); if (!c || !c.checkVisibility || !c.checkVisibility()) return; const top = c.getBoundingClientRect().top + scrollY - ($('.top') ? $('.top').offsetHeight : 0) - 6; try { scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (e) { scrollTo(0, Math.max(0, top)); } }
 function setSrc(src) {
-  T.src = src; document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+  T.src = src; seqStop(); document.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
   $('#exBox').hidden = src === 'qari'; $('#qariBox').hidden = src !== 'qari'; $('#oFollowL').hidden = src === 'qari'; $('#oFollowQL').hidden = src !== 'qari'; $('#oMemoL').hidden = src !== 'qari'; memoAyah();
   stopSession(true); $('#result').innerHTML = '';
   if (src === 'qari') { $('#trainNote').innerHTML = 'اختر القارئ والآية، فيُرسم «خط اللحن» فوق كلمات الآية بأسهم الصعود والنزول. أثناء «ابدأ» يُرسم صوتك على الخط نفسه، ومؤشر الآن يتقدّم فترى ما بعده. اسمع أولاً، ثم «ابدأ» وقلّده؛ تُقارَن نغماتك بنغماته بعد نقلها إلى قرارك. مع «انتظرني» لا يتقدّم لحن القارئ حتى توافقه. محاذاة الكلمات دقيقة حين تتوفّر توقيتات كلمات القارئ (من Quran.com)، وإلا فتقريبية، والأداة لا تقيس التجويد. استعمل سماعة أذن.'; if (!T.qari) loadAyah(); else if (T.qari.ref) { Chart.setup(T.m, [], T.qari.ref, T.qari.ct); Chart.dur = T.qari.dur; requestAnimationFrame(() => { Chart.resize(); CT.render(); }); } else Chart.setup(T.m, []); }
@@ -2110,10 +2187,10 @@ function openSettings() {
 function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#qText').textContent = 'القرار ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'; const v = $('#qVal'); if (v) v.textContent = AR_DIG(Math.round(S.qarar)); Store.save(); }
 
 /* ================= التنقّل والأحداث ================= */
-function go(v) { wuStop(); document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
+function go(v) { wuStop(); if (v !== 'train') seqStop(); document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); if (v !== 'train') stopSession(true); if (v === 'train') requestAnimationFrame(() => Chart.resize()); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); scrollTo(0, 0); }
 function renderAll() { setQarar(S.qarar); renderLessons(); renderLib(); renderQuiz(); $('#oFollow').checked = !!S.follow; $('#oFollowQ').checked = !!S.followQ; $('#oGuide').checked = !!S.guideLive; $('#oSide').checked = !!S.sideDeg; memoAyah(); $('#oLowMic').checked = !!S.lowMic; lowMicTip(); $('#speeds').innerHTML = SPEEDS.map(([v, l]) => `<button class="chip ${S.speed === v ? 'on' : ''}" data-speed="${v}">${l}</button>`).join(''); $('#engines').innerHTML = [['basic', 'الأساسي'], ['ess', 'إسنشيا (أدق، أبطأ)']].map(([v, l]) => `<button class="chip ${(S.engine || 'basic') === v ? 'on' : ''}" data-engine="${v}" aria-pressed="${(S.engine || 'basic') === v}">${l}</button>`).join(''); if (T.m) { Chart.tol = TOL[S.tol]; Chart.setup(T.m, curTargets()); } }
 
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const mb = e.target.closest && e.target.closest('[data-memo]'); if (mb) { S.memo = +mb.dataset.memo; Store.save(); memoAyah(); return Chart.draw(); }
   const b = e.target.closest('button,[data-close]'); if (!b) { if (e.target === $('#sheet')) closeSheet(); return; }
   const d = b.dataset;
@@ -2158,16 +2235,20 @@ document.addEventListener('click', e => {
   if (d.octfix) { setQarar(S.qarar * +d.octfix); toast('القرار الآن ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'); return startLive(); }
   if (b.id === 'bOver') { stopSession(true); Chart.overview = true; return Chart.draw(); }
   if (b.id === 'bListen') {
+    if (T.seq && T.seq.mode === 'listen' && (T.seq.gap || T.sess)) { stopSession(true); return seqEnd(); }
     if (T.sess && T.sess.mode === 'listen') return stopSession(true);
     if (T.src !== 'qari' && T.kind === 'qafla' && !T.m.qafla) return toast('لا قفلة منصوصة؛ خذها من القارئ.');
     if (T.src !== 'qari' && T.kind === 'madd246') return toast('تمرين زمن بلا نموذج مسموع: اضغط «ابدأ» وقل «قَا».');
-    return T.src === 'qari' ? qariListen() : startPlayback('listen');
+    if (T.src === 'qari') { if (!T.seq && T.qari && T.qari.ref && seqStart('listen')) seqProgress('تسمع الآن: الآية ' + AR_DIG(T.seq.i)); return qariListen(); }
+    return startPlayback('listen');
   }
   if (d.src) return setSrc(d.src);
   if ('qlisten' in d) return qariListen();
   if (d.qtonic) return setQariTonic(d.qtonic);
   if ('qcap' in d) return qariCapture();
-  if (b.id === 'bLive') { if (T.sess && T.sess.mode === 'live') return stopSession(); return startLive(); }
+  if (b.id === 'bLive') { if (T.seq && T.seq.gap) return seqEnd(); if (T.sess && T.sess.mode === 'live') return stopSession(); return startLive(); }
+  if ('seqstop' in d) { if (T.sess && T.sess.mode === 'live') return stopSession(); stopSession(true); return seqEnd(); }
+  if ('seqagain' in d || d.seqone) { const L = T.lastSeq; if (!L) return; const a = d.seqone ? +d.seqone : L.from; $('#qAyah').value = a; await loadAyah(); $('#qTo').value = d.seqone ? a : L.to; fillTo(); if (!d.seqone && T.qari && T.qari.ref) startLive(); return; }
   if (b.id === 'qChip') return openSettings();
   if (d.qstep) { setQarar(S.qarar * Math.pow(2, +d.qstep / 1200)); const r = $('#qRange'); if (r) r.value = Math.round(1200 * Math.log2(S.qarar / 55)); AE.init(); AE.ping(0, 0.7); return; }
   if (d.preset) { setQarar(+d.preset); return openSettings(); }
@@ -2193,6 +2274,8 @@ document.addEventListener('change', e => {
   if (t.id === 'tMaqam') return setTrain(t.value);
   if (t.id === 'qSurah') { fillAyat(); return loadAyah(); }
   if (t.id === 'qAyah' || t.id === 'qReciter') return loadAyah();
+  if (t.id === 'qTo') { seqStop(); return fillTo(); }
+  if (t.id === 'qRep') { S.qRep = +t.value; Store.save(); seqStop(); return; }
   if (t.id === 'tEx') return setTrain(null, t.value);
   if (t.id === 'rvSu') { const su = QURAN.find(q => q.n === +t.value) || QURAN[0]; $('#rvAy').innerHTML = Array.from({ length: su.count }, (_, i) => `<option value="${i + 1}">الآية ${AR_DIG(i + 1)}</option>`).join(''); return; }
   if (t.id === 'oFollow') { S.follow = t.checked; Store.save(); return; }
@@ -2222,13 +2305,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 /* ================= البدء ================= */
 $('#tMaqam').innerHTML = D.families.map(f => `<optgroup label="${esc(f.name)}">${D.maqamat.filter(m => m.fam === f.id).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
 $('#tEx').innerHTML = EX.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
-$('#qReciter').innerHTML = RECITERS.map(r => `<option value="${r.id}">${esc(rcLabel(r))}</option>`).join(''); $('#qSurah').innerHTML = QURAN.map(q => `<option value="${q.n}">${esc(q.name)}</option>`).join(''); fillAyat(); T.src = 'ex';
+$('#qReciter').innerHTML = RECITERS.map(r => `<option value="${r.id}">${esc(rcLabel(r))}</option>`).join(''); $('#qSurah').innerHTML = QURAN.map(q => `<option value="${q.n}">${esc(q.name)}</option>`).join(''); fillAyat(); fillTo(); T.src = 'ex';
 Store.load(); T.m = D.maqamat[0]; Chart.init(); renderAll(); setTrain(D.maqamat[0].id, 'scale');
 const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].includes(start) ? start : 'lessons');
 badges(); Store.remote(); RV.init();
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
