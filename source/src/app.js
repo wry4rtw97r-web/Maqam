@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٣ — ١ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٤ — ٣ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -10,12 +10,12 @@ const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= الحالة والحفظ ================= */
-const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'voice', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
+const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'reciter', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
   healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, memo: 0, tj: true, dayMin: {}, vrms: 0, lv: 0, engine: 'basic' };
 const TOL = { beg: 35, mid: 22, adv: 14 };
 const Store = {
   ref: null, busy: false, t: 0,
-  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } if (S.inst === 'ney') S.inst = 'voice'; if (!Array.isArray(S.days)) S.days = []; fixState(); },
+  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } if (S.inst === 'ney') S.inst = 'voice'; if (!S.instV) { if (S.inst === 'voice') S.inst = 'reciter'; S.instV = 74; } if (!Array.isArray(S.days)) S.days = []; fixState(); },
   async remote() {
     try {
       if (!window.claude || typeof window.claude.use !== 'function') return;
@@ -131,7 +131,7 @@ const AE = {
     if (inst === 'reciter') { // صوت القارئ الحقيقي (TD-PSOLA)، وإلا فالصوت المركّب
       const b = RV.buffer(f, dur);
       if (b) { const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), v = vol * 2.6, end = t0 + dur; src.buffer = b; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.03); g.gain.setValueAtTime(v, Math.max(t0 + 0.03, end - 0.06)); g.gain.linearRampToValueAtTime(0.0001, end + 0.02); src.connect(g); g.connect(bus); src.start(t0); src.stop(end + 0.05); return; }
-      inst = 'voice';
+      RV.auto(); inst = 'voice';
     }
     const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
     lp.type = 'lowpass'; g.connect(bus); lp.connect(g);
@@ -170,7 +170,10 @@ const AE = {
   droneOn(f, at, live) {
     this.droneOff(); const c = this.ctx, t = at ?? c.currentTime;
     const L = { low: 0.05, mid: 0.09, high: 0.15, off: 0 }, lvl = Math.min(L[S.dvol] ?? 0.09, live ? L.low : 1); // ٦٫٣: منخفضة أثناء «ابدأ»
-    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl), t + 0.8); bus.connect(this.out);
+    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.connect(this.out);
+    const hb = S.inst === 'reciter' && RV.loop(f); // ٧٫٤: القرار بصوت القارئ نفسه (مدّ ممتد بلا انقطاع)
+    if (hb) { bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl * 1.6), t + 0.8); const lp = c.createBiquadFilter(), sr = c.createBufferSource(); lp.type = 'lowpass'; lp.frequency.value = 1600; sr.buffer = hb; sr.loop = true; sr.connect(lp); lp.connect(bus); sr.start(t); this.droneBus = bus; return; }
+    bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl), t + 0.8);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 750; lp.connect(bus);
     [[f, 'triangle', 0.7], [f / 2, 'sine', 0.9], [f * 1.002, 'sine', 0.35], [f * 2, 'sine', 0.08]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); });
     this.droneBus = bus;
@@ -187,6 +190,8 @@ const AE = {
   // انزلاق للإحماء والتبريد (ليس تلاوة، فتجوز النغمة): من f0 إلى f1 ثم يعود إن طُلب
   glide(f0, f1, dur, back = true) {
     this.init(); const c = this.ctx, bus = this.bus(), t0 = c.currentTime + 0.05, mid = back ? t0 + dur / 2 : t0 + dur, end = t0 + dur;
+    const hb = S.inst === 'reciter' && RV.glideBuf(f0, f1, dur, back); // ٧٫٤: انزلاق بصوت القارئ
+    if (hb) { const sr = c.createBufferSource(), g = c.createGain(); sr.buffer = hb; g.gain.value = 0.6; sr.connect(g); g.connect(bus); sr.start(t0); setTimeout(() => this.kill(bus, 0.1), dur * 1000 + 300); (T.glides = T.glides || []).push({ from: f0, to: f1, back, human: true }); return bus; }
     const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain(), lp = c.createBiquadFilter();
     o.type = 'triangle'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 1800; g2.gain.value = 0.3;
     [o, o2].forEach((x, i) => { const k = i ? 2 : 1; x.frequency.setValueAtTime(f0 * k, t0); x.frequency.exponentialRampToValueAtTime(f1 * k, mid); if (back) x.frequency.exponentialRampToValueAtTime(f0 * k, end); });
@@ -1576,7 +1581,7 @@ const KV = {
 };
 const RV = {
   ready: false, busy: false, sr: 22050, x: null, marks: null, per: null, f0: 0, meta: null, cache: new Map(), pend: null,
-  async init() { const o = await KV.get('rv'); if (o && o.pcm && o.pcm.length) { this.prepare(Float32Array.from(o.pcm, v => v / 32767), o.sr || 22050, o); } rvUI(); },
+  async init() { const o = await KV.get('rv'); if (o && o.pcm && o.pcm.length) { this.prepare(Float32Array.from(o.pcm, v => v / 32767), o.sr || 22050, o); } rvUI(); if (!this.ready) setTimeout(() => this.auto(), 1200); },
   // تحليل العيّنة: محيط الدور بـ YIN كل ٥ م ث، ثم علامات الطبقة على القمم المحلية
   prepare(x, sr, meta) {
     const hop = Math.round(sr * 0.005), W = 1024, fr = [];
@@ -1595,20 +1600,38 @@ const RV = {
     return true;
   },
   // TD-PSOLA: حبيبات هان طولها دوران حول كل علامة، تُرصف بمسافة (الدور المحلي ÷ النسبة)؛ فتبقى الصيغ الصوتية والاهتزاز الطبيعي، والمدة الطويلة بتكرار ذهاب وإياب
-  render(hz, dur) {
-    const x = this.x, M = this.marks, sr = this.sr, ratio = hz / this.f0, N = Math.round(dur * sr), Pmax = Math.ceil(Math.max(...M.slice(1).map((m, i) => m - M[i])) * 1.2) + 2;
+  render(hz, dur, loop) { // hz عدد أو دالة في الزمن (ث)؛ loop: بلا غلاف، وآخرها يتداخل مع أولها فتتصل الحلقة
+    const XF = loop ? Math.round(0.25 * this.sr) : 0; if (loop) dur += XF / this.sr;
+    const hzAt = typeof hz === 'function' ? hz : () => hz;
+    const x = this.x, M = this.marks, sr = this.sr, N = Math.round(dur * sr), Pmax = Math.ceil(Math.max(...M.slice(1).map((m, i) => m - M[i])) * 1.2) + 2;
     const y = new Float32Array(N + 2 * Pmax), a = M[1], span = M[M.length - 2] - a;
     for (let to = 0; to < N;) {
       const u = to % (2 * span), ta = a + (u < span ? u : 2 * span - u);
       let lo = 1, hi = M.length - 2; while (lo < hi) { const md = (lo + hi) >> 1; if (M[md] < ta) lo = md + 1; else hi = md; } if (lo > 1 && ta - M[lo - 1] < M[lo] - ta) lo--;
       const k = clamp(lo, 1, M.length - 2), P = Math.max(8, Math.round((M[k + 1] - M[k - 1]) / 2)), c = M[k], o = Math.round(to) + Pmax;
       for (let i = -P; i < P; i++) { const s = c + i; if (s < 0 || s >= x.length) continue; y[o + i] += x[s] * (0.5 - 0.5 * Math.cos(Math.PI * (i + P) / P)); }
-      to += P / ratio;
+      to += P / (hzAt(to / sr) / this.f0);
     }
     const out = y.subarray(Pmax, Pmax + N); let pk = 1e-6; for (const v of out) pk = Math.max(pk, Math.abs(v));
+    if (loop) { const L = N - XF, o2 = new Float32Array(L); for (let i = 0; i < L; i++) o2[i] = out[i] / pk * 0.6; for (let i = 0; i < XF; i++) { const w = i / XF; o2[i] = o2[i] * w + out[L + i] / pk * 0.6 * (1 - w); } return o2; }
     const A = Math.round(0.03 * sr), R = Math.round(0.06 * sr);
     for (let i = 0; i < N; i++) out[i] = out[i] / pk * 0.6 * Math.min(1, i / A, (N - i) / R);
     return out;
+  },
+  loop(hz) { if (!this.ready || !AE.ctx) return null; const k = 'L' + hz.toFixed(1); let b = this.cache.get(k); if (b) return b; const d = this.render(hz, 4, true); b = AE.ctx.createBuffer(1, d.length, this.sr); b.copyToChannel(d, 0); this.cache.set(k, b); return b; },
+  glideBuf(f0, f1, dur, back) { if (!this.ready || !AE.ctx) return null; const h = back ? dur / 2 : dur, r = f1 / f0, d = this.render(t => f0 * Math.pow(r, t <= h ? t / h : Math.max(0, 2 - t / h)), dur), b = AE.ctx.createBuffer(1, d.length, this.sr); b.copyToChannel(d, 0); return b; },
+  // ٧٫٤: صوت بشري افتراضي بلا تدخل: مدّ «الرحيم» من الفاتحة بصوت عبد الباسط من ملفات الموقع نفسه، يُستخرج مرة ويُحفظ في الجهاز
+  auto() {
+    if (this.ready || this.busy || this._auto) return; this._auto = true;
+    (async () => { try {
+      const r = await fetch('audio/basit/001001.mp3'); if (!r.ok) throw new Error('http ' + r.status); const ab = await r.arrayBuffer();
+      const buf = await new Promise((ok, no) => { const p = new OfflineAudioContext(1, 1, 44100).decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); });
+      const e = await rvExtract(buf); if (!e || this.ready || this.busy) return;
+      const meta = { name: RECITERS[0].name, label: 'سورة الفاتحة، الآية ١', rc: 'basit', su: 1, ay: 1, auto: true };
+      if (!this.prepare(e.x, e.sr, meta)) return;
+      await KV.set('rv', { ...meta, sr: e.sr, pcm: Int16Array.from(e.x, v => Math.round(clamp(v, -1, 1) * 32767)), dur: e.dur, at: Date.now() });
+      S.rv = { name: meta.name, label: meta.label, dur: e.dur }; Store.save(); rvUI(); if ($('#rvCard-s')) openSettings();
+    } catch (e) { logErr('rv auto', e); this._auto = false; } })();
   },
   buffer(hz, dur) {
     if (!this.ready || !AE.ctx) return null; const bd = Math.ceil(Math.max(0.2, dur) / 0.25) * 0.25 + 0.1, key = hz.toFixed(1) + ':' + bd;
@@ -2420,7 +2443,7 @@ document.addEventListener('click', async e => {
   if ('rvhear' in d) { AE.init(); return AE.ping(0, 1.6); }
   if ('rvhide' in d) { S.rvHide = true; Store.save(); return rvUI(); }
   if ('rvopen' in d) return openSettings();
-  if (d.inst === 'reciter' && !RV.ready) { toast('حمّل صوت القارئ أولاً'); S.inst = 'reciter'; Store.save(); return openSettings(); }
+  if (d.inst === 'reciter' && !RV.ready) { RV.auto(); toast('أجهّز صوت القارئ… لحظات'); S.inst = 'reciter'; Store.save(); return openSettings(); }
   if (d.inst) { S.inst = d.inst; Store.save(); AE.init(); AE.ping(0, 1.2); return openSettings(); }
   if (d.dvol) { S.dvol = d.dvol; Store.save(); AE.init(); AE.droneOn(S.qarar); setTimeout(() => AE.droneOff(), 1500); return openSettings(); }
   if ('reset' in d) { const b = $('#resetBox'); if (b) b.innerHTML = '<div class="note v small"><b>متأكد؟</b> يُمسح كل تقدّمك في الدروس ونتائجك، ولا يمكن استرجاعه.<div class="row" style="margin-top:6px"><button class="btn voice" data-resetyes>نعم، امسح</button><button class="btn" data-resetno>إلغاء</button></div></div>'; return; }
