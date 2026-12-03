@@ -18,7 +18,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   await p.click('#tabs button[data-v=lib]'); const ids = await p.$$eval('#libList [data-open]', e => e.map(x => x.dataset.open)); let hl = 0;
   for (const id of ids) { await p.click(`#libList [data-open="${id}"]`); await p.waitForTimeout(100); await p.click('#pane [data-playx$=":scale"]'); await p.waitForTimeout(1500); hl += await p.$$eval('#pane .deg.play', e => e.length); await p.click('[data-close]'); }
   // settings chips
-  await p.click('#qChip'); for (const sel of ['[data-inst=pure]', '[data-inst=oud]', '[data-inst=voice]', '[data-dvol=low]', '[data-tol=mid]', '[data-preset="220"]']) { await p.click(sel); await p.waitForTimeout(250); } await p.click('[data-close]');
+  await p.click('#qChip'); for (const sel of ['[data-inst=pure]', '[data-inst=singer]', '[data-inst=voice]', '[data-dvol=low]', '[data-tol=mid]', '[data-preset="220"]']) { await p.click(sel); await p.waitForTimeout(250); } await p.click('[data-close]');
   // ear: every quiz type
   await p.click('#tabs button[data-v=ear]'); for (const qt of ['maqam', 'jins', 'pitch', 'branch']) { await p.click(`[data-qt=${qt}]`); await p.click('[data-q=new]'); await p.waitForTimeout(300); await p.click('.opt >> nth=0'); await p.waitForTimeout(200); }
   // train: new exercises

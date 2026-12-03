@@ -814,7 +814,7 @@ const Store = {
 
 function fixState() {
   // ٧٫٦: الصوت البشري الحقيقي (تسجيل مستورد، ليس من تلاوة) هو الأساسي للنغمات؛ يُنقل إليه مرة واحدة من كان على المركّب، ثم يُحترم اختياره
-  if (S.inst === 'ney' || S.inst === 'reciter') S.inst = 'voice'; if ((S.instV | 0) < 76) { if (S.inst === 'voice') S.inst = 'singer'; S.instV = 76; }
+  if (S.inst === 'ney' || S.inst === 'reciter') S.inst = 'voice'; if (S.inst === 'oud') S.inst = 'singer'; /* حُذف العود في ٧٫٦ بطلب المستخدم */ if ((S.instV | 0) < 76) { if (S.inst === 'voice') S.inst = 'singer'; S.instV = 76; }
   if (S.memo === true) S.memo = 3; if (typeof S.memo !== 'number') S.memo = 0; if (!S.dayMin || typeof S.dayMin !== 'object') S.dayMin = {}; if (!S.dsLog || typeof S.dsLog !== 'object') S.dsLog = {};
   // ٦٫٣: أُضيفت «فحص جهازي» خطوةً أولى في الدرس الأول، فتُزاح خطوات تقدّمه المحفوظة بواحدة
   if (!S.lv) { const d = S.done && typeof S.done === 'object' ? S.done : (S.done = {}); const old = [0, 1, 2, 3].map(i => d['voice:' + i]); [0, 1, 2, 3].forEach(i => delete d['voice:' + i]); old.forEach((v, i) => { if (v) d['voice:' + (i + 1)] = v; }); S.lv = 2; }
@@ -913,21 +913,6 @@ const AE = {
     const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
     lp.type = 'lowpass'; g.connect(bus); lp.connect(g);
     const end = t0 + dur;
-    if (inst === 'oud') {
-      // عود: نقرات متكررة (ريشة) مع تلاشٍ
-      const step = dur > 0.6 ? 0.16 : dur;
-      for (let s = t0; s < end - 0.02; s += step) {
-        const o = c.createOscillator(), o2 = c.createOscillator(), e = c.createGain(), f2 = c.createBiquadFilter();
-        o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.001;
-        f2.type = 'lowpass'; f2.frequency.setValueAtTime(4200, s); f2.frequency.exponentialRampToValueAtTime(700, s + 0.25);
-        const len = Math.min(step * 1.6, end - s + 0.25);
-        e.gain.setValueAtTime(0.0001, s); e.gain.exponentialRampToValueAtTime(vol * (s === t0 ? 1 : 0.7), s + 0.006); e.gain.exponentialRampToValueAtTime(0.0008, s + len);
-        o.connect(f2); o2.connect(e); f2.connect(e); e.connect(lp);
-        o.start(s); o2.start(s); o.stop(s + len + 0.05); o2.stop(s + len + 0.05);
-      }
-      lp.frequency.value = 5000; g.gain.value = 1;
-      return;
-    }
     const vib = (osc, depth) => { const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t0); lg.gain.setValueAtTime(0, t0 + Math.min(0.25, dur * 0.3)); lg.gain.linearRampToValueAtTime(f * depth, t0 + Math.min(0.7, dur * 0.7)); lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t0); lfo.stop(end + 0.1); };
     const env = v => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.09); g.gain.setValueAtTime(v, Math.max(t0 + 0.09, end - 0.12)); g.gain.linearRampToValueAtTime(0.0001, end + 0.06); };
     if (inst === 'pure') {
@@ -3102,7 +3087,7 @@ function openSettings() {
    <p class="small mute">لا تعرف قرارك؟ افتح الدرس الأول «صوتك وقرارك» في الدروس.</p></div>
   <div class="card"><b>دقة التقييم</b><div class="row" style="margin-top:6px">${[['beg', 'مبتدئ ±٣٥ سنت'], ['mid', 'متوسط ±٢٢'], ['adv', 'متقدم ±١٤']].map(([k, l]) => `<button class="chip ${S.tol === k ? 'on' : ''}" data-tol="${k}">${l}</button>`).join('')}</div>
    <p class="small mute">والدرجة المميِّزة (لها في مقام آخر بديل على ٥٠ سنتاً أو أقل) سماحيتها أضيق: ±٢٥ أو أقل، ويُشترط أن تكون أقرب إلى الهدف منها إلى البديل. ويُحكم على وسيط ٣٠٠ م ث لا على لحظة واحدة.</p></div>
-  <div class="card"><b>صوت النغمة المرشدة</b><div class="row" style="margin-top:6px">${[['singer', 'صوت بشري حقيقي'], ['voice', 'صوت بشري مركّب'], ['pure', 'نغمة نقية'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div>
+  <div class="card"><b>صوت النغمة المرشدة</b><div class="row" style="margin-top:6px">${[['singer', 'صوت بشري حقيقي'], ['voice', 'صوت بشري مركّب'], ['pure', 'نغمة نقية']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div>
    <p class="small mute">${HV.short}</p></div>
   <div class="card"><b>مستوى نغمة القرار الثابتة</b><div class="row" style="margin-top:6px">${[['off', 'بلا'], ['low', 'منخفض'], ['mid', 'متوسط'], ['high', 'مرتفع']].map(([k, l]) => `<button class="chip ${S.dvol === k ? 'on' : ''}" data-dvol="${k}">${l}</button>`).join('')}</div></div>
   <div class="card"><b>المعلّم الصوتي</b><p class="small mute" style="margin:2px 0 6px">${TEACHER_NOTE}</p><button class="btn" data-teacher>اسأل المعلّم 🎙</button></div>

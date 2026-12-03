@@ -69,6 +69,10 @@ const HELPERS = `
   // ٩) من اختار غير الصوت البشري بعد الترحيل يبقى اختياره، ولا يُحمَّل الملف
   L = await launch({ healthAck: true, qarar: 147, inst: 'pure', instV: 76 }); await L.p.goto(URL0 + '#lib'); await L.p.waitForTimeout(800);
   const k = await L.p.evaluate(() => __S.inst); const kv = L.reqs.filter(u => /\/voice\//.test(u)).length; rec('احترام الاختيار', k === 'pure' && kv === 0, `النغمة «${k}» · طلبات voice/: ${kv}`); await L.b.close();
+  // ٩ب) العود حُذف: لا خيار له، ومن كان عليه ينتقل إلى الصوت البشري
+  L = await launch({ healthAck: true, qarar: 147, inst: 'oud', instV: 76 }); await L.p.goto(URL0 + '#lib'); await L.p.waitForTimeout(800); await L.p.evaluate(() => openSettings()); await L.p.waitForTimeout(200);
+  const od = await L.p.evaluate(() => ({ inst: __S.inst, chip: !!document.querySelector('[data-inst="oud"]'), chips: [...document.querySelectorAll('[data-inst]')].map(e => e.dataset.inst).join('،') }));
+  rec('حذف العود', od.inst === 'singer' && !od.chip && od.chips === 'singer،voice،pure' && !L.errs.length, `من كان على العود صار «${od.inst}» · الخيارات: ${od.chips}`); await L.b.close();
   // ١٠) إن تعذّر الملف (بلا إنترنت أول مرة): يُعزف بالمركّب بلا أخطاء
   L = await launch({ healthAck: true, qarar: 147 }, true); await L.p.goto(URL0 + '#lib'); await L.p.waitForTimeout(800);
   await L.p.click('#libList [data-open="bayati"]'); await L.p.evaluate(() => { window.__n = { osc: 0, buf: 0 }; }); await L.p.click('#pane .deg >> nth=2'); await L.p.waitForTimeout(400);
