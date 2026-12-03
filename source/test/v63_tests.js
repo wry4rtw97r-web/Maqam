@@ -35,7 +35,7 @@ async function launch(mic, seed = BASE, opts = {}) {
 }
 const FIELDS = ['version: ', 'chart: single contour canvas ', 'userAgent: ', 'standalone: navigator.standalone=', 'display-mode standalone=', 'audioContext: state=', 'sampleRate=', 'baseLatency=', 'audioSession.type: ',
   'tone: ', 'mic.permission: ', 'mic.settings: ', 'echoCancellation=', 'noiseSuppression=', 'autoGainControl=', 'channelCount=', 'mic.test5s: ', 'rmsDb=', 'voiced=', 'medianHz=',
-  'toneWithMic: ', 'fetch.sameOrigin audio/test.txt: ', 'fetch.everyayah.com: ', 'fetch.cdn.islamic.network: ', 'localAudio: ', 'decodeAudioData(wav): ', 'mediaRecorder: ', 'indexedDB: ', 'localStorage: ', 'reciterVoice: ', 'errors ('];
+  'toneWithMic: ', 'fetch.sameOrigin audio/test.txt: ', 'fetch.everyayah.com: ', 'fetch.cdn.islamic.network: ', 'localAudio: ', 'decodeAudioData(wav): ', 'mediaRecorder: ', 'indexedDB: ', 'localStorage: ', 'humanVoice: ', 'errors ('];
 const report = p => p.$eval('#dgReport', e => e.value);
 
 (async () => {

@@ -266,7 +266,6 @@ details.opts>.note{margin:4px 0 8px}
       <div class="row"><span class="small mute">السرعة</span><div class="row" id="speeds"></div></div>
       <div class="row" style="margin-top:6px"><span class="small mute">محرّك التحليل</span><div class="row" id="engines"></div></div>
       <p class="small mute" id="engNote" style="margin:2px 0 6px">لتحليل تلاوة القارئ فقط. «إسنشيا» مكتبة تحليل صوت من جامعة بومبيو فابرا تُنزَّل مرة واحدة (أقل من ٢ ميغابايت) عند أول تحليل: أدق قليلاً في دقائق الطبقة، ولا تغيّر خط صوتك الحيّ.</p>
-      <div id="rvTrain" style="margin-top:8px"></div>
     </details>
   </section>
   <!-- الأذن -->
@@ -778,7 +777,7 @@ const Ess = (() => {
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٥ — ٣ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٦ — ٣ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -786,12 +785,12 @@ const toast = (msg, ms = 3200) => { const t = $('#toast'); t.textContent = msg; 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= الحالة والحفظ ================= */
-const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'voice', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
+const S = { follow: true, dvol: 'mid', days: [], qarar: 147, voice: '', tol: 'beg', inst: 'singer', done: {}, best: {}, quiz: { r: 0, n: 0 }, rangeHz: null, speed: 1,
   healthAck: false, micCheck: null, voiced: { day: '', sec: 0, cool: '' }, breathSet: null, maddCal: {}, vis: {}, rangeMax: null, guideLive: false, followQ: false, memo: 0, tj: true, dayMin: {}, vrms: 0, lv: 0, engine: 'basic' };
 const TOL = { beg: 35, mid: 22, adv: 14 };
 const Store = {
   ref: null, busy: false, t: 0,
-  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } if (S.inst === 'ney' || S.inst === 'reciter') S.inst = 'voice'; if (!Array.isArray(S.days)) S.days = []; fixState(); },
+  load() { try { const s = localStorage.getItem('maqam-trainer-v1'); if (s) Object.assign(S, JSON.parse(s)); } catch (e) { } if (!Array.isArray(S.days)) S.days = []; fixState(); },
   async remote() {
     try {
       if (!window.claude || typeof window.claude.use !== 'function') return;
@@ -800,7 +799,7 @@ const Store = {
       const id = await user.id(); if (!id) return;
       this.ref = db.doc('data/users/' + id + '/progress');
       const snap = await Promise.race([this.ref.get(), sleep(10000).then(() => null)]);
-      if (snap && snap.exists) { const d = snap.data(); if (d && typeof d === 'object') { Object.assign(S, JSON.parse(JSON.stringify(d))); if (!d.lv) S.lv = 0; fixState(); renderAll(); } }
+      if (snap && snap.exists) { const d = snap.data(); if (d && typeof d === 'object') { Object.assign(S, JSON.parse(JSON.stringify(d))); if (!d.lv) S.lv = 0; if (!d.instV) S.instV = 0; fixState(); renderAll(); } }
     } catch (e) { this.ref = null; }
   },
   save() {
@@ -814,6 +813,8 @@ const Store = {
 };
 
 function fixState() {
+  // ٧٫٦: الصوت البشري الحقيقي (تسجيل مستورد، ليس من تلاوة) هو الأساسي للنغمات؛ يُنقل إليه مرة واحدة من كان على المركّب، ثم يُحترم اختياره
+  if (S.inst === 'ney' || S.inst === 'reciter') S.inst = 'voice'; if ((S.instV | 0) < 76) { if (S.inst === 'voice') S.inst = 'singer'; S.instV = 76; }
   if (S.memo === true) S.memo = 3; if (typeof S.memo !== 'number') S.memo = 0; if (!S.dayMin || typeof S.dayMin !== 'object') S.dayMin = {}; if (!S.dsLog || typeof S.dsLog !== 'object') S.dsLog = {};
   // ٦٫٣: أُضيفت «فحص جهازي» خطوةً أولى في الدرس الأول، فتُزاح خطوات تقدّمه المحفوظة بواحدة
   if (!S.lv) { const d = S.done && typeof S.done === 'object' ? S.done : (S.done = {}); const old = [0, 1, 2, 3].map(i => d['voice:' + i]); [0, 1, 2, 3].forEach(i => delete d['voice:' + i]); old.forEach((v, i) => { if (v) d['voice:' + (i + 1)] = v; }); S.lv = 2; }
@@ -904,6 +905,11 @@ const AE = {
   noise() { if (this._noise) return this._noise; const n = this.ctx.sampleRate; const b = this.ctx.createBuffer(1, n, n); const d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (this._noise = b); },
   // نغمة واحدة
   note(f, t0, dur, bus, vol = 0.22, inst = S.inst) {
+    if (inst === 'singer') { // ٧٫٦: صوت بشري حقيقي (تسجيل إنسان يمدّ «آ»، ليس من تلاوة) يُنقل بـ TD-PSOLA؛ وحتى تجهز العيّنة: الصوت المركّب
+      const b = RV.buffer(f, dur);
+      if (b) { const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), v = vol * 2.6, end = t0 + dur; src.buffer = b; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.03); g.gain.setValueAtTime(v, Math.max(t0 + 0.03, end - 0.06)); g.gain.linearRampToValueAtTime(0.0001, end + 0.02); src.connect(g); g.connect(bus); src.start(t0); src.stop(end + 0.05); return; }
+      RV.auto(); inst = 'voice';
+    }
     const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
     lp.type = 'lowpass'; g.connect(bus); lp.connect(g);
     const end = t0 + dur;
@@ -941,7 +947,10 @@ const AE = {
   droneOn(f, at, live) {
     this.droneOff(); const c = this.ctx, t = at ?? c.currentTime;
     const L = { low: 0.05, mid: 0.09, high: 0.15, off: 0 }, lvl = Math.min(L[S.dvol] ?? 0.09, live ? L.low : 1); // ٦٫٣: منخفضة أثناء «ابدأ»
-    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl), t + 0.8); bus.connect(this.out);
+    const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.connect(this.out);
+    const hb = S.inst === 'singer' && RV.loop(f); // ٧٫٦: القرار بالصوت البشري نفسه (مدّ ممتد بلا انقطاع)
+    bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl), t + 0.8);
+    if (hb) { const lp = c.createBiquadFilter(), mk = c.createGain(), sr = c.createBufferSource(); lp.type = 'lowpass'; lp.frequency.value = 1600; mk.gain.value = 1.6; sr.buffer = hb; sr.loop = true; sr.connect(lp); lp.connect(mk); mk.connect(bus); sr.start(t); this.droneBus = bus; return; }
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 750; lp.connect(bus);
     [[f, 'triangle', 0.7], [f / 2, 'sine', 0.9], [f * 1.002, 'sine', 0.35], [f * 2, 'sine', 0.08]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); });
     this.droneBus = bus;
@@ -958,6 +967,8 @@ const AE = {
   // انزلاق للإحماء والتبريد (ليس تلاوة، فتجوز النغمة): من f0 إلى f1 ثم يعود إن طُلب
   glide(f0, f1, dur, back = true) {
     this.init(); const c = this.ctx, bus = this.bus(), t0 = c.currentTime + 0.05, mid = back ? t0 + dur / 2 : t0 + dur, end = t0 + dur;
+    const hb = S.inst === 'singer' && RV.glideBuf(f0, f1, dur, back); // ٧٫٦: انزلاق بالصوت البشري
+    if (hb) { const sr = c.createBufferSource(), g = c.createGain(); sr.buffer = hb; g.gain.value = 0.6; sr.connect(g); g.connect(bus); sr.start(t0); setTimeout(() => this.kill(bus, 0.1), dur * 1000 + 300); (T.glides = T.glides || []).push({ from: f0, to: f1, back, human: true }); return bus; }
     const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain(), lp = c.createBiquadFilter();
     o.type = 'triangle'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 1800; g2.gain.value = 0.3;
     [o, o2].forEach((x, i) => { const k = i ? 2 : 1; x.frequency.setValueAtTime(f0 * k, t0); x.frequency.exponentialRampToValueAtTime(f1 * k, mid); if (back) x.frequency.exponentialRampToValueAtTime(f0 * k, end); });
@@ -2338,49 +2349,83 @@ function setSrc(src) {
 function fillAyat() { const su = QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0]; $('#qAyah').innerHTML = Array.from({ length: su.count }, (_, i) => i).map(i => `<option value="${i + 1}">الآية ${AR_DIG(i + 1)}</option>`).join(''); }
 
 
-/* ================= صوت القارئ الحقيقي (٦٫٢): عيّنة مدّ ثابت من تلاوة، تُنقل بـ TD-PSOLA ================= */
+/* ================= الصوت البشري للنغمات (٧٫٦): تسجيل إنسان يمدّ «آ» من مصدر مرخّص — ليس من تلاوة القرآن — يُنقل إلى كل درجة بـ TD-PSOLA ================= */
 const KV = {
   db: null,
   open() { return this.db || (this.db = new Promise((res, rej) => { try { const r = indexedDB.open('maqam-trainer', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); },
   async get(k) { try { const db = await this.open(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { try { const s = localStorage.getItem('kv:' + k); if (!s) return null; const o = JSON.parse(s); const bin = atob(o.pcm); const u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); o.pcm = new Int16Array(u.buffer); return o; } catch (e2) { return null; } } },
   async set(k, v) { try { const db = await this.open(); await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { try { const u = new Uint8Array(v.pcm.buffer); let b = ''; for (let i = 0; i < u.length; i++) b += String.fromCharCode(u[i]); localStorage.setItem('kv:' + k, JSON.stringify({ ...v, pcm: btoa(b) })); } catch (e2) { } } }
 };
+// مصدر العيّنات ورخصتها: voice/SOURCE.md (والنسبة في «عن الأداة» و README)
+const HV = { file: 'voice/singer_m_a.wav', name: 'مغنٍّ من أرشيف كلية بيركلي للموسيقى',
+  short: 'تسجيل مغنٍّ يمدّ «آ» (أرشيف كلية بيركلي، رخصة CC BY 3.0)، وليس من تلاوة القرآن. التفاصيل في «عن الأداة».',
+  note: 'الصوت البشري للنغمات: تسجيلات مغنٍّ يمدّ حرف «آ» على نغمات ثابتة، من أرشيف عيّنات كلية بيركلي للموسيقى (Berklee Sampling Archive، ضمن مكتبة أصوات مشروع OLPC) برخصة المشاع الإبداعي «نَسب المصنَّف ٣٫٠» (CC BY 3.0)، أُخذت من مستودع Tonejs/audio. وليس من تلاوة القرآن ولا مقتطعاً من آية. عُدّلت التسجيلات: اقتُطع منها المدّ الثابت وسُوّي مستواه، وتُنقل طبقته رقمياً إلى درجات المقام، فالدرجات نفسها ليست غناء المغنّي الأصلي.' };
 const RV = {
-  ready: false, busy: false, sr: 22050, x: null, marks: null, per: null, f0: 0, meta: null, cache: new Map(), pend: null,
-  async init() { const o = await KV.get('rv'); if (o && o.pcm && o.pcm.length) { this.prepare(Float32Array.from(o.pcm, v => v / 32767), o.sr || 22050, o); } rvUI(); },
-  // تحليل العيّنة: محيط الدور بـ YIN كل ٥ م ث، ثم علامات الطبقة على القمم المحلية
-  prepare(x, sr, meta) {
-    const hop = Math.round(sr * 0.005), W = 1024, fr = [];
+  ready: false, sr: 22050, bank: [], main: null, x: null, marks: null, f0: 0, sd: 0, meta: null, cache: new Map(), _p: null, _fail: 0,
+  // الملف صغير على الموقع نفسه (يحفظه عامل الخدمة فيعمل بلا إنترنت): نغمات يمدّها المغنّي نفسه على طبقات متدرجة، يفصل بينها صمت. يُقرأ مباشرةً بلا سياق صوت، ويُحلَّل نغمةً نغمة دون حبس الواجهة، مرة واحدة عند الحاجة
+  auto() {
+    if (this.ready) return Promise.resolve(true); if (Date.now() - this._fail < 15000) return Promise.resolve(false);
+    return this._p || (this._p = (async () => { try {
+      const r = await fetch(HV.file); if (!r.ok) throw new Error('http ' + r.status);
+      const w = wavPCM(await r.arrayBuffer()), bank = [];
+      for (const seg of wavSegs(w.x, w.sr)) { const v = this.analyse(seg, w.sr); if (v) bank.push(v); await sleep(0); }
+      if (!bank.length) throw new Error('analysis failed');
+      this.set(bank, w.sr, { name: HV.name }); return true;
+    } catch (e) { logErr('human voice', e); this._fail = Date.now(); this._p = null; return false; } })());
+  },
+  set(bank, sr, meta) { bank.sort((a, b) => a.f0 - b.f0); this.bank = bank; this.sr = sr; this.meta = meta || {}; this.cache.clear(); const m = this.main = this.pick(147); this.x = m.x; this.marks = m.marks; this.f0 = m.f0; this.sd = m.sd; this.ready = true; if (IS_LOCAL) T.rv = this; },
+  // أقرب نغمة مسجّلة إلى الطبقة المطلوبة: فيقلّ مقدار النقل ويبقى الصوت طبيعياً
+  pick(hz) { let b = this.bank[0], d = Infinity; for (const v of this.bank) { const e = Math.abs(Math.log2(hz / v.f0)); if (e < d) { d = e; b = v; } } return b; },
+  // تحليل نغمة: محيط الدور بـ YIN كل ١٠ م ث، ثم علامات الطبقة على القمم المحلية
+  analyse(x, sr) {
+    const hop = Math.round(sr * 0.01), W = 1024, fr = [];
     for (let p = 0; p + W <= x.length; p += hop) { const y = Pitch.yin(x.subarray(p, p + W), sr, 60, 900, 0.2); fr.push({ n: p + W / 2, T: y && y.conf > 0.6 ? sr / y.f : null }); }
-    const ok = fr.filter(f => f.T); if (ok.length < 10) return false;
+    const ok = fr.filter(f => f.T); if (ok.length < 10) return null;
     const Tm = median(ok.map(f => f.T)); fr.forEach(f => { if (!f.T || Math.abs(1200 * Math.log2(f.T / Tm)) > 300) f.T = null; });
     let last = Tm; fr.forEach(f => { if (f.T) last = f.T; else f.T = last; });
     const Tat = n => { const i = clamp(Math.round((n - W / 2) / hop), 0, fr.length - 1); return fr[i].T; };
     let mx = 0, mn = 0; for (const v of x) { if (v > mx) mx = v; if (v < mn) mn = v; } const sg = -mn > mx ? -1 : 1; // قطبية القمم
     const am = (lo, hi) => { let b = lo, bv = -1e9; for (let i = lo; i <= hi && i < x.length; i++) if (sg * x[i] > bv) { bv = sg * x[i]; b = i; } return b; };
-    const M = []; let m = am(Math.round(Tm * 0.5), Math.round(Tm * 1.5));
+    let M = [], m = am(Math.round(Tm * 0.5), Math.round(Tm * 1.5));
     while (m < x.length - 2 * Tm) { M.push(m); const P = Tat(m); m = am(m + Math.round(P * 0.8), m + Math.round(P * 1.2)); }
-    if (M.length < 8) return false;
-    this.x = x; this.sr = sr; this.marks = M; this.f0 = sr / Tm; this.meta = meta || {}; this.cache.clear(); this.ready = true;
-    if (IS_LOCAL) T.rv = this;
-    return true;
+    if (M.length < 8) return null;
+    // تدقيق مواضع العلامات إلى أجزاء من العيّنة: الدور الدقيق بين كل علامتين من أعلى تشابه بين الدورين المتتاليين (ارتباط متقاطع واستكمال مكافئ)، وتُجمع الأدوار مع شدّ خفيف نحو القمم. فلا يبقى في مواضع الحبيبات ارتعاش نصف عيّنة يخشّن الصوت
+    const I = M.slice(); M = new Float64Array(I.length); M[0] = I[0];
+    for (let k = 0; k + 1 < I.length; k++) {
+      const a = I[k], L = I[k + 1] - a, h = Math.max(8, Math.round(L / 2)), cc = [];
+      for (let d = -2; d <= 2; d++) { let sum = 0, e = 0; for (let i = -h; i < h; i++) { const u = x[a + i] || 0, w = x[a + L + d + i] || 0; sum += u * w; e += w * w; } cc.push(sum / Math.sqrt(e + 1e-12)); }
+      let b = 2; if (cc[1] > cc[b]) b = 1; if (cc[3] > cc[b]) b = 3;
+      const den = cc[b - 1] - 2 * cc[b] + cc[b + 1], off = Math.abs(den) > 1e-12 ? clamp(0.5 * (cc[b - 1] - cc[b + 1]) / den, -0.5, 0.5) : 0;
+      M[k + 1] = M[k] + L + (b - 2) + off + 0.05 * (a - M[k]);
+    }
+    // انحراف طبقة النغمة المحلي عن وسيطها (سنت، منعَّماً على ٩ علامات). يُبقى منه ما لا يزيد انحرافه المعياري على ٣ سنتات: فتخرج الدرجة المرشدة على طبقتها بدقة، ويبقى في الصوت شيء من حياته
+    const loc = M.map((v, k) => { const lo = Math.max(0, k - 4), hi = Math.min(M.length - 1, k + 4); return 1200 * Math.log2((hi - lo) * Tm / (M[hi] - M[lo])); });
+    const mu = loc.reduce((a, b) => a + b, 0) / loc.length, sd = Math.sqrt(loc.reduce((a, b) => a + (b - mu) ** 2, 0) / loc.length), keep = Math.min(1, 3 / Math.max(sd, 1e-6));
+    return { x, marks: M, dev: Float32Array.from(loc, v => (v - mu) * keep), f0: sr / Tm, sd };
   },
-  // TD-PSOLA: حبيبات هان طولها دوران حول كل علامة، تُرصف بمسافة (الدور المحلي ÷ النسبة)؛ فتبقى الصيغ الصوتية والاهتزاز الطبيعي، والمدة الطويلة بتكرار ذهاب وإياب
-  render(hz, dur) {
-    const x = this.x, M = this.marks, sr = this.sr, ratio = hz / this.f0, N = Math.round(dur * sr), Pmax = Math.ceil(Math.max(...M.slice(1).map((m, i) => m - M[i])) * 1.2) + 2;
+  // TD-PSOLA: حبيبات هان طولها دوران حول كل علامة، تُرصف بمسافة دور الدرجة المطلوبة نفسها (بموضع كسري)؛ فتبقى الصيغ الصوتية وطابع الصوت، وتخرج الطبقة دقيقة، والمدة الطويلة بتكرار ذهاب وإياب
+  render(hz, dur, loop, v) { // hz عدد أو دالة في الزمن (ث)؛ loop: بلا غلاف، وآخرها يتداخل مع أولها فتتصل الحلقة؛ v: نغمة بعينها من البنك (وإلا فالأقرب)
+    const hzAt = typeof hz === 'function' ? hz : () => hz; if (!v) v = this.pick(typeof hz === 'function' ? Math.sqrt(hz(0) * hz(dur / 2)) : hz);
+    const XF = loop ? Math.round(0.25 * this.sr) : 0; if (loop) dur += XF / this.sr;
+    const x = v.x, M = v.marks, dv = v.dev, sr = this.sr, N = Math.round(dur * sr), Pmax = Math.ceil(Math.max(...M.slice(1).map((m, i) => m - M[i])) * 1.2) + 2;
     const y = new Float32Array(N + 2 * Pmax), a = M[1], span = M[M.length - 2] - a;
     for (let to = 0; to < N;) {
       const u = to % (2 * span), ta = a + (u < span ? u : 2 * span - u);
       let lo = 1, hi = M.length - 2; while (lo < hi) { const md = (lo + hi) >> 1; if (M[md] < ta) lo = md + 1; else hi = md; } if (lo > 1 && ta - M[lo - 1] < M[lo] - ta) lo--;
-      const k = clamp(lo, 1, M.length - 2), P = Math.max(8, Math.round((M[k + 1] - M[k - 1]) / 2)), c = M[k], o = Math.round(to) + Pmax;
-      for (let i = -P; i < P; i++) { const s = c + i; if (s < 0 || s >= x.length) continue; y[o + i] += x[s] * (0.5 - 0.5 * Math.cos(Math.PI * (i + P) / P)); }
-      to += P / ratio;
+      const k = clamp(lo, 1, M.length - 2), P = Math.max(8, Math.round((M[k + 1] - M[k - 1]) / 2)), c = Math.round(M[k]), oi = Math.floor(to), d = (M[k] - c) - (to - oi), q = Math.floor(d), r = d - q, o = oi + Pmax;
+      // استكمال لاغرانج بأربع نقاط: يوضع مركز الحبيبة (وهو كسري) على موضعها الكسري في الناتج
+      const w0 = -r * (r - 1) * (r - 2) / 6, w1 = (r + 1) * (r - 1) * (r - 2) / 2, w2 = -(r + 1) * r * (r - 2) / 2, w3 = (r + 1) * r * (r - 1) / 6;
+      for (let i = -P; i < P; i++) { const s = c + i + q; if (s < 1 || s + 2 >= x.length) continue; y[o + i] += (w0 * x[s - 1] + w1 * x[s] + w2 * x[s + 1] + w3 * x[s + 2]) * (0.5 - 0.5 * Math.cos(Math.PI * (i + P) / P)); }
+      to += sr / (hzAt(to / sr) * Math.pow(2, dv[k] / 1200));
     }
-    const out = y.subarray(Pmax, Pmax + N); let pk = 1e-6; for (const v of out) pk = Math.max(pk, Math.abs(v));
+    const out = y.subarray(Pmax, Pmax + N); let pk = 1e-6; for (const v2 of out) pk = Math.max(pk, Math.abs(v2));
+    if (loop) { const L = N - XF, o2 = new Float32Array(L); for (let i = 0; i < L; i++) o2[i] = out[i] / pk * 0.6; for (let i = 0; i < XF; i++) { const w = i / XF; o2[i] = o2[i] * w + out[L + i] / pk * 0.6 * (1 - w); } return o2; }
     const A = Math.round(0.03 * sr), R = Math.round(0.06 * sr);
     for (let i = 0; i < N; i++) out[i] = out[i] / pk * 0.6 * Math.min(1, i / A, (N - i) / R);
     return out;
   },
+  loop(hz) { if (!this.ready || !AE.ctx) return null; const k = 'L' + hz.toFixed(1); let b = this.cache.get(k); if (b) return b; const d = this.render(hz, 4, true); b = AE.ctx.createBuffer(1, d.length, this.sr); b.copyToChannel(d, 0); this.cache.set(k, b); return b; },
+  glideBuf(f0, f1, dur, back) { if (!this.ready || !AE.ctx) return null; const h = back ? dur / 2 : dur, r = f1 / f0, d = this.render(t => f0 * Math.pow(r, t <= h ? t / h : Math.max(0, 2 - t / h)), dur), b = AE.ctx.createBuffer(1, d.length, this.sr); b.copyToChannel(d, 0); return b; },
   buffer(hz, dur) {
     if (!this.ready || !AE.ctx) return null; const bd = Math.ceil(Math.max(0.2, dur) / 0.25) * 0.25 + 0.1, key = hz.toFixed(1) + ':' + bd;
     let b = this.cache.get(key); if (b) return b;
@@ -2388,69 +2433,28 @@ const RV = {
     this.cache.set(key, b); if (this.cache.size > 80) this.cache.delete(this.cache.keys().next().value); return b;
   }
 };
-// استخراج أطول مقطع ثابت (٠٫٦ ث فأكثر، ضمن ±٤٠ سنتاً من وسيطه، ومستواه مستقر)
-async function rvExtract(buf, onP) {
-  const n = buf.length, mono = new Float32Array(n); for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < n; i++) mono[i] += d[i] / buf.numberOfChannels; }
-  let x = mono, sr = buf.sampleRate;
-  if (sr > 22050) { const L = Math.ceil(n * 22050 / sr), oc = new OfflineAudioContext(1, L, 22050), b = oc.createBuffer(1, n, sr); b.copyToChannel(mono, 0); const s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start(); x = (await oc.startRendering()).getChannelData(0); sr = 22050; }
-  const tr = await Pitch.track(x, sr, onP), c = tr.map(p => p.f ? 1200 * Math.log2(p.f / 55) : null), hop = tr.length > 1 ? tr[1].t - tr[0].t : 0.02;
-  const rmsAt = i => { const m = Math.round(tr[i].t * sr), h = Math.round(0.01 * sr); return Pitch.rms(x.subarray(Math.max(0, m - h), Math.min(x.length, m + h))); };
-  let best = null;
-  for (let i = 0; i < c.length; i++) {
-    if (c[i] == null) continue;
-    for (let j = i; j < c.length && c[j] != null; j++) {
-      if ((j - i) * hop < 0.6) continue; const w = c.slice(i, j + 1), md = median(w); if (w.some(v => Math.abs(v - md) > 40)) break;
-      const rs = []; for (let k = i; k <= j; k++) rs.push(rmsAt(k)); const mr = rs.reduce((a, b) => a + b, 0) / rs.length, cv = Math.sqrt(rs.reduce((a, b) => a + (b - mr) ** 2, 0) / rs.length) / mr;
-      if (cv <= 0.35 && (!best || j - i > best.j - best.i)) best = { i, j, md };
-    }
+// تقسيم الملف إلى نغماته: يفصل بينها صمت رقمي تام (٠٫١ ث فأكثر)
+function wavSegs(x, sr) {
+  const min = Math.round(0.1 * sr), out = []; let a = -1, z = 0;
+  for (let i = 0; i <= x.length; i++) {
+    if (i < x.length && x[i] !== 0) { if (a < 0) a = i; z = 0; }
+    else if (a >= 0 && (++z >= min || i === x.length)) { const b = i - z + 1; if (b - a >= 0.3 * sr) out.push(x.subarray(a, b)); a = -1; z = 0; }
   }
-  if (!best) return null;
-  let t0 = tr[best.i].t + 0.02, t1 = tr[best.j].t - 0.02; if (t1 - t0 > 3) { const mid = (t0 + t1) / 2; t0 = mid - 1.5; t1 = mid + 1.5; }
-  return { x: x.slice(Math.round(t0 * sr), Math.round(t1 * sr)), sr, f0: 55 * Math.pow(2, best.md / 1200), dur: t1 - t0 };
+  return out;
 }
-async function rvAccept(buf, meta) {
-  rvStatus('أستخرج أطول مدّ ثابت…', 70);
-  const e = await rvExtract(buf, p => rvStatus('أحلّل التلاوة…', 40 + p * 30));
-  if (!e || !RV.prepare(e.x, e.sr, meta) || !(S.inst = 'reciter')) { rvStatus('لم أجد في هذه الآية مدّاً ثابتاً نصف ثانية فأكثر. اختر آية أخرى تنتهي بمدّ طويل.', 0, true); RV.busy = false; return false; }
-  const pcm = Int16Array.from(e.x, v => Math.round(clamp(v, -1, 1) * 32767)); await KV.set('rv', { ...meta, sr: e.sr, pcm, dur: e.dur, at: Date.now() });
-  S.rv = { name: meta.name, label: meta.label, dur: e.dur }; S.inst = 'reciter'; Store.save(); RV.busy = false;
-  rvStatus('', 100); rvUI(); if ($('#rvCard-s')) openSettings(); toast('صار صوت القارئ هو النغمة المرشدة'); return true;
+// قراءة ملف WAV (PCM ١٦ بت) مباشرةً: لا تحتاج سياق صوت ولا لمسة، وتعمل في كل متصفح
+function wavPCM(ab) {
+  const v = new DataView(ab), tag = o => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
+  if (v.byteLength < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('not wav');
+  let o = 12, ch = 1, sr = 22050, bits = 16, x = null;
+  while (o + 8 <= v.byteLength) {
+    const id = tag(o), n = v.getUint32(o + 4, true), p = o + 8;
+    if (id === 'fmt ') { if (v.getUint16(p, true) !== 1) throw new Error('wav not pcm'); ch = v.getUint16(p + 2, true); sr = v.getUint32(p + 4, true); bits = v.getUint16(p + 14, true); }
+    else if (id === 'data') { if (bits !== 16 || !ch) throw new Error('wav format'); const m = Math.floor(Math.min(n, v.byteLength - p) / (2 * ch)); x = new Float32Array(m); for (let i = 0; i < m; i++) { let a = 0; for (let k = 0; k < ch; k++) a += v.getInt16(p + 2 * (i * ch + k), true); x[i] = a / ch / 32768; } }
+    o = p + n + (n & 1);
+  }
+  if (!x || x.length < sr / 2) throw new Error('wav empty'); return { x, sr };
 }
-function rvChoice() { const rc = RECITERS.find(r => r.id === ($('#rvRec') || {}).value) || RECITERS[0], su = QURAN.find(q => q.n === +(($('#rvSu') || {}).value || 1)) || QURAN[0], ay = +(($('#rvAy') || {}).value || 1); return { rc, su, ay, meta: { name: rc.name, label: `سورة ${su.name.replace(/ \(.*\)/, '')}، الآية ${AR_DIG(ay)}`, rc: rc.id, su: su.n, ay } }; }
-async function rvLoad() {
-  if (RV.busy) return; RV.busy = true; const { rc, su, ay, meta } = rvChoice(); AE.init();
-  rvStatus('أحمّل تلاوة ' + rc.name + '…', 10);
-  const F = await fetchAyah(ayahUrls(rc, su, ay), 20000, () => rvStatus('أفكّ ترميز الصوت…', 30));
-  if (F.buf) return rvAccept(F.buf, meta);
-  RV.busy = false; RV.pend = { url: F.play, meta };
-  rvStatus('مصدر التلاوة لا يسمح بالتحميل المباشر. البديل: انزع السماعة، وارفع صوت الجوال، ثم اضغط «سجّل الصوت من المكبّر» ولا تتكلم حتى تنتهي الآية.', 0, true, true);
-}
-// البديل: تشغيل الآية وتسجيلها بالميكروفون (صوت خام)
-async function rvCapture() {
-  if (needHealth(rvCapture)) return; const P = RV.pend; if (!P || RV.busy) return; RV.busy = true;
-  const mic = await openMic(); if (!mic) { RV.busy = false; return; }
-  if (!mic.rec) { stopMic(mic); RV.busy = false; return rvStatus('هذا المتصفح لا يسمح بالتسجيل.', 0, true); }
-  const a = new Audio(P.url); let done = false, to = 0;
-  const fin = ok => { if (done) return; done = true; clearTimeout(to); try { a.pause(); } catch (e) { }
-    mic.rec.onstop = async () => { stopMic(mic); if (!ok) { RV.busy = false; return rvStatus('تعذّر تشغيل التلاوة. تحقق من الإنترنت.', 0, true, true); }
-      try { const blob = new Blob(mic.chunks, { type: mic.rec.mimeType || 'audio/webm' }), ab = await blob.arrayBuffer(); const buf = await new Promise((r1, r2) => { const p = AE.ctx.decodeAudioData(ab, r1, r2); if (p && p.then) p.then(r1, r2); }); await rvAccept(buf, { ...P.meta, captured: true }); } catch (e) { RV.busy = false; rvStatus('لم أستطع قراءة التسجيل.', 0, true, true); } };
-    try { mic.rec.stop(); } catch (e) { stopMic(mic); RV.busy = false; } };
-  a.onended = () => setTimeout(() => fin(true), 300); a.onerror = () => fin(false); to = setTimeout(() => fin(true), 30000);
-  try { mic.rec.start(); rvStatus('أسجّل التلاوة من المكبّر… لا تتكلم.', 20); await a.play(); } catch (e) { fin(false); }
-}
-function rvStatus(txt, pct, warn, cap) {
-  document.querySelectorAll('.rvStatus').forEach(el => { el.innerHTML = txt ? `<p class="small" ${warn ? 'style="color:var(--ver)"' : ''}>${esc(txt)}</p>${pct ? `<div class="bar"><i style="width:${Math.round(pct)}%"></i></div>` : ''}${cap ? '<button class="btn voice" data-rvcap style="margin-top:6px">سجّل الصوت من المكبّر</button>' : ''}` : ''; });
-}
-function rvCard(where) {
-  const m = RV.ready && RV.meta, sel = (id, opts, v) => `<select id="${id}" aria-label="${id}">${opts.map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  const su = QURAN.find(q => q.n === (m && m.su || 1)) || QURAN[0];
-  return `<div class="card" id="rvCard-${where}" data-rvcard><b>صوت القارئ للنغمات المرشدة</b>
-   ${m ? `<p class="small">الدرجات تُعزف الآن بصوت <b>${esc(m.name)}</b> (${esc(m.label || '')})، من مدّ ثابت في تلاوته يُنقل إلى كل درجة مع بقاء طابع صوته.</p><div class="row"><button class="btn" data-rvhear>▶ اسمعه على القرار</button><button class="chip" data-rvchange>غيّر القارئ أو الآية</button></div>`
-      : `<p class="small">لتسمع درجات المقام بصوت إنسان حقيقي: تُحمَّل آية، ويُستخرج منها مدّ ثابت، ويُحفظ في جهازك فيعمل بلا إنترنت.</p>`}
-   <div class="rvPick" ${m ? 'hidden' : ''}><div class="grid2" style="margin:6px 0">${sel('rvRec', RECITERS.map(r => [r.id, rcLabel(r)]), m ? m.rc : 'basit')}${sel('rvSu', QURAN.map(q => [q.n, q.name]), su.n)}</div>${sel('rvAy', Array.from({ length: su.count }, (_, i) => [i + 1, 'الآية ' + AR_DIG(i + 1)]), m ? m.ay : 1)}
-   <div class="row" style="margin-top:8px"><button class="btn pri" data-rvload>حمّل صوت القارئ</button>${where === 't' ? '<button class="btn ghost" data-rvhide>لاحقاً</button>' : ''}</div></div><div class="rvStatus"></div></div>`;
-}
-function rvUI() { const b = $('#rvTrain'); if (b) b.innerHTML = ''; } // ٧٫٥: أُزيل صوت القارئ من النغمات
 
 /* ================= تحليل تسجيل مرفوع ================= */
 async function decodeFile(file) {
@@ -3047,7 +3051,7 @@ function diagReport() {
   L.push('mediaRecorder: ' + mr);
   L.push('indexedDB: ' + (A ? A.idb : 'pending') + '; localStorage: ' + (A ? A.ls : 'pending'));
   L.push(essLine());
-  L.push('reciterVoice: ' + (RV.ready && RV.meta ? `ready (${RV.meta.name}، ${RV.meta.label || ''}${RV.meta.captured ? '، captured by mic' : ''}; f0=${Math.round(RV.f0)}Hz; ${(RV.x.length / RV.sr).toFixed(2)}s)` : 'not loaded') + '; guideInstrument=' + S.inst);
+  L.push('humanVoice: ' + (RV.ready ? `ready (${HV.name}; f0=${Math.round(RV.f0)}Hz; ${(RV.x.length / RV.sr).toFixed(2)}s)` : 'not loaded') + '; guideInstrument=' + S.inst);
   L.push(`settings: qarar=${S.qarar}Hz tol=${S.tol} drone=${S.dvol} guideLive=${!!S.guideLive} follow=${!!S.follow} micCheck=${S.micCheck ? (S.micCheck.skipped ? 'skipped' : S.micCheck.reliable + '/' + S.micCheck.drop + 'dB') : 'none'} voiceLevel=${S.vrms ? dB(S.vrms) + 'dB' : 'unknown'}`);
   const q = T.qari; L.push('lastQari: ' + (q ? `${q.key} source=${q.url || 'none'} analysed=${!!q.ref}${q.tries ? ' tries=' + q.tries.map(x => (x.ok ? 'ok ' : 'fail ') + x.u.replace(/^https:\/\/([^/]+).*/, '$1') + (x.err ? '(' + x.err + ')' : '')).join(', ') : ''}` : 'none'));
   L.push(`chart: single contour canvas ${Math.round(Chart.W)}x${Math.round(Chart.H)}@${Chart.dpr} mode=${Chart.mode()} sideDegrees=${!!S.sideDeg} drawFps=${Chart.fps ? Math.round(Chart.fps) : 'n/a'} drawMs=${Chart.ms != null ? Chart.ms.toFixed(1) : 'n/a'}`);
@@ -3098,7 +3102,8 @@ function openSettings() {
    <p class="small mute">لا تعرف قرارك؟ افتح الدرس الأول «صوتك وقرارك» في الدروس.</p></div>
   <div class="card"><b>دقة التقييم</b><div class="row" style="margin-top:6px">${[['beg', 'مبتدئ ±٣٥ سنت'], ['mid', 'متوسط ±٢٢'], ['adv', 'متقدم ±١٤']].map(([k, l]) => `<button class="chip ${S.tol === k ? 'on' : ''}" data-tol="${k}">${l}</button>`).join('')}</div>
    <p class="small mute">والدرجة المميِّزة (لها في مقام آخر بديل على ٥٠ سنتاً أو أقل) سماحيتها أضيق: ±٢٥ أو أقل، ويُشترط أن تكون أقرب إلى الهدف منها إلى البديل. ويُحكم على وسيط ٣٠٠ م ث لا على لحظة واحدة.</p></div>
-  <div class="card"><b>صوت النغمة المرشدة</b><div class="row" style="margin-top:6px">${[['voice', 'صوت بشري مركّب'], ['pure', 'نغمة نقية'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card"><b>صوت النغمة المرشدة</b><div class="row" style="margin-top:6px">${[['singer', 'صوت بشري حقيقي'], ['voice', 'صوت بشري مركّب'], ['pure', 'نغمة نقية'], ['oud', 'عود']].map(([k, l]) => `<button class="chip ${S.inst === k ? 'on' : ''}" data-inst="${k}">${l}</button>`).join('')}</div>
+   <p class="small mute">${HV.short}</p></div>
   <div class="card"><b>مستوى نغمة القرار الثابتة</b><div class="row" style="margin-top:6px">${[['off', 'بلا'], ['low', 'منخفض'], ['mid', 'متوسط'], ['high', 'مرتفع']].map(([k, l]) => `<button class="chip ${S.dvol === k ? 'on' : ''}" data-dvol="${k}">${l}</button>`).join('')}</div></div>
   <div class="card"><b>المعلّم الصوتي</b><p class="small mute" style="margin:2px 0 6px">${TEACHER_NOTE}</p><button class="btn" data-teacher>اسأل المعلّم 🎙</button></div>
   <div class="card"><b>فحص جهازي</b><p class="small mute" style="margin:2px 0 6px">إن لم تسمع صوتاً، أو لم يظهر خط صوتك، أو لم يعمل «قلّد القارئ»: افحص جوالك خطوة خطوة وانسخ التقرير.</p><button class="btn pri" data-diag>افتح فحص جهازي</button></div>
@@ -3106,7 +3111,7 @@ function openSettings() {
    <p class="small mute">زمن التصويت اليوم: ${AR_DIG(Math.round((S.voiced.day === dayKey() ? S.voiced.sec : 0) / 60))} دقيقة، ويُعرض التبريد عند ${AR_DIG(VOICE_LIMIT / 60)} دقيقة.</p></div>
   <p class="small mute">الإصدار ${VERSION}</p>
   <p class="small mute" id="essCredit">${ESS_CREDIT}</p>
-  <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p>${maddNote()}<p class="small">ما لا تقيسه الأداة: أحكام التجويد (الغنة والإخفاء والإدغام والتفخيم والروم والقلقلة ولحن الحروف) تُدرَّس استماعاً وتقليداً بلا درجة، والإشمام إشارة بلا صوت. ولا يُقاس جمال الصوت ولا الرنين ولا المعنى ولا الخشوع، ولا تُعطى درجة شاملة للتلاوة. وتقدير المقام تقدير لا تعرّف يقيني، ودرجات نصف البيمول لا يُدّعى أنها مقيسة من التلاوة.</p><p class="small">ألوان التجويد في نص الآية: من بيانات مشروع quran-g2p لمختبر القرآن (Quran-Lab) برخصة NPL-1.3 (مجانية، ولا يجوز بيعها ولا أخذ مقابل عليها)، تُنزَّل من مصدرها عند أول استعمال وتُحفظ على جهازك فقط، ويذكر المصدر أنها لرواية حفص عن عاصم على نص تنزيل العثماني ١٫١ (tanzil.net). ويمكن إطفاؤها من «خيارات».</p></details>
+  <details class="card"><summary>عن الأداة</summary><p class="small">${esc(D.about)}</p>${maddNote()}<p class="small">ما لا تقيسه الأداة: أحكام التجويد (الغنة والإخفاء والإدغام والتفخيم والروم والقلقلة ولحن الحروف) تُدرَّس استماعاً وتقليداً بلا درجة، والإشمام إشارة بلا صوت. ولا يُقاس جمال الصوت ولا الرنين ولا المعنى ولا الخشوع، ولا تُعطى درجة شاملة للتلاوة. وتقدير المقام تقدير لا تعرّف يقيني، ودرجات نصف البيمول لا يُدّعى أنها مقيسة من التلاوة.</p><p class="small">ألوان التجويد في نص الآية: من بيانات مشروع quran-g2p لمختبر القرآن (Quran-Lab) برخصة NPL-1.3 (مجانية، ولا يجوز بيعها ولا أخذ مقابل عليها)، تُنزَّل من مصدرها عند أول استعمال وتُحفظ على جهازك فقط، ويذكر المصدر أنها لرواية حفص عن عاصم على نص تنزيل العثماني ١٫١ (tanzil.net). ويمكن إطفاؤها من «خيارات».</p><p class="small">${HV.note}</p></details>
   <div id="resetBox"><button class="btn ghost" data-reset>مسح تقدّمي</button></div>`);
 }
 function setQarar(hz) { S.qarar = clamp(Math.round(hz * 10) / 10, 60, 480); $('#qText').textContent = 'القرار ' + AR_DIG(Math.round(S.qarar)) + ' هرتز'; const v = $('#qVal'); if (v) v.textContent = AR_DIG(Math.round(S.qarar)); Store.save(); }
@@ -3184,14 +3189,7 @@ document.addEventListener('click', async e => {
   if (d.hear) { AE.init(); const bus = AE.bus(); AE.note(+d.hear, AE.ctx.currentTime + 0.02, 1.4, bus); setTimeout(() => AE.kill(bus), 2000); return; }
   if (d.setq) { setQarar(+d.setq); toast('اعتُمد القرار ' + AR_DIG(Math.round(+d.setq)) + ' هرتز لكل المقامات'); const l = lessonList()[0]; S.done[l.id + ':' + l.steps.findIndex(s => s.a === 'range')] = true; Store.save(); renderAll(); return; }
   if (d.tol) { S.tol = d.tol; Store.save(); return openSettings(); }
-  if ('rvload' in d) return rvLoad();
-  if ('rvcap' in d) return rvCapture();
-  if ('rvchange' in d) { const c = b.closest('[data-rvcard]'); c.querySelector('.rvPick').hidden = false; return; }
-  if ('rvhear' in d) { AE.init(); return AE.ping(0, 1.6); }
-  if ('rvhide' in d) { S.rvHide = true; Store.save(); return rvUI(); }
-  if ('rvopen' in d) return openSettings();
-  if (d.inst === 'reciter' && !RV.ready) { toast('حمّل صوت القارئ أولاً'); S.inst = 'reciter'; Store.save(); return openSettings(); }
-  if (d.inst) { S.inst = d.inst; Store.save(); AE.init(); AE.ping(0, 1.2); return openSettings(); }
+  if (d.inst) { S.inst = d.inst; Store.save(); AE.init(); if (d.inst === 'singer' && !RV.ready) { toast('أجهّز الصوت البشري…'); RV.auto().then(ok => { if (!ok) toast('تعذّر تحميل الصوت البشري الآن، فأستعمل المركّب مؤقتاً'); else if (S.inst === 'singer') AE.ping(0, 1.2); }); } else AE.ping(0, 1.2); return openSettings(); }
   if (d.dvol) { S.dvol = d.dvol; Store.save(); AE.init(); AE.droneOn(S.qarar); setTimeout(() => AE.droneOff(), 1500); return openSettings(); }
   if ('reset' in d) { const b = $('#resetBox'); if (b) b.innerHTML = '<div class="note v small"><b>متأكد؟</b> يُمسح كل تقدّمك في الدروس ونتائجك، ولا يمكن استرجاعه.<div class="row" style="margin-top:6px"><button class="btn voice" data-resetyes>نعم، امسح</button><button class="btn" data-resetno>إلغاء</button></div></div>'; return; }
   if ('resetno' in d) { const b = $('#resetBox'); if (b) b.innerHTML = '<button class="btn ghost" data-reset>مسح تقدّمي</button>'; return; }
@@ -3239,9 +3237,10 @@ $('#qReciter').innerHTML = RECITERS.map(r => `<option value="${r.id}">${esc(rcLa
 Store.load(); T.m = D.maqamat[0]; Chart.init(); renderAll(); setTrain(D.maqamat[0].id, 'scale');
 const start = location.hash.slice(1); go(['lessons', 'lib', 'train', 'ear'].includes(start) ? start : 'lessons');
 badges(); Store.remote(); KV.set('rv', null).catch(() => { }); try { localStorage.removeItem('kv:rv'); } catch (e) { } // ٧٫٥: حذف أي مقطع محفوظ من تلاوة
+if (S.inst === 'singer') RV.auto(); // ٧٫٦: تجهيز الصوت البشري عند الفتح
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, rvExtract, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, HV, wavPCM, wavSegs, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });

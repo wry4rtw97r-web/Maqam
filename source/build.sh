@@ -20,7 +20,7 @@ cat > dist/manifest.webmanifest <<'M'
 {"name":"مدرّب المقامات","short_name":"المقامات","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#fdfcf8","theme_color":"#1f4aa8","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
 M
 cat > dist/sw.js <<'W'
-const C='maqam-v7.5',VC='maqam-vendor-essentia-2.1b6';
+const C='maqam-v7.6',VC='maqam-vendor-essentia-2.1b6';
 self.addEventListener('install',e=>{self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==VC).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin&&!/fonts\.(googleapis|gstatic)\.com/.test(u.host))return;
@@ -32,6 +32,8 @@ W
 mkdir -p dist/audio dist/.github/workflows dist/.github/scripts
 cp src/github/scripts/entries.jq src/github/scripts/recitation_id.jq src/github/scripts/fetch_audio.sh dist/.github/scripts/ && chmod +x dist/.github/scripts/fetch_audio.sh
 printf 'ok' > dist/audio/test.txt
+# ٧٫٦: الصوت البشري للنغمات (ملف صغير في voice/ عند جذر المستودع، ليس من تلاوة) — يُنسخ إلى dist للاختبار المحلي
+mkdir -p dist/voice && cp ../voice/* dist/voice/ 2>/dev/null || true
 touch dist/.nojekyll
 node - <<'JS'
 const fs = require('fs'), src = fs.readFileSync('src/app.js', 'utf8');
