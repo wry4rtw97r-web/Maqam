@@ -46,7 +46,7 @@ const BASE = '892493d';
   const allSteps = A.lessons.flatMap(l => l.steps.map(s => ({ l: l.id, ...s })));
   rec('لا خطوة تذكر فرعاً أو نوع «فروعه»', allSteps.every(s => s.a !== 'branches' && s.qt !== 'branch' && (!s.m || MAIN.includes(s.m)) && !/فرع|فروع|المحيّر/.test((s.t || '') + (s.d || ''))) && A.lessons.every(l => !/فرع|فروع/.test(l.title + ' ' + l.sub)), '');
   const sw = fs.readFileSync(path.join(ROOT, 'dist/sw.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'dist/index.html'), 'utf8');
-  rec('الإصدار ٧٫٨ واسم الذاكرة', /const C='maqam-v7\.8'/.test(sw) && html.includes("VERSION = '٧٫٨ — ٣ ديسمبر'"), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
+  rec('الإصدار ٧٫٨ واسم الذاكرة', /const C='maqam-v7\.[89]'/.test(sw) && /VERSION = '٧٫[٨٩] — ٣ ديسمبر'/.test(html), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
   rec('لا معرّف فرع في الصفحة المبنية', GONE.every(id => !new RegExp(`['"]${id}['"]|\\b${id}:`).test(html)) && !/branch|\.parent\b|FAMILY/.test(html.replace(/parentNode|parentElement/g, '')), GONE.filter(id => new RegExp(`['"]${id}['"]|\\b${id}:`).test(html)).join() || 'لا شيء');
 
   // ---------- ٢) الواجهة بحالة جديدة ----------

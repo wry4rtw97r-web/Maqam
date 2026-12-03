@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٨ — ٣ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٩ — ٣ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -534,6 +534,7 @@ Object.assign(CT, {
 });
 // ٦٫٥: عنوان البطاقة ومفتاحها بحسب الوضع (قلّد القارئ / تمارين المقام)
 function ctUI() {
+  { const ca = $('#ctAuth'); if (ca) { const k = T.src !== 'qari' ? T.kind : ''; ca.hidden = !(k === 'sayr' || k === 'qafla'); ca.textContent = k === 'sayr' ? 'تنبيه: هذه جملة تدريبية من تأليف الأداة. درجاتها من المقام، لكن ترتيبها وأزمنتها ليست منقولة عن قارئ ولا عن شيخ.' : k === 'qafla' ? 'تنبيه: هذه القفلة مأخوذة من الموسيقى لا من نصّ في التلاوة، والقارئ قد يقفل بغيرها.' : ''; } } // ٧٫٩: تنبيه ظاهر فوق الرسم على ما هو مؤلَّف
   { const cm = $('#ctMaqam'); if (cm && T.src !== 'qari') cm.hidden = true; }
   const md = Chart.mode(), q = md === 'qari', card = $('#ctCard'), leg = $('#ctLeg'); if (!card || !leg) return;
   card.classList.toggle('q', T.src === 'qari'); CT.hint();
