@@ -175,12 +175,12 @@ const AE = {
     const bus = c.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.connect(this.out);
     const hb = S.inst === 'singer' && RV.loop(f); // ٧٫٦: القرار بالصوت البشري نفسه (مدّ ممتد بلا انقطاع)
     bus.gain.linearRampToValueAtTime(Math.max(0.0001, lvl), t + 0.8);
-    if (hb) { const lp = c.createBiquadFilter(), mk = c.createGain(), sr = c.createBufferSource(); lp.type = 'lowpass'; lp.frequency.value = 1600; mk.gain.value = 1.6; sr.buffer = hb; sr.loop = true; sr.connect(lp); lp.connect(mk); mk.connect(bus); sr.start(t); this.droneBus = bus; return; }
+    if (hb) { const lp = c.createBiquadFilter(), mk = c.createGain(), sr = c.createBufferSource(); lp.type = 'lowpass'; lp.frequency.value = 1600; mk.gain.value = 1.6; sr.buffer = hb; sr.loop = true; sr.connect(lp); lp.connect(mk); mk.connect(bus); sr.start(t); bus._stop = at => sr.stop(at); this.droneBus = bus; return; }
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 750; lp.connect(bus);
-    [[f, 'triangle', 0.7], [f / 2, 'sine', 0.9], [f * 1.002, 'sine', 0.35], [f * 2, 'sine', 0.08]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); });
-    this.droneBus = bus;
+    const os = []; [[f, 'triangle', 0.7], [f / 2, 'sine', 0.9], [f * 1.002, 'sine', 0.35], [f * 2, 'sine', 0.08]].forEach(([fr, ty, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr; g.gain.value = v; o.connect(g); g.connect(lp); o.start(t); os.push(o); });
+    bus._stop = at => os.forEach(o => o.stop(at)); this.droneBus = bus;
   },
-  droneOff() { if (this.droneBus) { const b = this.droneBus; this.droneBus = null; const t = this.ctx.currentTime; try { b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.3); } catch (e) { } setTimeout(() => { try { b.disconnect(); } catch (e) { } }, 450); } },
+  droneOff() { if (this.droneBus) { const b = this.droneBus; this.droneBus = null; const t = this.ctx.currentTime; try { b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.3); } catch (e) { } try { if (b._stop) b._stop(t + 0.4); } catch (e) { } /* ٧٫٦: إيقاف مصدر القرار نفسه فلا يبقى يعمل في الخلفية */ setTimeout(() => { try { b.disconnect(); } catch (e) { } }, 450); } },
   // تشغيل تسلسل: [{c,t0,t1}] بالنسبة لقرار hz
   seq(targets, hz, startAt, vol = 0.22) {
     const bus = this.bus();
@@ -1584,7 +1584,7 @@ const KV = {
 // مصدر العيّنات ورخصتها: voice/SOURCE.md (والنسبة في «عن الأداة» و README)
 const HV = { file: 'voice/singer_m_a.wav', name: 'مغنٍّ من أرشيف كلية بيركلي للموسيقى',
   short: 'تسجيل مغنٍّ يمدّ «آ» (أرشيف كلية بيركلي، رخصة CC BY 3.0)، وليس من تلاوة القرآن. التفاصيل في «عن الأداة».',
-  note: 'الصوت البشري للنغمات: تسجيلات مغنٍّ يمدّ حرف «آ» على نغمات ثابتة، من أرشيف عيّنات كلية بيركلي للموسيقى (Berklee Sampling Archive، ضمن مكتبة أصوات مشروع OLPC) برخصة المشاع الإبداعي «نَسب المصنَّف ٣٫٠» (CC BY 3.0)، أُخذت من مستودع Tonejs/audio. وليس من تلاوة القرآن ولا مقتطعاً من آية. عُدّلت التسجيلات: اقتُطع منها المدّ الثابت وسُوّي مستواه، وتُنقل طبقته رقمياً إلى درجات المقام، فالدرجات نفسها ليست غناء المغنّي الأصلي.' };
+  note: 'الصوت البشري للنغمات: تسجيلات مغنٍّ يمدّ حرف «آ» على نغمات ثابتة، من أرشيف عيّنات كلية بيركلي للموسيقى (Berklee Sampling Archive، ضمن مكتبة أصوات مشروع OLPC) برخصة المشاع الإبداعي «نَسب المصنَّف ٣٫٠» (CC BY 3.0: creativecommons.org/licenses/by/3.0)، أُخذت من مستودع Tonejs/audio. وليس من تلاوة القرآن ولا مقتطعاً من آية. عُدّلت التسجيلات: اقتُطع منها المدّ الثابت وسُوّي مستواه، وتُنقل طبقته رقمياً إلى درجات المقام، فالدرجات نفسها ليست غناء المغنّي الأصلي.' };
 const RV = {
   ready: false, sr: 22050, bank: [], main: null, x: null, marks: null, f0: 0, sd: 0, meta: null, cache: new Map(), _p: null, _fail: 0,
   // الملف صغير على الموقع نفسه (يحفظه عامل الخدمة فيعمل بلا إنترنت): نغمات يمدّها المغنّي نفسه على طبقات متدرجة، يفصل بينها صمت. يُقرأ مباشرةً بلا سياق صوت، ويُحلَّل نغمةً نغمة دون حبس الواجهة، مرة واحدة عند الحاجة
