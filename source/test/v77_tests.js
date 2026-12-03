@@ -45,10 +45,11 @@ const NVID = { saba: [1, 1], nahawand: [1, 2], ajam: [2, 2], bayati: [1, 3], sik
     rec('روابط الشرح والأمثلة ' + id, c.les.length === NVID[id][0] && c.ex.length === NVID[id][1] && c.safe && c.search && c.acc && c.two, JSON.stringify([c.les.length, c.ex.length, c.safe, c.search, c.acc, c.two]));
     if (SHOTS && id === 'saba') { await p.screenshot({ path: path.join(SHOTS, 'card-top.png') }); await p.evaluate(() => document.querySelector('#sheet [data-teach]').scrollIntoView({ block: 'start' })); await p.screenshot({ path: path.join(SHOTS, 'card-teach.png') }); await p.evaluate(() => document.querySelector('#sheet [data-vid]').scrollIntoView({ block: 'center' })); await p.screenshot({ path: path.join(SHOTS, 'card-vid.png') }); }
   }
-  // فرع بلا روابط: صولفيج نعم، وقول الشيخ وروابطه لا، وثلاثة أجناس بلا قاعدة الجنسين
-  await open('huzam'); await p.waitForTimeout(120); const hz = await card();
-  rec('فرع (الهزام)', /مي نصف بيمول ← فا ← صول ← لا بيمول ← سي/.test(hz.sol) && !hz.teach && !hz.les.length && !hz.ex.length && !hz.two && hz.search, JSON.stringify([hz.sol.slice(0, 50), hz.teach, hz.two]));
   await p.evaluate(() => document.querySelector('#sheet [data-close]').click());
+  // ٧٫٨: الفروع حُذفت: لا بطاقة للهزام، والبيانات ثمانية أصول فقط
+  await open('huzam'); await p.waitForTimeout(120);
+  const nb = await p.evaluate(() => ({ on: document.querySelector('#sheet').classList.contains('on'), n: window.MAQAM_DATA.maqamat.length, par: window.MAQAM_DATA.maqamat.some(m => m.parent), hz: !!__T.api.MQ.huzam }));
+  rec('الفروع غير موجودة (لا بطاقة للهزام)', !nb.on && nb.n === 8 && !nb.par && !nb.hz, JSON.stringify(nb));
 
   // ٢) بطاقة السلسلة في «الدروس»
   const ser = await p.evaluate(() => { const d = document.querySelector('#seriesBox details[data-series]'); return { n: d ? d.querySelectorAll('.list a[data-yt]').length : -1, open: d && d.open, list: !!(d && d.querySelector('a[href*="playlist?list=PLyAFZQwkpYao0Xr5fOUwMKGN53ya-bQjc"]')), first: d && d.querySelector('.list a b').textContent, src: d && /لم تُسمع/.test(d.textContent) }; });

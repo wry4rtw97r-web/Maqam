@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٧ — ٣ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٨ — ٣ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -43,7 +43,13 @@ function fixState() {
   if (S.memo === true) S.memo = 3; if (typeof S.memo !== 'number') S.memo = 0; if (!S.dayMin || typeof S.dayMin !== 'object') S.dayMin = {}; if (!S.dsLog || typeof S.dsLog !== 'object') S.dsLog = {};
   // ٦٫٣: أُضيفت «فحص جهازي» خطوةً أولى في الدرس الأول، فتُزاح خطوات تقدّمه المحفوظة بواحدة
   if (!S.lv) { const d = S.done && typeof S.done === 'object' ? S.done : (S.done = {}); const old = [0, 1, 2, 3].map(i => d['voice:' + i]); [0, 1, 2, 3].forEach(i => delete d['voice:' + i]); old.forEach((v, i) => { if (v) d['voice:' + (i + 1)] = v; }); S.lv = 2; }
-  if (!S.voiced || typeof S.voiced !== 'object') S.voiced = { day: '', sec: 0, cool: '' }; if (!S.maddCal || typeof S.maddCal !== 'object') S.maddCal = {}; if (!S.vis || typeof S.vis !== 'object') S.vis = {}; }
+  if (!S.voiced || typeof S.voiced !== 'object') S.voiced = { day: '', sec: 0, cool: '' }; if (!S.maddCal || typeof S.maddCal !== 'object') S.maddCal = {}; if (!S.vis || typeof S.vis !== 'object') S.vis = {};
+  // ٧٫٨: حُذفت المقامات الفرعية وخطوات «فروعه» و«الأصل أم الفرع؟»: يُنظَّف ما بقي منها في الحالة المحفوظة فلا يُقرأ معرّف غير موجود
+  const gone = k => { const i = String(k).indexOf(':'), id = i < 0 ? '' : k.slice(0, i); return i >= 0 && id !== 'qari' && !MQ[id]; };
+  if (!S.best || typeof S.best !== 'object') S.best = {}; if (!S.done || typeof S.done !== 'object') S.done = {}; if (!S.quiz || typeof S.quiz !== 'object') S.quiz = { r: 0, n: 0 };
+  for (const o of [S.best, S.vis]) for (const k of Object.keys(o)) if (gone(k)) delete o[k];
+  for (const k of Object.keys(S.done)) { const i = k.lastIndexOf(':'), l = D.lessons.find(x => x.id === k.slice(0, i)); if (l && +k.slice(i + 1) >= l.steps.length) delete S.done[k]; }
+  if (S.ds && !MQ[S.ds.m]) S.ds = null; }
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 const GRADE = { 'ي': 'يقين', 'ط': 'اطمئنان', 'ظ': 'ظن' };
 // وسم المصدر والدرجة بجانب كل دعوى (ب١٠)
@@ -204,7 +210,7 @@ const AE = {
 /* ================= التمارين ================= */
 const EX = [
   ['qarar', 'ثبّت القرار'], ['jins1', 'الجنس الأول'], ['jins2', 'الجنس الثاني'], ['scale', 'السلّم صعوداً ونزولاً'],
-  ['sayr', 'جملة السير'], ['holds', 'تثبيت الدرجات واحدة واحدة'], ['modul', 'الانتقال والمقارنة'], ['tabaqat', 'الطبقات: القرار والغمّاز والجواب'], ['tabaqatMY', 'سلّم الطبقات الماليزي'],
+  ['sayr', 'جملة السير'], ['nuzul', 'النزول من الجواب إلى القرار'], ['holds', 'تثبيت الدرجات واحدة واحدة'], ['modul', 'الانتقال والمقارنة'], ['tabaqat', 'الطبقات: القرار والغمّاز والجواب'], ['tabaqatMY', 'سلّم الطبقات الماليزي'],
   ['qafla', 'قفلة المقام'], ['breath', 'طول النَّفَس: مُدّ القرار أطول ما تستطيع'], ['madd246', 'تمرين ٢:٤:٦ للمدّ (تمرين زمن)'], ['free', 'حرّ: مرآة صوتك (اقرأ آية)']
 ];
 const EXN = Object.fromEntries(EX);
@@ -218,6 +224,8 @@ function exNotes(m, kind) { // returns [[c|null, beats], ...]
     case 'jins2': { const up = A.slice(g, Math.min(A.length, g + 5)); const dn = descOf(m).filter(c => c >= A[g] && c <= up[up.length - 1]).reverse(); return [...up.map(c => [c, 1]), ...dn.slice(0, -1).reverse().map(c => [c, 1]), [A[g], 2]]; }
     case 'scale': { const up = [...A, ...(m.ext || [])], dn = [...(m.ext || []).slice().reverse(), ...descOf(m)]; return [...up.map(c => [c, 1]), [up[up.length - 1], 1], ...dn.slice(1).map(c => [c, 1]), [0, 1]]; }
     case 'sayr': return (m.sayr && m.sayr.length ? m.sayr : [...A.slice(0, 5).map(c => [c, 1]), ...A.slice(0, 4).reverse().map(c => [c, 1])]).map(x => [x[0], x[1]]);
+    // ٧٫٨: نزول من آخر درجة في السلّم (الجواب) إلى القرار درجةً درجة — حلّ محلّ جملة المحيّر في درس الطبقات
+    case 'nuzul': { const dn = descOf(m); return [[dn[0], 2], ...dn.slice(1, -1).map(c => [c, 1]), [0, 2]]; }
     // ثلاث طبقات من سلّم المقام: القرار، ثم الغمّاز، ثم الجواب (آخر درجة: ١١٠٠ في الصبا)
     case 'tabaqat': { const J = A[A.length - 1]; return [[0, 2], [A[g], 2], [J, 2], [A[g], 1], [0, 2]]; }
     // السلّم الماليزي: قرار، نوا، جواب، جواب الجواب (إن كان في المدى المقيس)، نزول، قرار
@@ -230,8 +238,8 @@ function exNotes(m, kind) { // returns [[c|null, beats], ...]
 }
 function rangeTopHz() { return S.rangeMax ? S.rangeMax[1] : S.rangeHz ? S.rangeHz[2] : null; }
 function jjOK(m) { const top = rangeTopHz(), J = m.asc[m.asc.length - 1]; return !!top && S.qarar * Math.pow(2, (J + 1200) / 1200) <= top; }
-const MODP = { bayati: 'saba', rast: 'nahawand', sikah: 'huzam', saba: 'bayati', ajam: 'nahawand', nahawand: 'kurd', hijaz: 'bayati', kurd: 'bayati' };
-function modPair(m) { return m.parent ? [MQ[m.parent], m] : [m, MQ[MODP[m.id]] || m]; }
+const MODP = { bayati: 'saba', rast: 'nahawand', sikah: 'bayati', saba: 'bayati', ajam: 'nahawand', nahawand: 'kurd', hijaz: 'bayati', kurd: 'bayati' };
+function modPair(m) { return [m, MQ[MODP[m.id]] || m]; }
 function buildTargets(m, kind, spb) {
   let t = 0; const out = [];
   for (const [c, b] of exNotes(m, kind)) { const d = b * spb; if (c != null) out.push({ c, t0: t, t1: t + d }); t += d; }
@@ -526,6 +534,7 @@ Object.assign(CT, {
 });
 // ٦٫٥: عنوان البطاقة ومفتاحها بحسب الوضع (قلّد القارئ / تمارين المقام)
 function ctUI() {
+  { const cm = $('#ctMaqam'); if (cm && T.src !== 'qari') cm.hidden = true; }
   const md = Chart.mode(), q = md === 'qari', card = $('#ctCard'), leg = $('#ctLeg'); if (!card || !leg) return;
   card.classList.toggle('q', T.src === 'qari'); CT.hint();
   const key = md + '|' + (T.src === 'qari'); if (leg.dataset.k === key) return; leg.dataset.k = key;
@@ -666,7 +675,7 @@ const AN = {
   openClose(voice, tonicHz) {
     const v = voice.filter(p => p.c != null); if (v.length < 80) return null; const ta = v[0].t, tb = v[v.length - 1].t, ab = p => ({ ...p, cAbs: p.c + 1200 * Math.log2(tonicHz / 55) });
     const g1 = guessMaqam(v.filter(p => p.t <= ta + 20).map(ab), tonicHz)[0], g2 = guessMaqam(v.filter(p => p.t >= tb - 15).map(ab), tonicHz)[0];
-    return g1 && g2 ? { a: g1.m, b: g2.m, same: g1.m.fam === g2.m.fam } : null;
+    return g1 && g2 ? { a: g1.m, b: g2.m, same: g1.m.id === g2.m.id } : null;
   }
 };
 
@@ -687,6 +696,7 @@ function trainNote() {
     : T.kind === 'qafla' ? (T.m.qafla ? `<span class="tag">${esc(T.m.qafla.label)}</span> ثلاث جمل نازلة تنتهي إلى القرار: ${T.m.qafla.seq.map(ph => ph.map(c => dname(c)).join(' ← ')).join(' ثم ')}. ليست نصّاً في التلاوة؛ والقارئ قد يقفل بغيرها.${citeTag(T.m.qafla.cite)}` : '<b data-noqafla>لا قفلة منصوصة؛ خذها من القارئ.</b> لم نجد في مراجعنا قفلة مكتوبة لهذا المقام. افتح «قلّد القارئ» واستمع إلى ختام الآية، ثم قلّده.')
     : T.kind === 'madd246' ? `<span class="tag">تمرين زمن</span> قل «قَا» معزولة بحركتين، ثم توقّف، ثم بأربع، ثم توقّف، ثم بستّ. كرّره بثلاث سرعات من شريط «السرعة». تعرض الأداة النسبة بين مدّاتك فقط، ولا زمن ثابت للحركة.${maddOK() ? '' : ` <b style="color:var(--ver)">معطّل: ${maddOffWhy()}.</b>`}` + maddNote()
     : T.kind === 'breath' ? 'خذ نفَساً عميقاً من البطن، ثم مُدّ «آ» على القرار بصوت هادئ ثابت أطول ما تستطيع دون إجهاد. تنتهي المحاولة إذا انقطع صوتك ٠٫٣ ثانية، وتُجرى ثلاث محاولات بينها دقيقة وتُعتمد أطولها.'
+    : T.kind === 'nuzul' ? `يبدأ من الجواب (${dname(descOf(T.m)[0])}) وينزل درجةً درجة إلى القرار. خذ الجواب بهدوء دون صوت مستعار، وإن ضاق صوتك عنده فاخفض القرار.`
     : T.kind === 'holds' ? 'مُدّ كل درجة ثانيتين حتى يصير خطّك أخضر ثابتاً، ثم انتقل. هذا أهم تمرين لضبط ربع التون.'
     : T.kind === 'free'
     ? 'لا تُعزف نغمة أثناء تلاوتك، بل تُسمَع نغمة القرار مرة قبل البدء فقط. التمرين الحرّ: اقرأ آية بالمقام الذي اخترته، والأداة ترسم خطّك على اللوحة، ثم تقدّر أقرب مقام لتسجيلك، ومقام افتتاحك وختامك.'
@@ -1420,6 +1430,7 @@ function applyPrep(P) {
 function qariSel() { return { rc: RECITERS.find(r => r.id === $('#qReciter').value) || RECITERS[0], su: QURAN.find(q => q.n === +$('#qSurah').value) || QURAN[0], ay: +$('#qAyah').value || 1 }; }
 function setQari(rc, su, ay) { const key = rc.id + ':' + su.n + ':' + ay; T.qari = { key, urls: ayahUrls(rc, su, ay), buf: null, ref: null, rc }; showAyahText(su, ay); return key; }
 async function loadAyah() {
+  { const cm = $('#ctMaqam'); if (cm) cm.hidden = true; }
   const { rc, su, ay } = qariSel(); seqStop(); fillTo();
   stopSession(true); const key = setQari(rc, su, ay);
   Chart.setup(T.m, []); CT.state('أحلّل تلاوة القارئ…', '');
@@ -1540,8 +1551,9 @@ function setQariTonic(mode) {
   if (!A || !A.ct) { CT.state('', 'لم أجد نغمات واضحة في هذه التلاوة، فلا يظهر خط اللحن.'); $('#result').innerHTML = '<div class="note v">لم أجد نغمات واضحة في هذه التلاوة.</div>'; return; }
   q.vo = A.vo; q.segs = A.segs; q.shift = A.shift; q.dur = q.dur0 - A.shift; q.tonicAbs = A.tonicAbs; q.tonicHz = 55 * Math.pow(2, A.tonicAbs / 1200); q.mode = mode;
   q.ref = A.ref; q.ct = A.ct; q.conf = A.conf; q.tonicInfo = A.tonicInfo; q.fit = A.fit;
-  // اقتراح المقام لا يظهر إلا إن تقدّم بوضوح على أقرب عائلة أخرى (وثقة الرسم غير منخفضة)؛ وحينها تُضبط درجات اللوحة عليه
+  // اقتراح المقام لا يظهر إلا إن تقدّم بوضوح على أقرب مقام آخر (وثقة الرسم غير منخفضة)؛ وحينها تُضبط درجات اللوحة عليه
   const sug = A.fit && A.fit.clear ? A.fit.best.m : null; q.sug = sug && sug.id; if (sug && MQ[sug.id]) { T.m = MQ[sug.id]; $('#tMaqam').value = T.m.id; }
+  { const cm = $('#ctMaqam'); if (cm) { cm.hidden = false; cm.dataset.sug = sug ? sug.id : ''; cm.textContent = sug ? 'مقام هذه التلاوة — تقدير آلي غير مؤكد: الأقرب ' + sug.name + '. خذ اسم المقام من معلّم.' : 'مقام هذه التلاوة: لم يتبيّن للأداة. الخط المرسوم هو لحن القارئ نفسه مأخوذاً من تسجيله، لا لحن مؤلَّف.'; } } // ٧٫٨: سطر المقام ظاهر دائماً فوق الرسم
   Chart.tol = TOL[S.tol]; Chart.setup(T.m, [], q.ref, q.ct); Chart.voice = []; Chart.dur = q.dur; CT.render();
   const how = mode === 'low' ? 'أخفض نغمة ثابتة يكثر منها القارئ' : 'قفلة الآية (آخر نغمة ثابتة)';
   $('#result').innerHTML = `<div class="card"><b>تلاوة جاهزة للتقليد</b><p class="small" style="margin:6px 0">«خط اللحن» فوق كلمات الآية هو لحن القارئ منقولاً إلى قرارك (${AR_DIG(Math.round(S.qarar))} هرتز): السهم الصاعد ارفع صوتك، والنازل اخفضه. المس خط اللحن أو «اسمع»، ثم «ابدأ» وقلّده. لا تُعزف أي نغمة أثناء تلاوتك، فالإرشاد بالرسم فقط.</p>
@@ -1790,11 +1802,8 @@ function ladderSVG(m) {
   asc.forEach((c, i) => { const t = c % 1200 === 0, g = i === (m.ghammaz ?? 3); s += `<circle cx="${x(c)}" cy="44" r="${t || g ? 7 : 5.5}" fill="${t ? 'var(--lap)' : 'var(--card)'}" stroke="var(--lap)" stroke-width="2"/>`; });
   return s + '</svg>';
 }
-function renderLib() {
-  $('#libList').innerHTML = D.families.map(f => {
-    const ms = D.maqamat.filter(m => m.fam === f.id);
-    return `<div class="fam"><h3>${esc(f.name)}</h3><span class="tag">${AR_DIG(ms.length)} ${ms.length > 2 ? 'مقامات' : 'مقام'}</span></div><div class="list">${ms.map(m => `<button class="item" data-open="${m.id}"><span class="ic">${esc(m.name.replace(/^ال/, '').slice(0, 1))}</span><span class="tx"><b>${esc(m.name)}</b><span>${m.main ? 'المقام الأصل' : 'فرع'}، ${esc((m.ajnas || []).map(j => j.name).join(' + '))}</span></span>${m.rare ? '<span class="tag">قليل في التلاوة</span>' : ''}</button>`).join('')}</div>`;
-  }).join('');
+function renderLib() { // ٧٫٨: قائمة بسيطة بالمقامات الأصول (حُذفت الفروع والعائلات)
+  $('#libList').innerHTML = `<div class="list">${D.maqamat.map(m => `<button class="item" data-open="${m.id}"><span class="ic">${esc(m.name.replace(/^ال/, '').slice(0, 1))}</span><span class="tx"><b>${esc(m.name)}</b><span>${esc((m.ajnas || []).map(j => j.name).join(' + '))}</span></span></button>`).join('')}</div>`;
 }
 /* ٧٫٧: سطر الصولفيج تحت الدرجات، ومجموع الأبعاد، وروابط الشرح المرئي والأمثلة المسموعة (سلسلة أحمد شفيق) */
 function solLine(m) {
@@ -1815,23 +1824,20 @@ function vidBox(m) {
 function degChips(m) { return [...m.asc, ...(m.ext || [])].map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join(''); }
 const dname0 = (m, c) => esc(degName(m, c) || westName(m.tonicAbs + c));
 function openMaqam(id) {
-  const m = MQ[id]; if (!m) return; const par = m.parent ? MQ[m.parent] : null;
-  const kids = D.maqamat.filter(x => x.parent === m.id);
+  const m = MQ[id]; if (!m) return;
   const degs = degChips(m); const _unused = m.asc.map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join('');
   const extra = (m.desc || []).filter(c => !m.asc.includes(c));
-  openSheet(`<div class="grab"></div><div class="between"><div><h2>${esc(m.name)}</h2><div class="row small mute" style="margin-top:4px"><span class="tag">${m.main ? 'مقام أصل' : 'فرع من ' + esc(par ? par.name : '')}</span><span>القرار النظري: ${esc(degName(m, 0))}</span></div></div><button class="x" data-close aria-label="إغلاق">×</button></div>
+  openSheet(`<div class="grab"></div><div class="between"><div><h2>${esc(m.name)}</h2><div class="row small mute" style="margin-top:4px"><span>القرار النظري: ${esc(degName(m, 0))}</span></div></div><button class="x" data-close aria-label="إغلاق">×</button></div>
    ${ladderSVG(m)}
    <p class="small mute" style="margin:-4px 0 8px">الأرقام فوق الخط مسافات بالتون (¾ = ثلاثة أرباع تون). الدائرة الممتلئة القرار، والكبيرة الفارغة الغمّاز${extra.length ? '، والمنقّطة الحمراء درجة تظهر في النزول' : ''}.${sumLine(m)}</p>
    <div class="degs" data-m="${m.id}">${degs}</div>${solLine(m)}
    ${extra.length ? `<p class="small" style="margin-top:6px">في النزول: ${extra.map(c => `<button class="chip" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}</button>`).join(' ')}</p>` : ''}
    <div class="grid2" style="margin-top:12px"><button class="btn pri" data-playx="${m.id}:scale">▶ السلّم صعوداً ونزولاً</button><button class="btn" data-playx="${m.id}:sayr">▶ جملة السير</button><button class="btn" data-playx="${m.id}:jins1">▶ الجنس الأول</button><button class="btn voice" data-train="${m.id}">تدرّب عليه</button></div>
-   ${m.diff ? `<div class="note" style="margin-top:12px"><b>الفرق عن ${esc(par ? par.name : 'الأصل')}:</b> ${esc(m.diff)}</div>` : ''}
    ${m.char || m.teach ? `<h3 style="margin-top:14px">طابعه</h3>` : ''}${m.char ? `<p>${esc(m.char)}${citeTag(m.cite && m.cite.char)}</p>` : ''}${m.teach ? `<p data-teach><b>عند المبتهل أحمد شفيق:</b> ${esc(m.teach)}${citeTag(m.cite && m.cite.teach)}</p>` : ''}
    ${m.sayrText ? `<h3 style="margin-top:10px">سيره</h3><p>${esc(m.sayrText)}${citeTag(m.cite && m.cite.sayrText)}</p>` : ''}
    ${(m.ajnas || []).length ? `<h3 style="margin-top:10px">أجناسه</h3><p>${m.ajnas.map(j => `<b>${esc(j.name)}</b> على ${esc(degName(m, m.asc[j.from]))}`).join('، ثم ')}.</p>${m.ajnas.length === 2 ? `<p class="small mute" data-two>وهذا على قاعدة «كل مقام يتكوّن من جنسين».${citeTag(D.series.rules.two)}</p>` : ''}` : ''}
    ${m.note ? `<p class="small mute">${esc(m.note)}${citeTag(m.cite && m.cite.note)}</p>` : ''}
    <h3 style="margin-top:10px">القفلة</h3>${m.qafla ? `<p data-qafla-card>${m.qafla.seq.map(ph => ph.map(c => dname0(m, c)).join(' ← ')).join(' ثم ')} <span class="tag">${esc(m.qafla.label)}</span>${citeTag(m.qafla.cite)}</p><button class="btn" data-trainx="${m.id}:qafla">تدرّب على القفلة</button>` : '<p class="small" data-noqafla>لا قفلة منصوصة؛ خذها من القارئ.</p>'}
-   ${kids.length ? `<h3 style="margin-top:10px">فروعه</h3><div class="row">${kids.map(k => `<button class="chip" data-open="${k.id}">${esc(k.name)}</button>`).join('')}</div>` : ''}
    ${vidBox(m)}
    <p style="margin-top:14px"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent('مقام ' + m.name.replace(/^ال/, '') + ' تلاوة')}" target="_blank" rel="noopener">ابحث عن تلاوات بهذا المقام في يوتيوب ↗</a><br><span class="small mute">نتائج البحث غير مراجَعة؛ تأكّد من اسم المقام عند معلّم.</span></p>`);
 }
@@ -1840,7 +1846,7 @@ function clearPreview() { PV.timers.forEach(clearTimeout); PV.timers = []; docum
 function playPreview(id, kind, btn) {
   const again = btn && PV.btn === btn; clearPreview(); const ctx = AE.init(); AE.stopAll();
   if (again) return; // ضغطة ثانية على الزر نفسه = إيقاف
-  const m = MQ[id], tg = buildTargets(m, kind, 0.62), lead = 0.6;
+  const m = MQ[id]; if (!m) return; const tg = buildTargets(m, kind, 0.62), lead = 0.6;
   AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(tg, S.qarar, ctx.currentTime + lead, 0.24);
   if (btn) { btn.classList.add('playing'); PV.btn = btn; }
   // أضئ الدرجة التي تُعزف الآن في أي قائمة درجات ظاهرة لهذا المقام
@@ -1852,32 +1858,29 @@ function playPreview(id, kind, btn) {
 }
 
 /* ================= الأذن ================= */
-const Q = { type: 'maqam', cur: null, pool: 'main' };
-const QT = [['maqam', 'ما المقام؟'], ['jins', 'ما الجنس؟'], ['pitch', 'أعلى أم أخفض؟'], ['branch', 'الأصل أم الفرع؟']];
+const Q = { type: 'maqam', cur: null };
+const QT = [['maqam', 'ما المقام؟'], ['jins', 'ما الجنس؟'], ['pitch', 'أعلى أم أخفض؟']];
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; }
 function newQ() {
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  let q;
+  let q; if (!QT.some(x => x[0] === Q.type)) Q.type = 'maqam'; // ٧٫٨: نوع محذوف (الأصل أم الفرع) يُردّ إلى «ما المقام؟»
   if (Q.type === 'maqam') {
-    const pool = D.maqamat.filter(m => Q.pool === 'all' || m.main); const fc = Q.lesson && Q.lesson.focus && MQ[Q.lesson.focus]; const m = fc && Math.random() < 0.5 ? fc : pick(pool);
+    const pool = D.maqamat; const fc = Q.lesson && Q.lesson.focus && MQ[Q.lesson.focus]; const m = fc && Math.random() < 0.5 ? fc : pick(pool);
     let others = shuffle(pool.filter(x => x !== m)).slice(0, 3); if (fc && m !== fc && !others.includes(fc)) others[0] = fc;
     const opts = shuffle([m, ...others]);
     q = { ask: 'استمع ثم اختر المقام', play: () => playPreview(m.id, Math.random() < 0.5 ? 'sayr' : 'scale'), opts: opts.map(x => [x.id, x.name]), ans: m.id, explain: `${m.name}: ${(m.ajnas || []).map(j => j.name).join(' + ')}` };
   } else if (Q.type === 'jins') {
     const j = pick(D.ajnas); const opts = shuffle([j, ...shuffle(D.ajnas.filter(x => x !== j)).slice(0, 3)]);
     q = { ask: 'استمع إلى الجنس (صعوداً ونزولاً) ثم اختر اسمه', play: () => { const ctx = AE.init(); AE.stopAll(); const seq = [...j.c, ...j.c.slice(0, -1).reverse()]; AE.droneOn(S.qarar, ctx.currentTime); const bus = AE.seq(seq.map((c, i) => ({ c, t0: i * 0.6, t1: i * 0.6 + 0.6 })), S.qarar, ctx.currentTime + 0.5); setTimeout(() => { AE.kill(bus); AE.droneOff(); }, seq.length * 600 + 1400); }, opts: opts.map(x => [x.name, 'جنس ' + x.name]), ans: j.name, explain: `جنس ${j.name}: مسافاته ${j.c.slice(1).map((c, i) => stepWord(c - j.c[i])).join(' ثم ')} تون` };
-  } else if (Q.type === 'pitch') {
+  } else { // pitch
     const base = pick([0, 200, 350, 500, 700]); const step = pick([100, 50, 50, 100, 25]); const dir = Math.random() < 0.5 ? 1 : -1;
     q = { ask: `نغمتان: هل الثانية أعلى أم أخفض؟ (الفرق ${step === 100 ? 'نصف تون' : step === 50 ? 'ربع تون' : 'ثُمن تون، صعب'})`, play: () => { const ctx = AE.init(); AE.stopAll(); const bus = AE.seq([{ c: base, t0: 0, t1: 0.9 }, { c: base + dir * step, t0: 1.1, t1: 2 }], S.qarar, ctx.currentTime + 0.1); setTimeout(() => AE.kill(bus), 2600); }, opts: [['up', 'أعلى ↑'], ['down', 'أخفض ↓']], ans: dir > 0 ? 'up' : 'down', explain: 'ربع التون هو ما يميّز البياتي والرست والسيكاه والصبا عن غيرها.' };
-  } else {
-    const fams = D.maqamat.filter(m => m.main && D.maqamat.some(k => k.parent === m.id)); const par = pick(fams); const grp = [par, ...shuffle(D.maqamat.filter(k => k.parent === par.id)).slice(0, 3)]; const m = pick(grp);
-    q = { ask: `من عائلة ${par.name}: أيّ هذه تسمع؟`, play: () => playPreview(m.id, 'scale'), opts: shuffle(grp.slice()).map(x => [x.id, x.name]), ans: m.id, explain: m.diff || `${m.name}: ${(m.ajnas || []).map(j => j.name).join(' + ')}` };
   }
   Q.cur = q; renderQuiz(); setTimeout(() => q.play(), 150);
 }
 function renderQuiz(chosen) {
   const q = Q.cur; const st = S.quiz;
-  $('#quizTypes').innerHTML = QT.map(([k, l]) => `<button class="chip ${k === Q.type ? 'on' : ''}" data-qt="${k}">${l}</button>`).join('') + (Q.type === 'maqam' ? `<button class="chip ${Q.pool === 'all' ? 'on' : ''}" data-pool>مع الفروع</button>` : '');
+  $('#quizTypes').innerHTML = QT.map(([k, l]) => `<button class="chip ${k === Q.type ? 'on' : ''}" data-qt="${k}">${l}</button>`).join('');
   if (!q) { $('#quiz').innerHTML = `<p>اختر نوع التمرين ثم اضغط «ابدأ». النغمات تُعزف على قرارك (${AR_DIG(Math.round(S.qarar))} هرتز).</p><button class="btn pri" data-q="new">ابدأ</button>`; return; }
   $('#quiz').innerHTML = `<div class="between"><b>${esc(q.ask)}</b><span class="small mute">${AR_DIG(st.r)}/${AR_DIG(st.n)}</span></div>
    <div class="row" style="margin:10px 0"><button class="btn" data-q="again">▶ أعد الاستماع</button></div>
@@ -1935,7 +1938,6 @@ function stepAction(l, i, s, k) {
     case 'quiz': return `<button class="btn" data-lquiz="${ref}">اختبر أذنك</button>`;
     case 'breathe': return `<button class="btn pri" data-breathe>ابدأ (٣ دورات)</button></div><div id="breathBox" class="card" hidden style="text-align:center;margin-top:6px"></div><div class="row">`;
     case 'qari': return `<button class="btn voice" data-lqari="${ref}">قلّد القارئ</button>`;
-    case 'branches': return D.maqamat.filter(x => x.parent === s.m).map(x => `<button class="chip" data-open="${x.id}">${esc(x.name)}</button>`).join('');
     case 'range': return `<button class="btn voice" data-rangelive>ابدأ الاختبار (١٥ ثانية)</button>`;
     case 'concept': return (s.play || []).map(p => `<button class="btn" data-ping="${p[0]}" data-ping2="${p[1] ?? ''}">${esc(p[2])}</button>`).join('');
     case 'warmup': return `<button class="btn pri" data-warm="${s.v || 'full'}">ابدأ (${mmss(wuList(s.v || 'full').reduce((a, x) => a + x.dur, 0))})</button>`;
@@ -2412,9 +2414,8 @@ document.addEventListener('click', async e => {
   if ('rangelive' in d) return rangeLive();
   if (d.mark) { const [i, k] = d.mark.split(':').map(Number); const l = lessonList()[i]; const key = l.id + ':' + k; S.done[key] = !S.done[key]; Store.save(); renderLessons(); return openLesson(i); }
   if (d.ltrain) { const [i, k] = d.ltrain.split(':').map(Number); const s = lessonList()[i].steps[k]; pending = { i, k }; closeSheet(); go('train'); if (T.src === 'qari') setSrc('ex'); return setTrain(s.m, s.ex); }
-  if (d.lquiz) { const [i, k] = d.ltrain ? [] : d.lquiz.split(':').map(Number); const s = lessonList()[i].steps[k]; closeSheet(); go('ear'); Q.type = s.qt || 'maqam'; Q.pool = s.pool || 'main'; Q.lesson = { i, k, need: 4, got: 0, n: 0, focus: lessonList()[i].focus }; return newQ(); }
+  if (d.lquiz) { const [i, k] = d.ltrain ? [] : d.lquiz.split(':').map(Number); const s = lessonList()[i].steps[k]; closeSheet(); go('ear'); Q.type = s.qt || 'maqam'; Q.lesson = { i, k, need: 4, got: 0, n: 0, focus: lessonList()[i].focus }; return newQ(); }
   if (d.qt) { Q.type = d.qt; Q.cur = null; return renderQuiz(); }
-  if ('pool' in d) { Q.pool = Q.pool === 'all' ? 'main' : 'all'; Q.cur = null; return renderQuiz(); }
   if (d.q === 'new') return newQ();
   if (d.q === 'again') return Q.cur && Q.cur.play();
   if (d.ans) { if (!Q.cur) return; markDay(); const ok = d.ans === Q.cur.ans; S.quiz.n++; if (ok) S.quiz.r++; if (Q.lesson) { Q.lesson.n++; if (ok) Q.lesson.got++; if (Q.lesson.got >= Q.lesson.need) { const l = lessonList()[Q.lesson.i]; S.done[l.id + ':' + Q.lesson.k] = true; toast('أحسنت! نجحت في اختبار الأذن لدرس ' + l.title); Q.lesson = null; renderLessons(); } } Store.save(); renderQuiz(d.ans); if (!ok) setTimeout(() => Q.cur && Q.cur.play(), 300); return; }
@@ -2489,7 +2490,7 @@ addEventListener('pageshow', () => AE.wake()); addEventListener('focus', () => A
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 /* ================= البدء ================= */
-$('#tMaqam').innerHTML = D.families.map(f => `<optgroup label="${esc(f.name)}">${D.maqamat.filter(m => m.fam === f.id).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('');
+$('#tMaqam').innerHTML = D.maqamat.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
 $('#tEx').innerHTML = EX.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
 $('#qReciter').innerHTML = RECITERS.map(r => `<option value="${r.id}">${esc(rcLabel(r))}</option>`).join(''); $('#qSurah').innerHTML = QURAN.map(q => `<option value="${q.n}">${esc(q.name)}</option>`).join(''); fillAyat(); fillTo(); T.src = 'ex';
 Store.load(); T.m = D.maqamat[0]; Chart.init(); renderAll(); setTrain(D.maqamat[0].id, 'scale');

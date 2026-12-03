@@ -20,10 +20,10 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   // settings chips
   await p.click('#qChip'); for (const sel of ['[data-inst=pure]', '[data-inst=singer]', '[data-inst=voice]', '[data-dvol=low]', '[data-tol=mid]', '[data-preset="220"]']) { await p.click(sel); await p.waitForTimeout(250); } await p.click('[data-close]');
   // ear: every quiz type
-  await p.click('#tabs button[data-v=ear]'); for (const qt of ['maqam', 'jins', 'pitch', 'branch']) { await p.click(`[data-qt=${qt}]`); await p.click('[data-q=new]'); await p.waitForTimeout(300); await p.click('.opt >> nth=0'); await p.waitForTimeout(200); }
+  await p.click('#tabs button[data-v=ear]'); for (const qt of ['maqam', 'jins', 'pitch']) { await p.click(`[data-qt=${qt}]`); await p.click('[data-q=new]'); await p.waitForTimeout(300); await p.click('.opt >> nth=0'); await p.waitForTimeout(200); }
   // train: new exercises
-  await p.click('#tabs button[data-v=train]'); for (const ex of ['holds', 'modul']) { await p.selectOption('#tEx', ex); await p.click('#bListen'); await p.waitForTimeout(1500); await p.click('#bListen'); }
-  await p.selectOption('#tMaqam', 'shuri'); await p.selectOption('#tEx', 'modul'); const note = await p.textContent('#trainNote');
+  await p.click('#tabs button[data-v=train]'); for (const ex of ['holds', 'modul', 'nuzul']) { await p.selectOption('#tEx', ex); await p.click('#bListen'); await p.waitForTimeout(1500); await p.click('#bListen'); }
+  await p.selectOption('#tMaqam', 'sikah'); await p.selectOption('#tEx', 'modul'); const note = await p.textContent('#trainNote');
   console.log('lessons:', nlessons, '| buttons without sound:', silent.length ? silent : 'none', '| maqamat opened:', ids.length, '| degree highlights seen:', hl, '\nmodul note:', note.slice(0, 90), '\nERRORS:', errs.length ? errs : 'none');
   await b.close();
 })();

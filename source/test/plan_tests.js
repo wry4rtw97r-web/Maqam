@@ -54,9 +54,10 @@ T([1, 2, 3, 33], 'بيانات', async () => {
   let ok = true, info = '';
   try { execSync('node src/data_build.js', { cwd: ROOT, stdio: 'pipe' }); } catch (e) { ok = false; info = String(e.stderr); }
   global.window = {}; eval(fs.readFileSync(path.join(ROOT, 'src/data.js'), 'utf8')); const D = window.MAQAM_DATA, M = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
-  const nk = /نكريز/.test(M.shahnaz.diff) && /نكريز/.test(M.hijazkar.diff) && M.shahnaz.ajnas.some(j => j.name === 'نكريز') && M.hijazkar.ajnas.some(j => j.name === 'نكريز');
-  rec(1, ok && nk, `فحص القوالب والغمّاز في البناء: ${ok ? 'ينجح' : 'يفشل ' + info}; «نكريز» في نصّي الشهناز والحجاز كار: ${nk}; سيكاه: ${JSON.stringify(M.sikah.ajnas.map(j => [j.name, j.from, j.to]))}`);
-  rec(2, M.muhayyar.sayr[0][0] === 1200, 'أول نغمة في muhayyar.sayr = ' + M.muhayyar.sayr[0][0]);
+  // ٧٫٨: حُذفت الفروع (ومنها الشهناز والحجاز كار والمحيّر)؛ يُفحص بدلها أن الباقي ثمانية أصول بلا حقول فروع
+  const nk = D.maqamat.length === 8 && D.maqamat.every(m => !m.parent && !m.diff) && !M.shahnaz && !M.hijazkar;
+  rec(1, ok && nk, `فحص القوالب والغمّاز في البناء: ${ok ? 'ينجح' : 'يفشل ' + info}; ثمانية أصول بلا فروع: ${nk}; سيكاه: ${JSON.stringify(M.sikah.ajnas.map(j => [j.name, j.from, j.to]))}`);
+  { const st = D.lessons.find(l => l.id === 'tabaqat').steps[1]; rec(2, !M.muhayyar && st.a === 'train' && st.m === 'bayati' && st.ex === 'nuzul', 'خطوة النزول من الجواب (كانت على المحيّر) = ' + JSON.stringify([st.m, st.ex])); }
   const t5 = DIST.includes('قيل البياتي منقولاً إلى النوا، وعند الماليزيين النوا طبقة وسطى، فقد يكون اسم طبقة (M2، M3)');
   const t6 = DIST.includes('الغالب عند المعلّمين الافتتاح بالبياتي على القرار والختم على القرار لا الجواب. والشرط في المسابقات الماليزية أن يُختم بمقام الافتتاح، وبعضهم يبدأ بالرست');
   const t10 = DIST.includes('من كتاب علم الصوت والمهارات الصوتية (مركز المعارف ٢٠٢١)، ونفع الحبس غير مثبت بحثياً'), no = !DIST.includes('تتفق المصادر');

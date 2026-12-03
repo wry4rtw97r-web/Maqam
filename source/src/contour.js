@@ -203,11 +203,8 @@ function confOf(tr, pts, tonic) {
   const why = voiced < 0.35 ? 'voiced' : jr > 0.006 ? 'jumps' : oct > 0.25 ? 'octave' : !tonic || tonic.how === 'seg' ? 'tonic' : '';
   return { low: !!why, why, voiced: +voiced.toFixed(3), oct: +oct.toFixed(3), jumps: +jr.toFixed(4) };
 }
-// أقرب مقام: قمم التوزيع المطويّ حول القرار تُطابق درجات كل مقام (σ = ٢٥ سنتاً)؛ أفضل مقام لكل عائلة،
-// ولا يُقترح شيء إلا إن تقدّم الأول على عائلة أخرى بفارق واضح
-const FAMILY = { bayati: 'bayati', husayni: 'bayati', shuri: 'bayati', muhayyar: 'bayati', ushaq: 'bayati', rast: 'rast', suznak: 'rast', nairuz: 'rast', mahur: 'rast', kirdan: 'rast',
-  nikriz: 'nahawand', sikah: 'sikah', huzam: 'sikah', iraq: 'sikah', bastanikar: 'sikah', saba: 'saba', zamzam: 'saba', ajam: 'ajam', jiharkah: 'ajam', shawq: 'ajam', ajam_ush: 'ajam',
-  nahawand: 'nahawand', murassa: 'nahawand', hijaz: 'hijaz', hijazkar: 'hijaz', shahnaz: 'hijaz', zanjaran: 'hijaz', kurd: 'kurd', hkkurd: 'kurd' };
+// أقرب مقام: قمم التوزيع المطويّ حول القرار تُطابق درجات كل مقام (σ = ٢٥ سنتاً)؛ المرشّحون المقامات الأصول فقط (٧٫٨: حُذفت الفروع)،
+// ولا يُقترح شيء إلا إن تقدّم الأول على الذي يليه بفارق واضح
 function maqamFit(pts, tonicC, maqamat, opt = {}) {
   const v = pts.filter(p => p.c != null); if (v.length < 60 || tonicC == null) return null;
   const b = new Float64Array(120), sm = new Float64Array(120);
@@ -220,7 +217,7 @@ function maqamFit(pts, tonicC, maqamat, opt = {}) {
   for (const m of maqamat || MAQAMAT()) {
     const ds = [...new Set([...m.asc, ...(m.desc || [])].map(c => ((c % 1200) + 1200) % 1200))];
     let s = 0; for (const p of peaks) { let d = 1200; for (const c of ds) d = Math.min(d, Math.abs(((p.c - c + 1800) % 1200) - 600)); s += p.w * Math.exp(-((d / 25) ** 2)); }
-    res.push({ m, s: s / W, fam: FAMILY[m.id] || m.id });
+    res.push({ m, s: s / W, fam: m.id });
   }
   res.sort((a, b) => b.s - a.s); const best = res[0], second = res.find(r => r.fam !== best.fam);
   const margin = best.s - (second ? second.s : 0), clear = best.s >= (opt.min ?? 0.8) && margin >= (opt.margin ?? 0.12);
