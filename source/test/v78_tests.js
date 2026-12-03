@@ -26,6 +26,8 @@ const BASE = '892493d';
     // القيد ٣: درجات الأصول ومصادرها وما أُضيف في ٧٫٧ كما هي
     const KEEP = ['name', 'tonicAbs', 'asc', 'desc', 'ext', 'ghammaz', 'j1', 'ajnas', 'sayr', 'char', 'sayrText', 'note', 'qafla', 'cite', 'teach', 'vid', 'sol', 'dist'], bad = [];
     for (const m of A.maqamat) { const o = B.maqamat.find(x => x.id === m.id); for (const k of KEEP) if (JSON.stringify(o[k]) !== JSON.stringify(m[k])) bad.push(m.id + '.' + k); }
+    // ٨٫٠: تغيير مقصود بالقياس (رابعة الصبا ٣٨٠) ويفحصه test/v80_tests.js
+    const V80 = ['saba.asc', 'saba.sayr']; for (let i = bad.length - 1; i >= 0; i--) if (V80.includes(bad[i])) bad.splice(i, 1);
     rec('الأصول الثمانية لم تتغيّر (الدرجات والمصادر والصولفيج والروابط)', !bad.length, bad.join() || 'مطابقة في ' + KEEP.length + ' حقلاً');
     rec('السلسلة والمدود والأجناس والنغمات كما هي', ['series', 'madd', 'ajnas', 'notes', 'about'].every(k => JSON.stringify(A[k]) === JSON.stringify(B[k])), '');
     // القيد ١: كل درس باقٍ، كل خطوة باقية تحتفظ برقمها ونوعها
@@ -46,7 +48,7 @@ const BASE = '892493d';
   const allSteps = A.lessons.flatMap(l => l.steps.map(s => ({ l: l.id, ...s })));
   rec('لا خطوة تذكر فرعاً أو نوع «فروعه»', allSteps.every(s => s.a !== 'branches' && s.qt !== 'branch' && (!s.m || MAIN.includes(s.m)) && !/فرع|فروع|المحيّر/.test((s.t || '') + (s.d || ''))) && A.lessons.every(l => !/فرع|فروع/.test(l.title + ' ' + l.sub)), '');
   const sw = fs.readFileSync(path.join(ROOT, 'dist/sw.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'dist/index.html'), 'utf8');
-  rec('الإصدار ٧٫٨ واسم الذاكرة', /const C='maqam-v7\.[89]'/.test(sw) && /VERSION = '٧٫[٨٩] — ٣ ديسمبر'/.test(html), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
+  rec('الإصدار ٧٫٨ واسم الذاكرة', /const C='maqam-v(7\.[89]|8\.0)'/.test(sw) && /VERSION = '(٧٫[٨٩]|٨٫٠) — ٣ ديسمبر'/.test(html), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
   rec('لا معرّف فرع في الصفحة المبنية', GONE.every(id => !new RegExp(`['"]${id}['"]|\\b${id}:`).test(html)) && !/branch|\.parent\b|FAMILY/.test(html.replace(/parentNode|parentElement/g, '')), GONE.filter(id => new RegExp(`['"]${id}['"]|\\b${id}:`).test(html)).join() || 'لا شيء');
 
   // ---------- ٢) الواجهة بحالة جديدة ----------

@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٩ — ٣ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٨٫٠ — ٣ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -71,7 +71,7 @@ function westName(abs) {
   if (w % 100 === 0) return names[w / 100] + oct;
   const up = names[((w + 50) / 100) % 12]; return up.replace('♭', '') + '½♭' + oct;
 }
-function degName(m, c) { return noteName(m.tonicAbs + c); }
+function degName(m, c) { return noteName(m.tonicAbs + Math.round(c / 50) * 50); } // ٨٫٠: الدرجة قد تكون بقيمة الأداء (٣٨٠)، واسمها من موضعها على شبكة الأرباع
 function hzName(hz) { const abs = Math.round(1200 * Math.log2(hz / 261.6256) / 100) * 100; return westName(abs); }
 const stepWord = c => ({ 50: '¼', 100: '½', 150: '¾', 200: '١', 250: '١¼', 300: '١½', 350: '١¾', 400: '٢' }[Math.round(c / 50) * 50] || AR_DIG((c / 200).toFixed(2)));
 
@@ -82,7 +82,7 @@ const SOLACC = { '-100': ' بيمول', '-50': ' نصف بيمول', '0': '', '5
 const solWrap = d => { d = ((d % 1200) + 1200) % 1200; return d > 600 ? d - 1200 : d; };
 function solLetter(abs) { let best = -1, bc = 1e9; SOLC.forEach((c, k) => { const d = solWrap(abs - c), cost = Math.abs(d) + (d > 0 ? 1 : 0); if (Math.abs(d) <= 100 && cost < bc) { bc = cost; best = k; } }); return best; }
 const solTonic = m => m.sol != null ? m.sol : m.tonicAbs;
-function solOf(m, c, i) { const t0 = solTonic(m), l0 = solLetter(t0); if (l0 < 0 || i < 0) return ''; const k = (l0 + i) % 7, a = SOLACC[String(solWrap(t0 + c - SOLC[k]))]; return a == null ? '' : SOL[k] + a; }
+function solOf(m, c, i) { const t0 = solTonic(m), l0 = solLetter(t0); if (l0 < 0 || i < 0) return ''; const k = (l0 + i) % 7, a = SOLACC[String(Math.round(solWrap(t0 + c - SOLC[k]) / 50) * 50)]; return a == null ? '' : SOL[k] + a; }
 function solRow(m) { const a = [...m.asc, ...(m.ext || [])].map((c, i) => solOf(m, c, i)); return a.length && a.every(Boolean) ? a : null; }
 const tonesWord = c => { const q = Math.round(c / 50), w = Math.floor(q / 4), f = ['', '¼', '½', '¾'][q % 4]; return ((w ? AR_DIG(w) : '') + f) || '٠'; };
 const ytLink = (v, cls) => `<a class="${cls || 'chip'} yt" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener" data-yt="${v.id}">${esc(v.t)}${v.k ? ` <span class="tag">${esc(v.k)}</span>` : ''} ↗</a>`;
@@ -1822,7 +1822,18 @@ function vidBox(m) {
   return `<div class="note" data-vid style="margin-top:14px"><b>شرح مرئي لهذا المقام</b> <span class="small mute">(${esc(D.series.by)}، يوتيوب)</span><div class="row" style="margin-top:6px">${v.lesson.map(x => ytLink(x, 'btn')).join('')}</div>
    ${v.ex.length ? `<p style="margin:10px 0 4px"><b>أمثلة مسموعة عنونها الشيخ بهذا المقام</b></p><div class="row">${v.ex.map(x => ytLink(x)).join('')}</div>` : ''}${citeTag(D.series.cite)}</div>`;
 }
-function degChips(m) { return [...m.asc, ...(m.ext || [])].map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join(''); }
+/* ٨٫٠: ما ظهر من قياس تلاوات موسومة بالمقام، بجانب كل درجة: ط = غُيّرت أو ثبتت بالقياس والمرجع المكتوب، ظ = بقيت وفيها خلاف */
+function measBox(m) {
+  const L = m.meas || []; if (!L.length) return '';
+  const all = [...m.asc, ...(m.desc || [])], nz = L.filter(x => x.cite.grade === 'ظ').length;
+  return `<details class="note small" data-meas style="margin-top:12px"><summary><b>من قياس تلاوات القرّاء</b>&nbsp;(${AR_DIG(L.length)} ${L.length > 2 ? 'ملاحظات' : 'ملاحظة'}${nz ? '، منها ' + AR_DIG(nz) + ' ظن' : ''})</summary>
+   <p class="mute" style="margin:6px 0">بالسنت من القرار. وما لم يُذكر هنا وافق القياسُ فيه الأداةَ أو كان الفرق أقل من ١٥ سنتاً.</p>
+   <ul style="margin:0;padding-inline-start:18px">${L.map(x => { const i = m.asc.indexOf(x.c), k = i < 0 ? all.indexOf(x.c) : i;
+    return `<li data-meas-c="${x.c}" style="margin-bottom:6px"><button class="chip" data-ping="${x.c}">${dname0(m, x.c)}</button> <b>${i < 0 ? 'في النزول' : 'الدرجة ' + AR_DIG(k + 1)}</b>${x.cite.grade === 'ظ' ? ' <span class="tag">ظن</span>' : ''}: ${esc(x.text)}${x.also || x.cite.grade !== 'ظ' ? ` <span class="src">${x.also ? 'ومعه ' + esc(x.also) + '، ' : ''}${esc(GRADE[x.cite.grade] || x.cite.grade)}</span>` : ''}</li>`; }).join('')}</ul>
+   <p class="src">المصدر: ${esc(D.measSrc || '')}. والتفصيل في ملاحظات المستودع (notes/استقراء شامل/maqam_measure.md).</p></details>`;
+}
+const zannOf = (m, c) => (m.meas || []).some(x => x.c === c && x.cite.grade === 'ظ');
+function degChips(m) { return [...m.asc, ...(m.ext || [])].map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}${zannOf(m, c) ? ' · ظن' : ''}</small></button>`).join(''); }
 const dname0 = (m, c) => esc(degName(m, c) || westName(m.tonicAbs + c));
 function openMaqam(id) {
   const m = MQ[id]; if (!m) return;
@@ -1831,7 +1842,7 @@ function openMaqam(id) {
   openSheet(`<div class="grab"></div><div class="between"><div><h2>${esc(m.name)}</h2><div class="row small mute" style="margin-top:4px"><span>القرار النظري: ${esc(degName(m, 0))}</span></div></div><button class="x" data-close aria-label="إغلاق">×</button></div>
    ${ladderSVG(m)}
    <p class="small mute" style="margin:-4px 0 8px">الأرقام فوق الخط مسافات بالتون (¾ = ثلاثة أرباع تون). الدائرة الممتلئة القرار، والكبيرة الفارغة الغمّاز${extra.length ? '، والمنقّطة الحمراء درجة تظهر في النزول' : ''}.${sumLine(m)}</p>
-   <div class="degs" data-m="${m.id}">${degs}</div>${solLine(m)}
+   <div class="degs" data-m="${m.id}">${degs}</div>${solLine(m)}${measBox(m)}
    ${extra.length ? `<p class="small" style="margin-top:6px">في النزول: ${extra.map(c => `<button class="chip" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}</button>`).join(' ')}</p>` : ''}
    <div class="grid2" style="margin-top:12px"><button class="btn pri" data-playx="${m.id}:scale">▶ السلّم صعوداً ونزولاً</button><button class="btn" data-playx="${m.id}:sayr">▶ جملة السير</button><button class="btn" data-playx="${m.id}:jins1">▶ الجنس الأول</button><button class="btn voice" data-train="${m.id}">تدرّب عليه</button></div>
    ${m.char || m.teach ? `<h3 style="margin-top:14px">طابعه</h3>` : ''}${m.char ? `<p>${esc(m.char)}${citeTag(m.cite && m.cite.char)}</p>` : ''}${m.teach ? `<p data-teach><b>عند المبتهل أحمد شفيق:</b> ${esc(m.teach)}${citeTag(m.cite && m.cite.teach)}</p>` : ''}

@@ -23,7 +23,7 @@ const gid = (s, a) => +Object.keys(BY).find(k => BY[k].s === s && BY[k].a === a)
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://localhost:8123/#train'); await p.waitForTimeout(800);
   await p.evaluate(() => { document.querySelectorAll('.sheet.on,#sheet').forEach(x => x.classList.remove('on')); });
-  rec('الإصدار', await p.evaluate(() => document.body.innerHTML.includes('٧٫٢')) && fs.readFileSync(path.join(__dirname, '..', 'dist', 'sw.js'), 'utf8').includes("'maqam-v7.2'"), '٧٫٢ و maqam-v7.2');
+  rec('الإصدار', /'maqam-v(7\.[2-9]|[89]\.\d)'/.test(fs.readFileSync(path.join(__dirname, '..', 'dist', 'sw.js'), 'utf8')), '٧٫٢ فما بعده'); // ٨٫٠: كان يشترط ٧٫٢ بعينه فيفشل منذ ٧٫٣
   const ui = await p.evaluate(() => { const $ = q => document.querySelector(q), A = __T.api; A.setSrc('ex'); const o = { exKey: $('#tjKey').hidden, exOpt: $('#oTjL').hidden }; A.setSrc('qari'); o.qKey = !$('#tjKey').hidden; o.qOpt = !$('#oTjL').hidden; o.closed = !$('#tjKey').open; o.def = __S.tj === true && $('#oTj').checked; return o; });
   rec('المفتاح والخيار في «قلّد القارئ» فقط، والمفتاح مطويّ، والتلوين مفعّل افتراضياً', ui.exKey && ui.exOpt && ui.qKey && ui.qOpt && ui.closed && ui.def, JSON.stringify(ui));
   // الفاتحة ١: يُحمَّل النص وتُنزَّل البيانات وتُلوَّن
