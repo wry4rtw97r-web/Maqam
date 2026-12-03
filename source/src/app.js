@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٧٫٦ — ٣ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٧٫٧ — ٣ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -68,6 +68,18 @@ function westName(abs) {
 function degName(m, c) { return noteName(m.tonicAbs + c); }
 function hzName(hz) { const abs = Math.round(1200 * Math.log2(hz / 261.6256) / 100) * 100; return westName(abs); }
 const stepWord = c => ({ 50: '¼', 100: '½', 150: '¾', 200: '١', 250: '١¼', 300: '١½', 350: '١¾', 400: '٢' }[Math.round(c / 50) * 50] || AR_DIG((c / 200).toFixed(2)));
+
+/* ٧٫٧: الدرجات بالصولفيج (دو ري مي…) مع علامات التحويل كما يسمّيها معلّمو المقامات. الحرف يتبع موضع الدرجة في السلّم، فلا يتكرر حرف ولا يُتخطّى.
+   m.sol: درجة يُعلَّم عليها المقام إن خالفت قراره النظري (العجم يُعلَّم على دو). */
+const SOL = ['دو', 'ري', 'مي', 'فا', 'صول', 'لا', 'سي'], SOLC = [0, 200, 400, 500, 700, 900, 1100];
+const SOLACC = { '-100': ' بيمول', '-50': ' نصف بيمول', '0': '', '50': ' نصف دييز', '100': ' دييز' };
+const solWrap = d => { d = ((d % 1200) + 1200) % 1200; return d > 600 ? d - 1200 : d; };
+function solLetter(abs) { let best = -1, bc = 1e9; SOLC.forEach((c, k) => { const d = solWrap(abs - c), cost = Math.abs(d) + (d > 0 ? 1 : 0); if (Math.abs(d) <= 100 && cost < bc) { bc = cost; best = k; } }); return best; }
+const solTonic = m => m.sol != null ? m.sol : m.tonicAbs;
+function solOf(m, c, i) { const t0 = solTonic(m), l0 = solLetter(t0); if (l0 < 0 || i < 0) return ''; const k = (l0 + i) % 7, a = SOLACC[String(solWrap(t0 + c - SOLC[k]))]; return a == null ? '' : SOL[k] + a; }
+function solRow(m) { const a = [...m.asc, ...(m.ext || [])].map((c, i) => solOf(m, c, i)); return a.length && a.every(Boolean) ? a : null; }
+const tonesWord = c => { const q = Math.round(c / 50), w = Math.floor(q / 4), f = ['', '¼', '½', '¾'][q % 4]; return ((w ? AR_DIG(w) : '') + f) || '٠'; };
+const ytLink = (v, cls) => `<a class="${cls || 'chip'} yt" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener" data-yt="${v.id}">${esc(v.t)}${v.k ? ` <span class="tag">${esc(v.k)}</span>` : ''} ↗</a>`;
 
 /* ================= محرّك الصوت ================= */
 const AE = {
@@ -1784,6 +1796,22 @@ function renderLib() {
     return `<div class="fam"><h3>${esc(f.name)}</h3><span class="tag">${AR_DIG(ms.length)} ${ms.length > 2 ? 'مقامات' : 'مقام'}</span></div><div class="list">${ms.map(m => `<button class="item" data-open="${m.id}"><span class="ic">${esc(m.name.replace(/^ال/, '').slice(0, 1))}</span><span class="tx"><b>${esc(m.name)}</b><span>${m.main ? 'المقام الأصل' : 'فرع'}، ${esc((m.ajnas || []).map(j => j.name).join(' + '))}</span></span>${m.rare ? '<span class="tag">قليل في التلاوة</span>' : ''}</button>`).join('')}</div>`;
   }).join('');
 }
+/* ٧٫٧: سطر الصولفيج تحت الدرجات، ومجموع الأبعاد، وروابط الشرح المرئي والأمثلة المسموعة (سلسلة أحمد شفيق) */
+function solLine(m) {
+  const r = solRow(m); if (!r) return ''; const moved = m.sol != null && m.sol !== m.tonicAbs;
+  const ex = (m.desc || []).filter(c => !m.asc.includes(c)).map(c => solOf(m, c, m.desc.indexOf(c))).filter(Boolean);
+  return `<p class="small" data-sol style="margin-top:8px"><b>بالصولفيج${moved ? ` (مصوَّراً على ${SOL[solLetter(m.sol)]} كما يُعلَّم)` : ''}:</b> ${r.map(esc).join(' ← ')}${ex.length ? '، وفي النزول: ' + ex.map(esc).join('، ') : ''}.</p>
+   <details class="small" data-acc><summary>ما معنى بيمول ودييز ونصف بيمول؟</summary><p>${esc(D.series.acc.text)}${citeTag(D.series.acc.cite)}</p><p>${ytLink({ id: D.series.acc.id, t: 'شرح علامات التحويل بالتفصيل (أحمد شفيق)' })}</p></details>`;
+}
+function sumLine(m) {
+  const tot = m.asc[m.asc.length - 1] - m.asc[0];
+  return `<span data-sum="${tot}">${tot === 1200 ? ` مجموع الأبعاد من القرار إلى الجواب ${tonesWord(tot)}، على قاعدة «مجموع أبعاد سلّم المقام يساوي ٦».` : ` مجموع أبعاد هذا السلّم ${tonesWord(tot)} لا ٦: آخر درجاته لا تطابق جواب قراره، فهو خارج عن قاعدة «مجموع الأبعاد يساوي ٦».`}${citeTag(D.series.rules.sum)}</span>`;
+}
+function vidBox(m) {
+  const v = m.vid; if (!v) return '';
+  return `<div class="note" data-vid style="margin-top:14px"><b>شرح مرئي لهذا المقام</b> <span class="small mute">(${esc(D.series.by)}، يوتيوب)</span><div class="row" style="margin-top:6px">${v.lesson.map(x => ytLink(x, 'btn')).join('')}</div>
+   ${v.ex.length ? `<p style="margin:10px 0 4px"><b>أمثلة مسموعة عنونها الشيخ بهذا المقام</b></p><div class="row">${v.ex.map(x => ytLink(x)).join('')}</div>` : ''}${citeTag(D.series.cite)}</div>`;
+}
 function degChips(m) { return [...m.asc, ...(m.ext || [])].map((c, i) => `<button class="deg ${i === 0 || c === 1200 ? 't' : ''} ${i === (m.ghammaz ?? 3) ? 'g' : ''}" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}<small>${i === 0 ? 'القرار' : c === 1200 ? 'الجواب' : i === (m.ghammaz ?? 3) ? 'الغمّاز' : 'الدرجة ' + AR_DIG(i + 1)}</small></button>`).join(''); }
 const dname0 = (m, c) => esc(degName(m, c) || westName(m.tonicAbs + c));
 function openMaqam(id) {
@@ -1793,17 +1821,18 @@ function openMaqam(id) {
   const extra = (m.desc || []).filter(c => !m.asc.includes(c));
   openSheet(`<div class="grab"></div><div class="between"><div><h2>${esc(m.name)}</h2><div class="row small mute" style="margin-top:4px"><span class="tag">${m.main ? 'مقام أصل' : 'فرع من ' + esc(par ? par.name : '')}</span><span>القرار النظري: ${esc(degName(m, 0))}</span></div></div><button class="x" data-close aria-label="إغلاق">×</button></div>
    ${ladderSVG(m)}
-   <p class="small mute" style="margin:-4px 0 8px">الأرقام فوق الخط مسافات بالتون (¾ = ثلاثة أرباع تون). الدائرة الممتلئة القرار، والكبيرة الفارغة الغمّاز${extra.length ? '، والمنقّطة الحمراء درجة تظهر في النزول' : ''}.</p>
-   <div class="degs" data-m="${m.id}">${degs}</div>
+   <p class="small mute" style="margin:-4px 0 8px">الأرقام فوق الخط مسافات بالتون (¾ = ثلاثة أرباع تون). الدائرة الممتلئة القرار، والكبيرة الفارغة الغمّاز${extra.length ? '، والمنقّطة الحمراء درجة تظهر في النزول' : ''}.${sumLine(m)}</p>
+   <div class="degs" data-m="${m.id}">${degs}</div>${solLine(m)}
    ${extra.length ? `<p class="small" style="margin-top:6px">في النزول: ${extra.map(c => `<button class="chip" data-ping="${c}">${esc(degName(m, c) || westName(m.tonicAbs + c))}</button>`).join(' ')}</p>` : ''}
    <div class="grid2" style="margin-top:12px"><button class="btn pri" data-playx="${m.id}:scale">▶ السلّم صعوداً ونزولاً</button><button class="btn" data-playx="${m.id}:sayr">▶ جملة السير</button><button class="btn" data-playx="${m.id}:jins1">▶ الجنس الأول</button><button class="btn voice" data-train="${m.id}">تدرّب عليه</button></div>
    ${m.diff ? `<div class="note" style="margin-top:12px"><b>الفرق عن ${esc(par ? par.name : 'الأصل')}:</b> ${esc(m.diff)}</div>` : ''}
-   ${m.char ? `<h3 style="margin-top:14px">طابعه</h3><p>${esc(m.char)}${citeTag(m.cite && m.cite.char)}</p>` : ''}
+   ${m.char || m.teach ? `<h3 style="margin-top:14px">طابعه</h3>` : ''}${m.char ? `<p>${esc(m.char)}${citeTag(m.cite && m.cite.char)}</p>` : ''}${m.teach ? `<p data-teach><b>عند المبتهل أحمد شفيق:</b> ${esc(m.teach)}${citeTag(m.cite && m.cite.teach)}</p>` : ''}
    ${m.sayrText ? `<h3 style="margin-top:10px">سيره</h3><p>${esc(m.sayrText)}${citeTag(m.cite && m.cite.sayrText)}</p>` : ''}
-   ${(m.ajnas || []).length ? `<h3 style="margin-top:10px">أجناسه</h3><p>${m.ajnas.map(j => `<b>${esc(j.name)}</b> على ${esc(degName(m, m.asc[j.from]))}`).join('، ثم ')}.</p>` : ''}
+   ${(m.ajnas || []).length ? `<h3 style="margin-top:10px">أجناسه</h3><p>${m.ajnas.map(j => `<b>${esc(j.name)}</b> على ${esc(degName(m, m.asc[j.from]))}`).join('، ثم ')}.</p>${m.ajnas.length === 2 ? `<p class="small mute" data-two>وهذا على قاعدة «كل مقام يتكوّن من جنسين».${citeTag(D.series.rules.two)}</p>` : ''}` : ''}
    ${m.note ? `<p class="small mute">${esc(m.note)}${citeTag(m.cite && m.cite.note)}</p>` : ''}
    <h3 style="margin-top:10px">القفلة</h3>${m.qafla ? `<p data-qafla-card>${m.qafla.seq.map(ph => ph.map(c => dname0(m, c)).join(' ← ')).join(' ثم ')} <span class="tag">${esc(m.qafla.label)}</span>${citeTag(m.qafla.cite)}</p><button class="btn" data-trainx="${m.id}:qafla">تدرّب على القفلة</button>` : '<p class="small" data-noqafla>لا قفلة منصوصة؛ خذها من القارئ.</p>'}
    ${kids.length ? `<h3 style="margin-top:10px">فروعه</h3><div class="row">${kids.map(k => `<button class="chip" data-open="${k.id}">${esc(k.name)}</button>`).join('')}</div>` : ''}
+   ${vidBox(m)}
    <p style="margin-top:14px"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent('مقام ' + m.name.replace(/^ال/, '') + ' تلاوة')}" target="_blank" rel="noopener">ابحث عن تلاوات بهذا المقام في يوتيوب ↗</a><br><span class="small mute">نتائج البحث غير مراجَعة؛ تأكّد من اسم المقام عند معلّم.</span></p>`);
 }
 const PV = { timers: [], btn: null };
@@ -1857,14 +1886,32 @@ function renderQuiz(chosen) {
 }
 
 /* ================= الدروس ================= */
-function lessonList() { return D.lessons; }
+/* ٧٫٧: ترتيب دروس المقامات اختياري: «tilawa» (الأصل: البياتي أولاً) أو «sanaa» (ترتيب سلسلة أحمد شفيق «صنع بسحرك»).
+   تبقى الدروس غير المقامية في مواضعها، وتُملأ مواضع دروس المقامات بالترتيب المختار، ودرس الغاشية يتبع النهاوند. مفاتيح الإنجاز بمعرّف الدرس فلا تتأثر. */
+let _LL = null, _LLk = '';
+function lessonList() {
+  const k = S.pathOrder === 'sanaa' && D.series ? 'sanaa' : 'tilawa'; if (_LL && _LLk === k) return _LL;
+  if (k === 'tilawa') _LL = D.lessons;
+  else { const isM = l => /^m-/.test(l.id) || l.id === 'ghashiya-nahawand', by = id => D.lessons.filter(l => l.id === id);
+    const ms = D.series.order.flatMap(id => id === 'nahawand' ? [...by('m-' + id), ...by('ghashiya-nahawand')] : by('m-' + id)); let j = 0;
+    _LL = ms.length === D.lessons.filter(isM).length ? D.lessons.map(l => isM(l) ? ms[j++] : l) : D.lessons; }
+  _LLk = k; return _LL;
+}
+function seriesBox() {
+  const sb = $('#seriesBox'); if (!sb || !D.series) return; const so = S.pathOrder === 'sanaa', was = !!sb.querySelector('details[open]');
+  sb.innerHTML = `<details class="card" data-series${was ? ' open' : ''}><summary>شرح مرئي: ${esc(D.series.name)}</summary>
+   <p class="small">${esc(D.series.intro)}${citeTag(D.series.cite)}</p><div class="list">${D.series.eps.map((v, i) => `<a class="item yt" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener" data-yt="${v.id}"><span class="ic">${AR_DIG(i + 1)}</span><span class="tx"><b>${esc(v.t)}</b><span>يوتيوب ↗</span></span></a>`).join('')}</div>
+   <p style="margin-top:8px"><a href="https://www.youtube.com/playlist?list=${D.series.list}" target="_blank" rel="noopener">القائمة كاملة في يوتيوب (${AR_DIG(D.series.count)} مقطعاً) ↗</a></p></details>
+   <div class="card" data-porder-box><b>ترتيب دروس المقامات</b><div class="row" style="margin-top:6px"><button class="chip ${so ? '' : 'on'}" data-porder="tilawa">البياتي أولاً</button><button class="chip ${so ? 'on' : ''}" data-porder="sanaa">«صنع بسحرك»</button></div>
+   <p class="small mute" style="margin-top:6px">${so ? esc(D.series.orderText) + citeTag(D.series.orderCite) : 'الترتيب الذي ذكره بعض معلّمي التلاوة: البياتي ثم الرست ثم السيكاه ثم الصبا ثم العجم ثم النهاوند ثم الحجاز ثم الكرد. والترتيب غير ملزم، وتقدّمك محفوظ إن بدّلته.'}</p></div>`;
+}
 function stepDone(l, i) { return !!S.done[l.id + ':' + i]; }
 function lessonDone(l) { return l.steps.every((s, i) => s.optional || stepDone(l, i)); }
-function lessonOpen(idx) { const L = lessonList(); return idx === 0 || lessonDone(L[idx - 1]) || L[idx].free; }
+function lessonOpen(idx) { const L = lessonList(); return idx === 0 || lessonDone(L[idx - 1]) || L[idx].free || (L[idx].steps.some(s => !s.optional) && lessonDone(L[idx])); } // ٧٫٧: الدرس المنجز يبقى مفتوحاً ولو تبدّل الترتيب
 function renderLessons() {
   const L = lessonList(); let done = 0, total = 0;
   L.forEach(l => l.steps.forEach((s, i) => { if (!s.optional) { total++; if (stepDone(l, i)) done++; } }));
-  renderCal(); dsBtn(); const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? `، تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
+  renderCal(); dsBtn(); seriesBox(); const st = streak(); $('#pathSum').textContent = `أنجزت ${AR_DIG(done)} من ${AR_DIG(total)} خطوة` + (st ? `، تدرّبت ${AR_DIG(st)} ${st === 1 ? 'يوماً' : st === 2 ? 'يومين متتاليين' : 'أيام متتالية'}` : '');
   $('#startGuide').hidden = done >= 4; $('#pathBar').style.width = (total ? done / total * 100 : 0) + '%';
   $('#lessonList').innerHTML = L.map((l, i) => { const open = lessonOpen(i), fin = lessonDone(l); return `<button class="item ${fin ? 'done' : ''} ${open ? '' : 'lock'}" data-lesson="${i}"><span class="ic">${fin ? '✓' : AR_DIG(i + 1)}</span><span class="tx"><b>${esc(l.title)}</b><span>${esc(l.sub || '')}</span></span>${open ? '' : '<span class="tag">مقفل</span>'}</button>`; }).join('');
 }
@@ -1872,7 +1919,7 @@ let pending = null;
 function openLesson(i) {
   const l = lessonList()[i]; if (!lessonOpen(i)) { toast('أكمل الدرس السابق أولاً، أو افتحه من «المقامات» للاستماع.'); return; }
   openSheet(`<div class="grab"></div><div class="between"><h2>${esc(l.title)}</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
-   ${l.intro ? `<p>${esc(l.intro)}${citeTag(l.cite && l.cite.intro)}</p>` : ''}${l.madd ? maddNote() : ''}
+   ${l.intro ? `<p>${esc(l.intro)}${citeTag(l.cite && l.cite.intro)}</p>` : ''}${l.madd ? maddNote() : ''}${l.focus && MQ[l.focus] && MQ[l.focus].vid ? `<div class="note" data-lvid style="margin:8px 0"><b>قبل التمرين:</b> اسمع شرح الشيخ أحمد شفيق لهذا المقام، ثم عُد وطبّق الخطوات هنا.<div class="row" style="margin-top:6px">${MQ[l.focus].vid.lesson.map(x => ytLink(x, 'btn')).join('')}</div>${citeTag(D.series.cite)}</div>` : ''}
    <div class="steps" style="margin-top:10px">${l.steps.map((s, k) => `<div class="step ${stepDone(l, k) ? 'done' : ''}"><span class="n">${stepDone(l, k) ? '✓' : AR_DIG(k + 1)}</span><div><b>${esc(s.t)}</b>${s.optional ? ' <span class="tag">اختياري</span>' : ''}<p class="small">${esc(s.d || '')}${citeTag(s.cite)}</p>${s.madd && !l.madd ? maddNote() : ''}
    <div class="row">${stepAction(l, i, s, k)}<button class="chip" data-mark="${i}:${k}">${stepDone(l, k) ? 'إلغاء الإنجاز' : 'تمّ ✓'}</button></div>
    ${s.a === 'range' ? '<div id="rangeOut" style="margin-top:8px"></div>' : ''}</div></div>`).join('')}</div>
@@ -2358,6 +2405,7 @@ document.addEventListener('click', async e => {
   if (d.ping) { AE.init(); AE.ping(+d.ping); if (d.ping2) setTimeout(() => AE.ping(+d.ping2), 1000); return; }
   if (d.playx) { const [id, k] = d.playx.split(':'); return playPreview(id, k, b); }
   if (d.train) { closeSheet(); go('train'); return setTrain(d.train, 'scale'); }
+  if (d.porder) { S.pathOrder = d.porder === 'sanaa' ? 'sanaa' : 'tilawa'; pending = null; Store.save(); return renderLessons(); }
   if (d.lesson) return openLesson(+d.lesson);
   if ('breathe' in d) return breatheGuide();
   if (d.lqari) { const [i, k] = d.lqari.split(':').map(Number); const st = lessonList()[i].steps[k]; pending = { i, k }; closeSheet(); go('train'); $('#qReciter').value = st.r || 'husarym'; $('#qSurah').value = st.su || 1; fillAyat(); $('#qAyah').value = st.ay || 1; T.qari = null; setSrc('qari'); return; }
@@ -2450,7 +2498,7 @@ badges(); Store.remote(); KV.set('rv', null).catch(() => { }); try { localStorag
 if (S.inst === 'singer') RV.auto(); // ٧٫٦: تجهيز الصوت البشري عند الفتح
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, HV, wavPCM, wavSegs, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, HV, wavPCM, wavSegs, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback, solRow, solOf, lessonList, lessonOpen, lessonDone }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });

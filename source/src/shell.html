@@ -143,6 +143,7 @@ input[type=range]{width:100%;accent-color:var(--lap);height:32px}
 .dev .track i{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;background:var(--ver);transform:translateX(50%)}
 .dev .v{text-align:left;direction:ltr;white-space:nowrap}
 a{color:var(--lap)}
+a.yt{text-decoration:none}a.item.yt,a.btn.yt,a.chip.yt{color:var(--ink)}a.chip.yt{white-space:normal;text-align:start;line-height:1.5}
 .grow{flex:1}
 .tuner{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:10px 12px;margin:0 0 10px}
 .tun-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:13px;color:var(--mute)}
@@ -215,6 +216,7 @@ details.opts>.note{margin:4px 0 8px}
     <div class="teach"><button class="btn" data-teacher>اسأل المعلّم 🎙</button><p class="small mute" data-teachnote>يشرح بالصوت ولا يحكم على نغمتك؛ اللوحة هي التي تقيس. يستهلك رصيد ElevenLabs.</p></div>
     <div class="card"><div class="between"><div><h2>مسار المبتدئ</h2><p class="mute small" id="pathSum"></p></div></div><div class="bar" style="margin-top:8px"><i id="pathBar"></i></div><details id="calBox" style="margin-top:8px"></details></div>
     <div class="note" id="startGuide" style="margin-bottom:12px"><b>ابدأ من هنا:</b> ١) الدرس الأول يفحص جوالك ويضبط الأداة على طبقة صوتك. ٢) في كل مقام: «اسمع» أولاً، ثم «ابدأ» واتبع «خط اللحن» بصوتك. ٣) استعمل سماعة أذن، وارفع صوت الجوال.</div>
+    <div id="seriesBox"></div>
     <div class="list" id="lessonList"></div>
   </section>
   <!-- المقامات -->
