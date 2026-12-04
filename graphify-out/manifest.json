@@ -1,0 +1,2114 @@
+{
+  ".github/scripts/fetch_audio.sh": {
+    "mtime": 1796420883.890013,
+    "seen": 1796420893.399432,
+    "ast_hash": "75b7a2231b2591b167051d0ad089a7d9",
+    "semantic_hash": ""
+  },
+  ".github/workflows/fetch-audio.yml": {
+    "mtime": 1796420883.890013,
+    "seen": 1796420893.3994393,
+    "ast_hash": "fba3b30cf1e7cb606303902186b989c7",
+    "semantic_hash": ""
+  },
+  "audio/basit/segments_001.json": {
+    "mtime": 1796420883.9299529,
+    "seen": 1796420893.399442,
+    "ast_hash": "0450ae433dea11e740f11c26f45d9892",
+    "semantic_hash": ""
+  },
+  "audio/basit/segments_019.json": {
+    "mtime": 1796420883.9299529,
+    "seen": 1796420893.3994431,
+    "ast_hash": "e1b7b02e45fdd1f9382a178bfd80bfe9",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_001.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3994446,
+    "ast_hash": "da0c2ae8e10b4ca6d5b19c263e7454ab",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_019.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3994453,
+    "ast_hash": "2d6f8ebf40a22f1c9ea3c3e4212645f7",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_056.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3994465,
+    "ast_hash": "46bb6b5e5dde35554a20637684380fd2",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_088.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.399448,
+    "ast_hash": "bb677f1b08f80c028ac5f566aa9ba0a7",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_103.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.399449,
+    "ast_hash": "73ac8c04840d6ae68726c020bf4d8b8e",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_108.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.39945,
+    "ast_hash": "2ee463602b150e9521b6f5939fee38ef",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_112.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.399451,
+    "ast_hash": "7a3cab974ccc71fd9f39b2c7e827640c",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_113.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3994522,
+    "ast_hash": "c1a17dfad6a980c9f295d0668cf89c89",
+    "semantic_hash": ""
+  },
+  "audio/husarym/segments_114.json": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3994532,
+    "ast_hash": "3428ddb456fbde5c5743d615ee6784ff",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_001.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3994539,
+    "ast_hash": "c781e9529a82d7e6c764adef4ff22865",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_019.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.399455,
+    "ast_hash": "189ad3b5025d0723ba19cd968cd16305",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_056.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3994558,
+    "ast_hash": "1c93d1bfc62345a13a6b7b4d5b911c95",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_088.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3994567,
+    "ast_hash": "00897b695465dfe450dce04b42bd14e9",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_103.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.399458,
+    "ast_hash": "9be6742e1e4fb4726245b85f9f562bf6",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_108.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.399459,
+    "ast_hash": "6227f301b8c1e3a1c75839eae27db62e",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_112.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3994596,
+    "ast_hash": "85bc06c5d044a5270c58767ffa10895c",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_113.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3994608,
+    "ast_hash": "042dfdca0dd9ac785c639646a1dd3c32",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/segments_114.json": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3994617,
+    "ast_hash": "5652474f616caca30e92d6ba67817359",
+    "semantic_hash": ""
+  },
+  "ess-worker.js": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.399463,
+    "ast_hash": "956ef37678ec86f8a30e9b21750d8396",
+    "semantic_hash": ""
+  },
+  "source/build.sh": {
+    "mtime": 1796420884.016545,
+    "seen": 1796420893.3994637,
+    "ast_hash": "2964ddf4023c533396de2bdbb9ee0142",
+    "semantic_hash": ""
+  },
+  "source/src/app.js": {
+    "mtime": 1796420884.0176902,
+    "seen": 1796420893.3994646,
+    "ast_hash": "de8aae30260850689ba808cd7434dbcc",
+    "semantic_hash": ""
+  },
+  "source/src/contour.js": {
+    "mtime": 1796420884.0185652,
+    "seen": 1796420893.3994656,
+    "ast_hash": "a4840a5f078594e7e6c11e5768ca69cf",
+    "semantic_hash": ""
+  },
+  "source/src/data.js": {
+    "mtime": 1796420884.0185652,
+    "seen": 1796420893.399466,
+    "ast_hash": "3529be525b5fb4583cf1644dad28eec4",
+    "semantic_hash": ""
+  },
+  "source/src/data_build.js": {
+    "mtime": 1796420884.0185652,
+    "seen": 1796420893.3994668,
+    "ast_hash": "3116e19a073c0d84b1d9ccb7e5292496",
+    "semantic_hash": ""
+  },
+  "source/src/data_main.js": {
+    "mtime": 1796420884.0185652,
+    "seen": 1796420893.3994675,
+    "ast_hash": "9955f293a47c3f15cb5a2aa3b5581293",
+    "semantic_hash": ""
+  },
+  "source/src/ess.js": {
+    "mtime": 1796420884.0185652,
+    "seen": 1796420893.3994682,
+    "ast_hash": "83b0f0cbb71b97a731fca79dea1439af",
+    "semantic_hash": ""
+  },
+  "source/src/ess_worker.js": {
+    "mtime": 1796420884.0185652,
+    "seen": 1796420893.3994691,
+    "ast_hash": "0e43a98c9fd7a23add7537f34d8ff5e7",
+    "semantic_hash": ""
+  },
+  "source/src/github/scripts/fetch_audio.sh": {
+    "mtime": 1796420884.0190768,
+    "seen": 1796420893.3994699,
+    "ast_hash": "75b7a2231b2591b167051d0ad089a7d9",
+    "semantic_hash": ""
+  },
+  "source/src/pitch.js": {
+    "mtime": 1796420884.0190768,
+    "seen": 1796420893.3994706,
+    "ast_hash": "4a3830d55638a10e894619517a38f4e1",
+    "semantic_hash": ""
+  },
+  "source/test/crawl.js": {
+    "mtime": 1796420884.0190768,
+    "seen": 1796420893.3994715,
+    "ast_hash": "c5cee56fe8b913ba6080dd10f3f86b9f",
+    "semantic_hash": ""
+  },
+  "source/test/diag.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994722,
+    "ast_hash": "20db5d51b4a3de83cc64db67b9d3e6c4",
+    "semantic_hash": ""
+  },
+  "source/test/e2e.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.399473,
+    "ast_hash": "9e1611b185337bbd77c42c333f5e755e",
+    "semantic_hash": ""
+  },
+  "source/test/e2e2.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994737,
+    "ast_hash": "aacddb68170f2fa46c4eef61efcafdf4",
+    "semantic_hash": ""
+  },
+  "source/test/e2e3.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994744,
+    "ast_hash": "3d398e0ede21d5d38474b7e258055b9a",
+    "semantic_hash": ""
+  },
+  "source/test/e2e4.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.399475,
+    "ast_hash": "e8069e5de32790b5985ecce7822b77c1",
+    "semantic_hash": ""
+  },
+  "source/test/gen.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.399476,
+    "ast_hash": "d4701a6adc0e84ff04578c64aabf9465",
+    "semantic_hash": ""
+  },
+  "source/test/pitch_test.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994775,
+    "ast_hash": "0eae0711b936b409dc3f0171ea203a66",
+    "semantic_hash": ""
+  },
+  "source/test/plan_gen.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994784,
+    "ast_hash": "20e4f3da5b0adcd5f06bac2ec112db84",
+    "semantic_hash": ""
+  },
+  "source/test/plan_tests.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994794,
+    "ast_hash": "c209ed1af318c96b2776151d8dcce328",
+    "semantic_hash": ""
+  },
+  "source/test/preview_voice.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994813,
+    "ast_hash": "5d7d125f84fee392a62565eed6f8a4f9",
+    "semantic_hash": ""
+  },
+  "source/test/review/deadbtn.js": {
+    "mtime": 1796420884.0202887,
+    "seen": 1796420893.3994823,
+    "ast_hash": "4543f0b4f4750f93cd8bc8d63ea85916",
+    "semantic_hash": ""
+  },
+  "source/test/review/indep.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.399483,
+    "ast_hash": "26fca5d5ad8ba11ca2cd6eb951edbe9a",
+    "semantic_hash": ""
+  },
+  "source/test/review/ux.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994837,
+    "ast_hash": "28f9259973819aebb1b25252e4ee1eec",
+    "semantic_hash": ""
+  },
+  "source/test/review/vad_noise.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994844,
+    "ast_hash": "d4b0b76112ef81645d35bff18358e535",
+    "semantic_hash": ""
+  },
+  "source/test/timbre.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994853,
+    "ast_hash": "4b81be2fbcadbf521f4ddd2dceeae8c1",
+    "semantic_hash": ""
+  },
+  "source/test/v63_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994863,
+    "ast_hash": "93d7a471d95a9198c04b04d3189e0e13",
+    "semantic_hash": ""
+  },
+  "source/test/v64_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.399487,
+    "ast_hash": "0b6aeb5614b27187b482d2983d2cbb30",
+    "semantic_hash": ""
+  },
+  "source/test/v65_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994877,
+    "ast_hash": "f7f5902d05e7616e872c02ed51b87ea3",
+    "semantic_hash": ""
+  },
+  "source/test/v66_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994882,
+    "ast_hash": "e1a9f38873f14448c0405586f8f07b6e",
+    "semantic_hash": ""
+  },
+  "source/test/v66_workflow_test.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.399489,
+    "ast_hash": "eb2eccd281a402067eb604d33f3adc98",
+    "semantic_hash": ""
+  },
+  "source/test/v67_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.39949,
+    "ast_hash": "f8b8e4fbd5bd22ab70940d6c473416ad",
+    "semantic_hash": ""
+  },
+  "source/test/v69_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994906,
+    "ast_hash": "eb9e90f777cb7b8905cd08b0ac307b32",
+    "semantic_hash": ""
+  },
+  "source/test/v70_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994913,
+    "ast_hash": "5ba5324c9dc5bda0fce51df23ff55918",
+    "semantic_hash": ""
+  },
+  "source/test/v71_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994925,
+    "ast_hash": "3bf61eab8ef40ec8b60d85cc90989d29",
+    "semantic_hash": ""
+  },
+  "source/test/v72_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994937,
+    "ast_hash": "81e124621dc33f11c1363ac41d85b11d",
+    "semantic_hash": ""
+  },
+  "source/test/v73_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994946,
+    "ast_hash": "07a5aa922f71fd33971f05a17084fe09",
+    "semantic_hash": ""
+  },
+  "source/test/v76_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994958,
+    "ast_hash": "6baa1ca1bc5d979a96b8ef3394321b1b",
+    "semantic_hash": ""
+  },
+  "source/test/v77_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.399497,
+    "ast_hash": "7dc342401e7fabc7301d5a31f409d5a7",
+    "semantic_hash": ""
+  },
+  "source/test/v78_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.399498,
+    "ast_hash": "eec60e386b05da4e926a5c88e35df060",
+    "semantic_hash": ""
+  },
+  "source/test/v80_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3994994,
+    "ast_hash": "810dbc3ff40b928c1dec37a85a9a34fc",
+    "semantic_hash": ""
+  },
+  "source/test/v81_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3995008,
+    "ast_hash": "56617e1c7020a8947ad05e864aa37c6f",
+    "semantic_hash": ""
+  },
+  "source/test/v82_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.3995018,
+    "ast_hash": "74753875cb96982010ca86234ae47cdd",
+    "semantic_hash": ""
+  },
+  "source/test/v83_tests.js": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.399503,
+    "ast_hash": "2bab90c422636c6f9379dcb0b447d845",
+    "semantic_hash": ""
+  },
+  "source/test/validate/app_track.js": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.399504,
+    "ast_hash": "c8f6123a3379810bdb2a90374f91e351",
+    "semantic_hash": ""
+  },
+  "source/test/validate/live_results.json": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.3995051,
+    "ast_hash": "815f8d86ebb3342c6fe6b69a26c129d4",
+    "semantic_hash": ""
+  },
+  "source/test/validate/live_results_ess.json": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.3995059,
+    "ast_hash": "b5219418bd019ea47a0d5abef628bb49",
+    "semantic_hash": ""
+  },
+  "source/test/validate/live_sim.js": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.3995073,
+    "ast_hash": "b03501888b455bcf8acd6bf291caff61",
+    "semantic_hash": ""
+  },
+  "source/test/validate/live_validate.py": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.3995082,
+    "ast_hash": "4f8421a06fad7398e3944d5187160a41",
+    "semantic_hash": ""
+  },
+  "source/test/validate/refpitch.py": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.3995094,
+    "ast_hash": "c8291d8cfd7e184517211b06bb4666f6",
+    "semantic_hash": ""
+  },
+  "source/test/validate/results.json": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.3995106,
+    "ast_hash": "d9c3eec8c803adf91a2d4f6244b8ae89",
+    "semantic_hash": ""
+  },
+  "source/test/validate/results_essentia.json": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.399512,
+    "ast_hash": "c0fd96107b6d27ba2b2819239187e262",
+    "semantic_hash": ""
+  },
+  "source/test/validate/validate.py": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.3995135,
+    "ast_hash": "b7278fed2bb467ea0ebe7d8a1f856e54",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/analyse.js": {
+    "mtime": 1796420884.0231388,
+    "seen": 1796420893.3995147,
+    "ast_hash": "530573c2eb43e975ecdbc90e6589d41c",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/bands.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995156,
+    "ast_hash": "ecafea89aa12e828436cd074a3325977",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/build_cache.js": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995166,
+    "ast_hash": "4dd3ed3d32412d4619bb33d781922278",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/build_manifest.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995183,
+    "ast_hash": "aaf658c37a2a132094d9469126374f32",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/by_length.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995194,
+    "ast_hash": "fa5bd2200d6696664b88ac286140f54a",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/calib.json": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995204,
+    "ast_hash": "c5abadb02cd30e02127a09b880ad663a",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/calib.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995218,
+    "ast_hash": "deee188710427808a7ea53b536d5b7dc",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/check_dups.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.399523,
+    "ast_hash": "65ecfd27082ab025150774d51beb1108",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/check_eval.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995242,
+    "ast_hash": "a14eb5d4b515ac9b41be0e0ef324f95e",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/common.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995252,
+    "ast_hash": "73fdf074a06ce2ceb4ae0ecc42313b28",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/dups_generic.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995278,
+    "ast_hash": "10d2ac8f83ef6520c98ea5e844c3bdc8",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/est.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995287,
+    "ast_hash": "c9da09237bd15d4d242163c1674a72bf",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/exp_kurd.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995297,
+    "ast_hash": "a8a7b7afe2a66d685d49f562fddde6aa",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/est2.py": {
+    "mtime": 1796420884.0231946,
+    "seen": 1796420893.3995306,
+    "ast_hash": "93ebb82d4e7d048a54261d00610928fd",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp1.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995316,
+    "ast_hash": "a58df966a545e3c1efa9b0396c64f57d",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp10.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995326,
+    "ast_hash": "3e7413269fbde44305b94512f4bbd3da",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp11.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995337,
+    "ast_hash": "fc759550624c653d301613103ada0e05",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp12.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.399535,
+    "ast_hash": "b471d180743a8cf4a0c91e672e0dc347",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp13.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995357,
+    "ast_hash": "78c92948cb548be440a9152e760bccd9",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp14.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995368,
+    "ast_hash": "5586c7dec56f44a3accb09b679571c6d",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp15.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995376,
+    "ast_hash": "5ace28d248a9ef36e4ae3b907e002207",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp2.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.399539,
+    "ast_hash": "d0d82ae476d74f789682bdf2f3ce2f90",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp3.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995397,
+    "ast_hash": "7beba107bf4d79e6e2e515a8b9d71825",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp4.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.399541,
+    "ast_hash": "a24534ada072120c5d41855d19c435c2",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp5.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.399542,
+    "ast_hash": "d237a7eac2dfaed62392005ba70df592",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp6.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.399543,
+    "ast_hash": "959b03032b1f94be88cd9725195bd2ad",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp7.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995442,
+    "ast_hash": "ee7e12aa00e02da06381062e1787edc1",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp8.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995454,
+    "ast_hash": "728a1cdc313b26714f3026e46d0d72a0",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/experiments/exp9.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995466,
+    "ast_hash": "dfeca97251d662e9e0b3919f746d4d1c",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/export_tpl.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995476,
+    "ast_hash": "19e88616e40473eb52170ad6077183c2",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/export_tracks.js": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.3995488,
+    "ast_hash": "8e42f458d294195a9e65ad43213d7baf",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/fetch/e2_select.py": {
+    "mtime": 1796420884.0236955,
+    "seen": 1796420893.39955,
+    "ast_hash": "4b876fcd32a8a264bc3fb957e828a963",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/fetch/fetch.sh": {
+    "mtime": 1796420884.024142,
+    "seen": 1796420893.3995512,
+    "ast_hash": "f4e3a6f2504e6c484669c2f691501778",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/fetch/ia_list.py": {
+    "mtime": 1796420884.024142,
+    "seen": 1796420893.3995523,
+    "ast_hash": "37a02f34c5bc73949d358dcb034c3ace",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/fetch/near_dups.py": {
+    "mtime": 1796420884.024142,
+    "seen": 1796420893.3995533,
+    "ast_hash": "328049ffe9194370263dfd05703e82b8",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/final_eval.py": {
+    "mtime": 1796420884.024142,
+    "seen": 1796420893.3995543,
+    "ast_hash": "c33d5f28a28c5c0039f84735fafe96cd",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/gate_run.py": {
+    "mtime": 1796420884.024142,
+    "seen": 1796420893.3995554,
+    "ast_hash": "1e5776537f409efd5af9000b75090fe1",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/lib/app.js": {
+    "mtime": 1796420884.024142,
+    "seen": 1796420893.3995564,
+    "ast_hash": "bb7ee84280166e71dcda99ed9531807a",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/lib/csv.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995576,
+    "ast_hash": "f09330b95ff87f749b083f3824474b15",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/lib/ref.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.399559,
+    "ast_hash": "a09c717d5b4ba6147d3470f0817f2171",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/lib/track.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.39956,
+    "ast_hash": "498e90b8613664e46f184f5b53498bc0",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/model.py": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.399561,
+    "ast_hash": "316a4a4f3244cf0fc23d4e2c43b40847",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/outlib.py": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995616,
+    "ast_hash": "e0ab0bbcebba3ddf6b34d8a643756ae0",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/run_check.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995628,
+    "ast_hash": "d9fe035baf771db23bdc8622b42d9320",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/run_concat.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.399564,
+    "ast_hash": "ed29944b134f8e0f2239cc86eeca386b",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/run_est.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.399565,
+    "ast_hash": "0f1d6f008fb2d255e08c96eea978d745",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/run_openclose.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995664,
+    "ast_hash": "d2265df2c6d043ffe0aacf95d56784aa",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/run_user.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995674,
+    "ast_hash": "58243f9d4848e553e880ddbdc2794155",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/run_user3.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995683,
+    "ast_hash": "8d3686e9a266640596bc406db4c6f547",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/split.py": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995695,
+    "ast_hash": "d700813bf6003b1f9ff14d342dfb2fbe",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/stats.py": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995702,
+    "ast_hash": "b56becfee12a323ad22e4039b714a771",
+    "semantic_hash": ""
+  },
+  "source/tools/estimate/verify_prefix.js": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995714,
+    "ast_hash": "4590885d104731825c8b237a3bf97ca2",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/aggregate.py": {
+    "mtime": 1796420884.0243196,
+    "seen": 1796420893.3995724,
+    "ast_hash": "3d51bf65d98b3d5651230ca6089abd1c",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/batch.py": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3995736,
+    "ast_hash": "923229bde70873cb3c3a2e572fa06dd2",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/decide.py": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3995748,
+    "ast_hash": "7869f0c871f700d142778156768bb18e",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/mlib.py": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3995767,
+    "ast_hash": "4c8e87c2ff5cfc3bb7356b43bcefe815",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/validate_known.json": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3995776,
+    "ast_hash": "0d065ff8296504bd0d62b750e85dfb55",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/validate_known.py": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3995788,
+    "ast_hash": "960848acfa5f9ad4b9910c9b2c0e5151",
+    "semantic_hash": ""
+  },
+  "source/tools/voice/analyze.py": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3995798,
+    "ast_hash": "0474991b193c4277b283dea977954de2",
+    "semantic_hash": ""
+  },
+  "source/tools/voice/build_bank.py": {
+    "mtime": 1796420884.025169,
+    "seen": 1796420893.399581,
+    "ast_hash": "bf7133e34e974b28bdbc94921ec0ffd1",
+    "semantic_hash": ""
+  },
+  "source/vendor/essentia/essentia-wasm.web.js": {
+    "mtime": 1796420884.0299528,
+    "seen": 1796420893.3995824,
+    "ast_hash": "4898758419d783283070cb80d7d7fb8e",
+    "semantic_hash": ""
+  },
+  "sw.js": {
+    "mtime": 1796420884.0299528,
+    "seen": 1796420893.3995838,
+    "ast_hash": "26edb5051aa07b70829c64e03e86d7c7",
+    "semantic_hash": ""
+  },
+  "vendor/essentia/essentia-wasm.web.js": {
+    "mtime": 1796420884.0339527,
+    "seen": 1796420893.3995848,
+    "ast_hash": "4898758419d783283070cb80d7d7fb8e",
+    "semantic_hash": ""
+  },
+  "HANDOFF.md": {
+    "mtime": 1796420883.890013,
+    "seen": 1796420893.399586,
+    "ast_hash": "606d5de69926cdbd630c08732dec7177",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796420883.890013,
+    "seen": 1796420893.399587,
+    "ast_hash": "aaa9552d11e77ae284696cd69c311930",
+    "semantic_hash": ""
+  },
+  "audio/test.txt": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3995883,
+    "ast_hash": "444bcb3a3fcf8389296c49467f27e1d6",
+    "semantic_hash": ""
+  },
+  "audio_manifest.txt": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.399589,
+    "ast_hash": "c60825a7e3ef32ad2ff90f470ef7fd93",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3995905,
+    "ast_hash": "5100cc6eabd2205c2b72127af7a893bf",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/app_inventory.md": {
+    "mtime": 1796420884.0155,
+    "seen": 1796420893.3995924,
+    "ast_hash": "0f7f15cfe416c71bf868c1b43fac8e37",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/maqam_estimate.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.399594,
+    "ast_hash": "fd97f452dda7c6b17328e41e99f5cc3b",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/maqam_measure.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3995953,
+    "ast_hash": "e4cf866dcbd0a64fa266d1f63b2f9e2b",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/maqamat.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3995974,
+    "ast_hash": "627364138736f6f1b9f7048d3c327710",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/plan.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3995988,
+    "ast_hash": "f1ae1835d8aa599fb4483381f2e48a8c",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/shafeek_series.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3996,
+    "ast_hash": "63c57ba91fd703a7d7904830448bf282",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/tajweed.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3996015,
+    "ast_hash": "2fe3e3d3f011511c08a937c631d30223",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/tilawa.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3996027,
+    "ast_hash": "3dd9b9b24bf3237b45c56c3a3460b672",
+    "semantic_hash": ""
+  },
+  "notes/\u0627\u0633\u062a\u0642\u0631\u0627\u0621 \u0634\u0627\u0645\u0644/voice.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3996043,
+    "ast_hash": "50a3ea100ff3493ff9f96d5ae440211c",
+    "semantic_hash": ""
+  },
+  "notes/\u0641\u0646 \u0627\u0644\u062a\u0644\u0627\u0648\u0629 \u0628\u0627\u0644\u0645\u0642\u0627\u0645\u0627\u062a/audio_sources.md": {
+    "mtime": 1796420884.01557,
+    "seen": 1796420893.3996055,
+    "ast_hash": "1f91f920d94bfcf47a6ff0ece24dfa6a",
+    "semantic_hash": ""
+  },
+  "notes/\u0641\u0646 \u0627\u0644\u062a\u0644\u0627\u0648\u0629 \u0628\u0627\u0644\u0645\u0642\u0627\u0645\u0627\u062a/rules.md": {
+    "mtime": 1796420884.0162475,
+    "seen": 1796420893.3996067,
+    "ast_hash": "609b5c39392a2940ed5d81ca0815bbb0",
+    "semantic_hash": ""
+  },
+  "notes/\u0645\u062a\u0637\u0644\u0628\u0627\u062a \u0623\u062f\u0627\u0629 \u062a\u062f\u0631\u064a\u0628 \u0645\u0642\u0627\u0645\u0627\u062a \u0627\u0644\u062a\u0644\u0627\u0648\u0629/existing_tools.md": {
+    "mtime": 1796420884.0162475,
+    "seen": 1796420893.3996081,
+    "ast_hash": "742e20819012c5b6419c9447b8d5154d",
+    "semantic_hash": ""
+  },
+  "notes/\u0645\u062a\u0637\u0644\u0628\u0627\u062a \u0623\u062f\u0627\u0629 \u062a\u062f\u0631\u064a\u0628 \u0645\u0642\u0627\u0645\u0627\u062a \u0627\u0644\u062a\u0644\u0627\u0648\u0629/maqamat_branches.md": {
+    "mtime": 1796420884.016545,
+    "seen": 1796420893.3996093,
+    "ast_hash": "a80912fadd76229036f1952e4379aa88",
+    "semantic_hash": ""
+  },
+  "notes/\u0645\u062a\u0637\u0644\u0628\u0627\u062a \u0623\u062f\u0627\u0629 \u062a\u062f\u0631\u064a\u0628 \u0645\u0642\u0627\u0645\u0627\u062a \u0627\u0644\u062a\u0644\u0627\u0648\u0629/maqamat_core.md": {
+    "mtime": 1796420884.016545,
+    "seen": 1796420893.399611,
+    "ast_hash": "c1573099e8b82c5ee20a5d0be66b49a8",
+    "semantic_hash": ""
+  },
+  "notes/\u0645\u062a\u0637\u0644\u0628\u0627\u062a \u0623\u062f\u0627\u0629 \u062a\u062f\u0631\u064a\u0628 \u0645\u0642\u0627\u0645\u0627\u062a \u0627\u0644\u062a\u0644\u0627\u0648\u0629/pedagogy.md": {
+    "mtime": 1796420884.016545,
+    "seen": 1796420893.3996122,
+    "ast_hash": "5f4a6c124139938157168f8cc0391e85",
+    "semantic_hash": ""
+  },
+  "notes/\u0645\u062a\u0637\u0644\u0628\u0627\u062a \u0623\u062f\u0627\u0629 \u062a\u062f\u0631\u064a\u0628 \u0645\u0642\u0627\u0645\u0627\u062a \u0627\u0644\u062a\u0644\u0627\u0648\u0629/technical_audio.md": {
+    "mtime": 1796420884.016545,
+    "seen": 1796420893.3996134,
+    "ast_hash": "04a98aa955b2b9a51c46b41f2c2c486c",
+    "semantic_hash": ""
+  },
+  "source/src/shell.html": {
+    "mtime": 1796420884.0190768,
+    "seen": 1796420893.399615,
+    "ast_hash": "bec2b48ef608de03e72d45baeb1511e3",
+    "semantic_hash": ""
+  },
+  "source/test/validate/REPORT.md": {
+    "mtime": 1796420884.0207908,
+    "seen": 1796420893.399616,
+    "ast_hash": "af26e3f6776e20bd51a8c02e409567c7",
+    "semantic_hash": ""
+  },
+  "source/test/validate/diarmaqar_cmp.md": {
+    "mtime": 1796420884.0222087,
+    "seen": 1796420893.399617,
+    "ast_hash": "5ecd97fb68f87351fdbae7338536633a",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/decide_all.txt": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3996184,
+    "ast_hash": "dff9644197808139eb2e1c295abd4107",
+    "semantic_hash": ""
+  },
+  "source/tools/measure/decide_strict.txt": {
+    "mtime": 1796420884.0248475,
+    "seen": 1796420893.3996196,
+    "ast_hash": "01d91f9ffd8eda35e73b2ccbfe8af225",
+    "semantic_hash": ""
+  },
+  "source/vendor/essentia/README.md": {
+    "mtime": 1796420884.0253835,
+    "seen": 1796420893.3996208,
+    "ast_hash": "aa8d858483281add542fea668f04a04f",
+    "semantic_hash": ""
+  },
+  "vendor/essentia/README.md": {
+    "mtime": 1796420884.031898,
+    "seen": 1796420893.399622,
+    "ast_hash": "aa8d858483281add542fea668f04a04f",
+    "semantic_hash": ""
+  },
+  "voice/SOURCE.md": {
+    "mtime": 1796420884.0339527,
+    "seen": 1796420893.3996232,
+    "ast_hash": "029f21ebd00e25e36eb31f3706234409",
+    "semantic_hash": ""
+  },
+  "apple-touch-icon.png": {
+    "mtime": 1796420883.890013,
+    "seen": 1796420893.3996246,
+    "ast_hash": "3fd73ce5a6d013b8f5b07245f7f8962c",
+    "semantic_hash": ""
+  },
+  "icon-192.png": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3996263,
+    "ast_hash": "3547f57b118902a5b3a617b1e2351cf0",
+    "semantic_hash": ""
+  },
+  "icon-512.png": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3996272,
+    "ast_hash": "92c7ad9b05fb2cd98b051a8092025b62",
+    "semantic_hash": ""
+  },
+  "audio/basit/001001.mp3": {
+    "mtime": 1796420883.8902888,
+    "seen": 1796420893.3996305,
+    "ast_hash": "13fc4bada9c295d3a04fb22dd38d33d0",
+    "semantic_hash": ""
+  },
+  "audio/basit/001002.mp3": {
+    "mtime": 1796420883.8907447,
+    "seen": 1796420893.3996315,
+    "ast_hash": "7c44d89cb46f65335273f8bd9964b797",
+    "semantic_hash": ""
+  },
+  "audio/basit/001003.mp3": {
+    "mtime": 1796420883.8907447,
+    "seen": 1796420893.3996327,
+    "ast_hash": "5fc95fd1e93be1a5d3f711f9d4e6cc80",
+    "semantic_hash": ""
+  },
+  "audio/basit/001004.mp3": {
+    "mtime": 1796420883.8907447,
+    "seen": 1796420893.3996336,
+    "ast_hash": "b61904db85e85852d19eabe01ef979ef",
+    "semantic_hash": ""
+  },
+  "audio/basit/001005.mp3": {
+    "mtime": 1796420883.8907447,
+    "seen": 1796420893.3996346,
+    "ast_hash": "a9b3ca832a7cdb402d3a1d27384782e0",
+    "semantic_hash": ""
+  },
+  "audio/basit/001006.mp3": {
+    "mtime": 1796420883.8907447,
+    "seen": 1796420893.3996356,
+    "ast_hash": "d257af55b757e01263a546a24763d4ee",
+    "semantic_hash": ""
+  },
+  "audio/basit/001007.mp3": {
+    "mtime": 1796420883.8939528,
+    "seen": 1796420893.3996367,
+    "ast_hash": "0aa47b829e2996b31b57f48a404ffcf7",
+    "semantic_hash": ""
+  },
+  "audio/basit/019001.mp3": {
+    "mtime": 1796420883.8939528,
+    "seen": 1796420893.3996375,
+    "ast_hash": "4aad93f85a81f1acf03c7c5839bec9ee",
+    "semantic_hash": ""
+  },
+  "audio/basit/019002.mp3": {
+    "mtime": 1796420883.8939528,
+    "seen": 1796420893.3996384,
+    "ast_hash": "72ba2a5343947999387d06202e8b0c8c",
+    "semantic_hash": ""
+  },
+  "audio/basit/019003.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.3996394,
+    "ast_hash": "96e5f30232797ac61d70a1ba7293b6cc",
+    "semantic_hash": ""
+  },
+  "audio/basit/056001.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.3996406,
+    "ast_hash": "84e0b78cac11161612f904ff8e6ff8c0",
+    "semantic_hash": ""
+  },
+  "audio/basit/056002.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.3996415,
+    "ast_hash": "bf347595bbb3c0a18d227ad6a15ebb5f",
+    "semantic_hash": ""
+  },
+  "audio/basit/056003.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.399643,
+    "ast_hash": "4aa2ee1cb50515a5c9c372e53902d7c4",
+    "semantic_hash": ""
+  },
+  "audio/basit/088001.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.399644,
+    "ast_hash": "ea45cd8d23214c1f617b7bef63cadb19",
+    "semantic_hash": ""
+  },
+  "audio/basit/088002.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.3996453,
+    "ast_hash": "c48e866d2cfdd81c51949002ba244230",
+    "semantic_hash": ""
+  },
+  "audio/basit/088003.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.399647,
+    "ast_hash": "35c8fe169675a11b4ab1b9b1c48bafc4",
+    "semantic_hash": ""
+  },
+  "audio/basit/088004.mp3": {
+    "mtime": 1796420883.8979528,
+    "seen": 1796420893.3996484,
+    "ast_hash": "26a6ec7357e9bee1fc7baa7477d6506b",
+    "semantic_hash": ""
+  },
+  "audio/basit/088005.mp3": {
+    "mtime": 1796420883.9019527,
+    "seen": 1796420893.3996494,
+    "ast_hash": "110073c20d618bcda7513e50c3a6407f",
+    "semantic_hash": ""
+  },
+  "audio/basit/088006.mp3": {
+    "mtime": 1796420883.9019527,
+    "seen": 1796420893.3996503,
+    "ast_hash": "ebe2e1e16a88b1a81f42e3e39cde8943",
+    "semantic_hash": ""
+  },
+  "audio/basit/088007.mp3": {
+    "mtime": 1796420883.9019527,
+    "seen": 1796420893.3996513,
+    "ast_hash": "9df191157a5df59798cd0cd874f9f69c",
+    "semantic_hash": ""
+  },
+  "audio/basit/088008.mp3": {
+    "mtime": 1796420883.9019527,
+    "seen": 1796420893.3996522,
+    "ast_hash": "fae6b0b8ba15ad03dc39b5435cce1fb6",
+    "semantic_hash": ""
+  },
+  "audio/basit/088009.mp3": {
+    "mtime": 1796420883.9019527,
+    "seen": 1796420893.3996534,
+    "ast_hash": "af226c2a05b61affe275499a25671521",
+    "semantic_hash": ""
+  },
+  "audio/basit/088010.mp3": {
+    "mtime": 1796420883.9059527,
+    "seen": 1796420893.3996544,
+    "ast_hash": "0a5953e0464b22b49338a0ec9aabb151",
+    "semantic_hash": ""
+  },
+  "audio/basit/088011.mp3": {
+    "mtime": 1796420883.9059527,
+    "seen": 1796420893.3996553,
+    "ast_hash": "41ae5de43a25cb13e42749bad9b62217",
+    "semantic_hash": ""
+  },
+  "audio/basit/088012.mp3": {
+    "mtime": 1796420883.9059527,
+    "seen": 1796420893.3996572,
+    "ast_hash": "0194d65fbc8503bf8f2b8611d078e1c8",
+    "semantic_hash": ""
+  },
+  "audio/basit/088013.mp3": {
+    "mtime": 1796420883.9059527,
+    "seen": 1796420893.3996587,
+    "ast_hash": "880733be51c9f6964a4e9a88d6051b9d",
+    "semantic_hash": ""
+  },
+  "audio/basit/088014.mp3": {
+    "mtime": 1796420883.9059527,
+    "seen": 1796420893.3996599,
+    "ast_hash": "17c2c7a8705cb16cc74ee88dd835dafc",
+    "semantic_hash": ""
+  },
+  "audio/basit/088015.mp3": {
+    "mtime": 1796420883.9059527,
+    "seen": 1796420893.3996608,
+    "ast_hash": "5ed20da27610a052b8bc7d3150760133",
+    "semantic_hash": ""
+  },
+  "audio/basit/088016.mp3": {
+    "mtime": 1796420883.9059527,
+    "seen": 1796420893.3996618,
+    "ast_hash": "e8e9bb2c7e58f6e1967e557b0f429e2a",
+    "semantic_hash": ""
+  },
+  "audio/basit/088017.mp3": {
+    "mtime": 1796420883.9099529,
+    "seen": 1796420893.3996625,
+    "ast_hash": "012f14e02f5045cac03192983e838c6f",
+    "semantic_hash": ""
+  },
+  "audio/basit/088018.mp3": {
+    "mtime": 1796420883.9099529,
+    "seen": 1796420893.399664,
+    "ast_hash": "f04cdbc0be3f0a19704378bed477ed3a",
+    "semantic_hash": ""
+  },
+  "audio/basit/088019.mp3": {
+    "mtime": 1796420883.9099529,
+    "seen": 1796420893.399665,
+    "ast_hash": "133e0086e83d6c6ee90932f47d3aaea3",
+    "semantic_hash": ""
+  },
+  "audio/basit/088020.mp3": {
+    "mtime": 1796420883.9099529,
+    "seen": 1796420893.399666,
+    "ast_hash": "4cc28e6509befcf0127d4173862d4762",
+    "semantic_hash": ""
+  },
+  "audio/basit/088021.mp3": {
+    "mtime": 1796420883.9099529,
+    "seen": 1796420893.399667,
+    "ast_hash": "61ba7e9dd06570b01b932ef66a437fc8",
+    "semantic_hash": ""
+  },
+  "audio/basit/088022.mp3": {
+    "mtime": 1796420883.9139528,
+    "seen": 1796420893.399668,
+    "ast_hash": "d0662613b180ca8ac7badef4c7b4e496",
+    "semantic_hash": ""
+  },
+  "audio/basit/088023.mp3": {
+    "mtime": 1796420883.9139528,
+    "seen": 1796420893.399669,
+    "ast_hash": "6970a23c8b7e710118c7db1823c1489b",
+    "semantic_hash": ""
+  },
+  "audio/basit/088024.mp3": {
+    "mtime": 1796420883.9139528,
+    "seen": 1796420893.3996696,
+    "ast_hash": "3daa5305cee932f2e348988cd8385adb",
+    "semantic_hash": ""
+  },
+  "audio/basit/088025.mp3": {
+    "mtime": 1796420883.9139528,
+    "seen": 1796420893.399671,
+    "ast_hash": "b732bb67bc7a5d05af66d7f20689ecd0",
+    "semantic_hash": ""
+  },
+  "audio/basit/088026.mp3": {
+    "mtime": 1796420883.9139528,
+    "seen": 1796420893.3996723,
+    "ast_hash": "01f604eee225335794e20a73fe615eab",
+    "semantic_hash": ""
+  },
+  "audio/basit/103001.mp3": {
+    "mtime": 1796420883.9139528,
+    "seen": 1796420893.3996735,
+    "ast_hash": "d168d6e154b7b8ff81f3b900137ec634",
+    "semantic_hash": ""
+  },
+  "audio/basit/103002.mp3": {
+    "mtime": 1796420883.9179528,
+    "seen": 1796420893.3996742,
+    "ast_hash": "4ec6dd6c8e327b3085af95abf2349092",
+    "semantic_hash": ""
+  },
+  "audio/basit/103003.mp3": {
+    "mtime": 1796420883.9179528,
+    "seen": 1796420893.3996751,
+    "ast_hash": "6eaeaca8d1d304d9ae5104af1c55d239",
+    "semantic_hash": ""
+  },
+  "audio/basit/108001.mp3": {
+    "mtime": 1796420883.9179528,
+    "seen": 1796420893.399676,
+    "ast_hash": "71d8a98d3643e0618f03ea906a8ef164",
+    "semantic_hash": ""
+  },
+  "audio/basit/108002.mp3": {
+    "mtime": 1796420883.9179528,
+    "seen": 1796420893.3996773,
+    "ast_hash": "b35f1fa79a36fbe0e6ce1f2a1bdda1db",
+    "semantic_hash": ""
+  },
+  "audio/basit/108003.mp3": {
+    "mtime": 1796420883.9179528,
+    "seen": 1796420893.3996782,
+    "ast_hash": "fb9ffa77be2dd79547c35b8595ef0965",
+    "semantic_hash": ""
+  },
+  "audio/basit/112001.mp3": {
+    "mtime": 1796420883.9219527,
+    "seen": 1796420893.399679,
+    "ast_hash": "a2375f29c237aea3d8278051a390ee6e",
+    "semantic_hash": ""
+  },
+  "audio/basit/112002.mp3": {
+    "mtime": 1796420883.9219527,
+    "seen": 1796420893.3996801,
+    "ast_hash": "a777641ab8a1bca423cdec562a93039e",
+    "semantic_hash": ""
+  },
+  "audio/basit/112003.mp3": {
+    "mtime": 1796420883.9219527,
+    "seen": 1796420893.399681,
+    "ast_hash": "a0c1b8d1a1bfc376a9a9da03a26546e8",
+    "semantic_hash": ""
+  },
+  "audio/basit/112004.mp3": {
+    "mtime": 1796420883.9219527,
+    "seen": 1796420893.399682,
+    "ast_hash": "ad101a5ec1d6be77fdbb0c8f6637d24e",
+    "semantic_hash": ""
+  },
+  "audio/basit/113001.mp3": {
+    "mtime": 1796420883.9219527,
+    "seen": 1796420893.399683,
+    "ast_hash": "3a3f170db0e762c32dc0c6b7fef71f8a",
+    "semantic_hash": ""
+  },
+  "audio/basit/113002.mp3": {
+    "mtime": 1796420883.9219527,
+    "seen": 1796420893.3996842,
+    "ast_hash": "a67aa85f11e5ccbdea2a0c976b990a0a",
+    "semantic_hash": ""
+  },
+  "audio/basit/113003.mp3": {
+    "mtime": 1796420883.9219527,
+    "seen": 1796420893.399685,
+    "ast_hash": "ac04bbbd6818699951ed9b7bf8afd4a3",
+    "semantic_hash": ""
+  },
+  "audio/basit/113004.mp3": {
+    "mtime": 1796420883.9259527,
+    "seen": 1796420893.3996859,
+    "ast_hash": "a863238192a050acea0260cb3f969e34",
+    "semantic_hash": ""
+  },
+  "audio/basit/113005.mp3": {
+    "mtime": 1796420883.9259527,
+    "seen": 1796420893.3996868,
+    "ast_hash": "256aa6d8b087f6bb1199508e3d30b8f5",
+    "semantic_hash": ""
+  },
+  "audio/basit/114001.mp3": {
+    "mtime": 1796420883.9259527,
+    "seen": 1796420893.3996882,
+    "ast_hash": "abf92af80355a150598d2890185085bb",
+    "semantic_hash": ""
+  },
+  "audio/basit/114002.mp3": {
+    "mtime": 1796420883.9259527,
+    "seen": 1796420893.399689,
+    "ast_hash": "1c7e9027e69ccf19b47ef0fbc2b0a998",
+    "semantic_hash": ""
+  },
+  "audio/basit/114003.mp3": {
+    "mtime": 1796420883.9259527,
+    "seen": 1796420893.39969,
+    "ast_hash": "015adad9d1a5e6ce946bbbe8e186da63",
+    "semantic_hash": ""
+  },
+  "audio/basit/114004.mp3": {
+    "mtime": 1796420883.9259527,
+    "seen": 1796420893.3996909,
+    "ast_hash": "0d2eb748d97d8feb7360b1308d8788de",
+    "semantic_hash": ""
+  },
+  "audio/basit/114005.mp3": {
+    "mtime": 1796420883.9299529,
+    "seen": 1796420893.3996918,
+    "ast_hash": "37c8c4d1714adc1249c1eedf1b6690a5",
+    "semantic_hash": ""
+  },
+  "audio/basit/114006.mp3": {
+    "mtime": 1796420883.9299529,
+    "seen": 1796420893.3996925,
+    "ast_hash": "ea6da57b09c73bba8d30c3cbbda3c2a0",
+    "semantic_hash": ""
+  },
+  "audio/husarym/001001.mp3": {
+    "mtime": 1796420883.9299529,
+    "seen": 1796420893.3996935,
+    "ast_hash": "3373289a01f31e136da9244d41a26e09",
+    "semantic_hash": ""
+  },
+  "audio/husarym/001002.mp3": {
+    "mtime": 1796420883.9331992,
+    "seen": 1796420893.3996944,
+    "ast_hash": "5e4bce3cbe64cb7497205b80f08a37d6",
+    "semantic_hash": ""
+  },
+  "audio/husarym/001003.mp3": {
+    "mtime": 1796420883.9331992,
+    "seen": 1796420893.3996954,
+    "ast_hash": "542dccea7c9be286d29c0368dafd9dc1",
+    "semantic_hash": ""
+  },
+  "audio/husarym/001004.mp3": {
+    "mtime": 1796420883.9331992,
+    "seen": 1796420893.399696,
+    "ast_hash": "81359360e195921e5285ce8f173eaea5",
+    "semantic_hash": ""
+  },
+  "audio/husarym/001005.mp3": {
+    "mtime": 1796420883.9331992,
+    "seen": 1796420893.399697,
+    "ast_hash": "ccd05fec1a6873beb2f4d4584f6b8f61",
+    "semantic_hash": ""
+  },
+  "audio/husarym/001006.mp3": {
+    "mtime": 1796420883.9339528,
+    "seen": 1796420893.3996983,
+    "ast_hash": "480992db06543732267c74ac60d26136",
+    "semantic_hash": ""
+  },
+  "audio/husarym/001007.mp3": {
+    "mtime": 1796420883.9339528,
+    "seen": 1796420893.3996992,
+    "ast_hash": "b827d73d2a47763a3cff8ef2a45d4ad4",
+    "semantic_hash": ""
+  },
+  "audio/husarym/019001.mp3": {
+    "mtime": 1796420883.9339528,
+    "seen": 1796420893.3997,
+    "ast_hash": "45b1c3ea0e1177fd72018b74574f3c10",
+    "semantic_hash": ""
+  },
+  "audio/husarym/019002.mp3": {
+    "mtime": 1796420883.9339528,
+    "seen": 1796420893.3997009,
+    "ast_hash": "1ffb7d42a1cc870595cb2309d38e513e",
+    "semantic_hash": ""
+  },
+  "audio/husarym/019003.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.399702,
+    "ast_hash": "a9d0bf55fa5f554559e3002b1de0a004",
+    "semantic_hash": ""
+  },
+  "audio/husarym/056001.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.399703,
+    "ast_hash": "c7fb325659766a00311ed8f52e7d82ba",
+    "semantic_hash": ""
+  },
+  "audio/husarym/056002.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.399704,
+    "ast_hash": "7d6cf8e13e3a63b553468ca05ddd1345",
+    "semantic_hash": ""
+  },
+  "audio/husarym/056003.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.399705,
+    "ast_hash": "b5db81d3739f486a7998a529e985bf21",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088001.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.399706,
+    "ast_hash": "847d87111e97d806df2d78d125a3b5f0",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088002.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.3997066,
+    "ast_hash": "ff01c12b961dc279c57a757d26bfe550",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088003.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.3997073,
+    "ast_hash": "87550b3844346614fd4a20faf838a91f",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088004.mp3": {
+    "mtime": 1796420883.9379528,
+    "seen": 1796420893.3997085,
+    "ast_hash": "c631145af5be669233c833e6bbf91c07",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088005.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.39971,
+    "ast_hash": "f75aa2e3ad986e61a2f3520b5b2063f4",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088006.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.399711,
+    "ast_hash": "08c6f1b5c20046ff220faafa57c488ab",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088007.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.3997118,
+    "ast_hash": "6d4c879f594aab979a84630b7262e3e9",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088008.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.3997126,
+    "ast_hash": "88ef96876adcbef7f295ae8ccaaa1643",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088009.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.3997138,
+    "ast_hash": "b1c13ef131196d5c6ba424ff63acbe89",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088010.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.3997145,
+    "ast_hash": "fb17195ae0698f3795b0d036d3af1e62",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088011.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.3997157,
+    "ast_hash": "514d37095974e531b9e026f1e90975fb",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088012.mp3": {
+    "mtime": 1796420883.9419527,
+    "seen": 1796420893.3997164,
+    "ast_hash": "fa56cc22fb33b671f773e30772b06837",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088013.mp3": {
+    "mtime": 1796420883.945953,
+    "seen": 1796420893.3997176,
+    "ast_hash": "507326c8ba6401c6185e5afaa33ea358",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088014.mp3": {
+    "mtime": 1796420883.945953,
+    "seen": 1796420893.399719,
+    "ast_hash": "30b476205f9fb4dcfd53893c05289f5b",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088015.mp3": {
+    "mtime": 1796420883.945953,
+    "seen": 1796420893.39972,
+    "ast_hash": "1a179473b3c8f6cf5248e39a1166fc21",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088016.mp3": {
+    "mtime": 1796420883.945953,
+    "seen": 1796420893.3997207,
+    "ast_hash": "b5fd504479e36becdfd6a87d03bbdd9b",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088017.mp3": {
+    "mtime": 1796420883.945953,
+    "seen": 1796420893.3997216,
+    "ast_hash": "4d7d2c2a15d4bfef4bf1d4ec51f9d09a",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088018.mp3": {
+    "mtime": 1796420883.9499528,
+    "seen": 1796420893.3997226,
+    "ast_hash": "2a18b42a9aab5ff2ecc51096d68d3bee",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088019.mp3": {
+    "mtime": 1796420883.9499528,
+    "seen": 1796420893.3997235,
+    "ast_hash": "d29c680dd7e5d125d45c11224af593d5",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088020.mp3": {
+    "mtime": 1796420883.9499528,
+    "seen": 1796420893.3997245,
+    "ast_hash": "62a1a68f7c99182658665f11a4ab90b5",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088021.mp3": {
+    "mtime": 1796420883.9499528,
+    "seen": 1796420893.3997257,
+    "ast_hash": "396691f74c624462251b9b587cdbfa8e",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088022.mp3": {
+    "mtime": 1796420883.9499528,
+    "seen": 1796420893.3997266,
+    "ast_hash": "cee056906fad81e38833247a1ff22dec",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088023.mp3": {
+    "mtime": 1796420883.9499528,
+    "seen": 1796420893.3997273,
+    "ast_hash": "398f1931d5203e8ae02a238b212c012c",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088024.mp3": {
+    "mtime": 1796420883.9499528,
+    "seen": 1796420893.399728,
+    "ast_hash": "5da534b437192ffa8cab86d6542b9644",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088025.mp3": {
+    "mtime": 1796420883.9539528,
+    "seen": 1796420893.3997293,
+    "ast_hash": "94200476da780e99c869808588382902",
+    "semantic_hash": ""
+  },
+  "audio/husarym/088026.mp3": {
+    "mtime": 1796420883.9539528,
+    "seen": 1796420893.3997304,
+    "ast_hash": "563b42c6b24753f9aff85c4f14a8c26d",
+    "semantic_hash": ""
+  },
+  "audio/husarym/103001.mp3": {
+    "mtime": 1796420883.9539528,
+    "seen": 1796420893.3997314,
+    "ast_hash": "0f73dce05d4ded2cd39f1300295d33bc",
+    "semantic_hash": ""
+  },
+  "audio/husarym/103002.mp3": {
+    "mtime": 1796420883.9539528,
+    "seen": 1796420893.3997326,
+    "ast_hash": "2ff6e806a3f883aab793393c9a6c7162",
+    "semantic_hash": ""
+  },
+  "audio/husarym/103003.mp3": {
+    "mtime": 1796420883.9539528,
+    "seen": 1796420893.3997338,
+    "ast_hash": "a877d60159ad73d82ee2d9c7a95a4b69",
+    "semantic_hash": ""
+  },
+  "audio/husarym/108001.mp3": {
+    "mtime": 1796420883.9539528,
+    "seen": 1796420893.399735,
+    "ast_hash": "3858dcb29a47c9c4e90c5b4b70705729",
+    "semantic_hash": ""
+  },
+  "audio/husarym/108002.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997362,
+    "ast_hash": "73e6a4af316c687d95e0dac9cd1726ed",
+    "semantic_hash": ""
+  },
+  "audio/husarym/108003.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997374,
+    "ast_hash": "8f8d6566ac4250f5b5b30205990bb34c",
+    "semantic_hash": ""
+  },
+  "audio/husarym/112001.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997383,
+    "ast_hash": "aabac4a0d6d1a2f4ff745c9f0ccc498d",
+    "semantic_hash": ""
+  },
+  "audio/husarym/112002.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997395,
+    "ast_hash": "d20ab367e1c332b332497fecf5ed3738",
+    "semantic_hash": ""
+  },
+  "audio/husarym/112003.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997405,
+    "ast_hash": "82ec8acc433c38297695dd56471cbfe4",
+    "semantic_hash": ""
+  },
+  "audio/husarym/112004.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997412,
+    "ast_hash": "5134d761ed43a92574e46e9ce258ead0",
+    "semantic_hash": ""
+  },
+  "audio/husarym/113001.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997424,
+    "ast_hash": "1dcc48ad712e287c6cb37a4d1baf1e1a",
+    "semantic_hash": ""
+  },
+  "audio/husarym/113002.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997436,
+    "ast_hash": "50f32ae10426b8a09d9b4dc4e13db48e",
+    "semantic_hash": ""
+  },
+  "audio/husarym/113003.mp3": {
+    "mtime": 1796420883.9579527,
+    "seen": 1796420893.3997443,
+    "ast_hash": "3a911de0284e22ada8f7c044ee3b63d6",
+    "semantic_hash": ""
+  },
+  "audio/husarym/113004.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3997455,
+    "ast_hash": "196f3c66cc30019a47824bdc23a83875",
+    "semantic_hash": ""
+  },
+  "audio/husarym/113005.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.399747,
+    "ast_hash": "77e60428d03e88fb5a1570b17de57614",
+    "semantic_hash": ""
+  },
+  "audio/husarym/114001.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.399748,
+    "ast_hash": "2bbaefaa565753cc542ebf8f7d2db7f1",
+    "semantic_hash": ""
+  },
+  "audio/husarym/114002.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3997495,
+    "ast_hash": "73e1482449ad0a8f63983cefec2d5b7c",
+    "semantic_hash": ""
+  },
+  "audio/husarym/114003.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3997512,
+    "ast_hash": "d1f799c469a98a75f15feb5d282f4953",
+    "semantic_hash": ""
+  },
+  "audio/husarym/114004.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.3997524,
+    "ast_hash": "90cfb77a649c3e5a16cc1c37ed0b6991",
+    "semantic_hash": ""
+  },
+  "audio/husarym/114005.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.399754,
+    "ast_hash": "ecab8c711344dcd11a3393cc5b8047ed",
+    "semantic_hash": ""
+  },
+  "audio/husarym/114006.mp3": {
+    "mtime": 1796420883.9619527,
+    "seen": 1796420893.399755,
+    "ast_hash": "57691cf8c0685b70cb7d23dbbb7a351e",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/001001.mp3": {
+    "mtime": 1796420883.9659529,
+    "seen": 1796420893.399756,
+    "ast_hash": "50c259232611b72e71c8b3517a3d7440",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/001002.mp3": {
+    "mtime": 1796420883.9659529,
+    "seen": 1796420893.3997574,
+    "ast_hash": "8c04ce0359a98145bba09510375a3b90",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/001003.mp3": {
+    "mtime": 1796420883.9659529,
+    "seen": 1796420893.3997583,
+    "ast_hash": "8da4c6f1ef62ddac3207ffc6f8506fd2",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/001004.mp3": {
+    "mtime": 1796420883.9699528,
+    "seen": 1796420893.3997593,
+    "ast_hash": "e09619c7930f8171d224d1c01281259f",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/001005.mp3": {
+    "mtime": 1796420883.9699528,
+    "seen": 1796420893.3997607,
+    "ast_hash": "acbd2ecbb9f50d51df789da033173c40",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/001006.mp3": {
+    "mtime": 1796420883.9699528,
+    "seen": 1796420893.3997617,
+    "ast_hash": "41ce3fc5a100bdd6a06876d59ce07626",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/001007.mp3": {
+    "mtime": 1796420883.9739528,
+    "seen": 1796420893.3997626,
+    "ast_hash": "105d591192c5a83d645f83c3dfcd531d",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/019001.mp3": {
+    "mtime": 1796420883.9739528,
+    "seen": 1796420893.3997638,
+    "ast_hash": "30fca779e7f477392806af2b5d9f9fab",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/019002.mp3": {
+    "mtime": 1796420883.9739528,
+    "seen": 1796420893.3997648,
+    "ast_hash": "2303f607563713bd8126c747fec665f9",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/019003.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.3997657,
+    "ast_hash": "d8ec51a4ed4c34f8a66dc1f7888f1edc",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/056001.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.3997667,
+    "ast_hash": "9be24bfeca2dae16148071bbc081c2b0",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/056002.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.3997679,
+    "ast_hash": "757c749324d7cbfa039eccb21c33047c",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/056003.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.3997686,
+    "ast_hash": "682959ebca38cf2cf5ccd689cba6ef89",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088001.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.39977,
+    "ast_hash": "ec81795f1f00e39c7976bc045e5de0dc",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088002.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.3997717,
+    "ast_hash": "3c8b99e932ef551d62c983cd2984f782",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088003.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.3997726,
+    "ast_hash": "8bba79d4b1b951c8a9960e0009fa20b9",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088004.mp3": {
+    "mtime": 1796420883.9779527,
+    "seen": 1796420893.3997736,
+    "ast_hash": "306e75fdd33c19b3b42725dabb7eb172",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088005.mp3": {
+    "mtime": 1796420883.9819527,
+    "seen": 1796420893.3997748,
+    "ast_hash": "ec04553eecadee1081cbee7940356035",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088006.mp3": {
+    "mtime": 1796420883.9819527,
+    "seen": 1796420893.399776,
+    "ast_hash": "605b0fd6a9668e0a74f4f4878b82deab",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088007.mp3": {
+    "mtime": 1796420883.9819527,
+    "seen": 1796420893.3997765,
+    "ast_hash": "b9e4a77efcc649db78c001d5f42aab0c",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088008.mp3": {
+    "mtime": 1796420883.9819527,
+    "seen": 1796420893.3997777,
+    "ast_hash": "f84e0da032cfd309df871c10791b4ca8",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088009.mp3": {
+    "mtime": 1796420883.9819527,
+    "seen": 1796420893.3997784,
+    "ast_hash": "21ebc1053eb6e6eeb7952a3271cec40b",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088010.mp3": {
+    "mtime": 1796420883.9819527,
+    "seen": 1796420893.3997793,
+    "ast_hash": "9d64a89831e544fe9a856e9e583ed717",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088011.mp3": {
+    "mtime": 1796420883.9819527,
+    "seen": 1796420893.39978,
+    "ast_hash": "b78e82d3f7058bcbaaafdebdbe2624a9",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088012.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.3997808,
+    "ast_hash": "59d1b689c4724a66c4a99f8395aee59f",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088013.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.3997817,
+    "ast_hash": "5e1dc99dd5bc314f17d21e8a58744138",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088014.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.3997822,
+    "ast_hash": "1c082bccd02d515081745f61fc7f952a",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088015.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.399783,
+    "ast_hash": "65f249afda517822f49d3d02a2d85a9f",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088016.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.3997836,
+    "ast_hash": "d1acc15e756e9d5b2b2c7984b3806d90",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088017.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.3997848,
+    "ast_hash": "963fb64825af437ea8f9c206914031e9",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088018.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.3997855,
+    "ast_hash": "97d7323e33a594f6ebc1a818be3e3172",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088019.mp3": {
+    "mtime": 1796420883.9859529,
+    "seen": 1796420893.3997862,
+    "ast_hash": "bd5c90835c473539cb29ccc06e86dc7d",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088020.mp3": {
+    "mtime": 1796420883.9899528,
+    "seen": 1796420893.399787,
+    "ast_hash": "cbf96a1cf5c1d741a94022610a530ad0",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088021.mp3": {
+    "mtime": 1796420883.9899528,
+    "seen": 1796420893.3997877,
+    "ast_hash": "f1387be48d2e869589153f4d3d651819",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088022.mp3": {
+    "mtime": 1796420883.9899528,
+    "seen": 1796420893.3997886,
+    "ast_hash": "571228cd785c8963652050b8dd429c5c",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088023.mp3": {
+    "mtime": 1796420883.9899528,
+    "seen": 1796420893.3997893,
+    "ast_hash": "272a88fe7f61310434a2c002ffd9189d",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088024.mp3": {
+    "mtime": 1796420883.9899528,
+    "seen": 1796420893.3997903,
+    "ast_hash": "2e9618cdab5176b911cb5d87450a0d05",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088025.mp3": {
+    "mtime": 1796420883.9899528,
+    "seen": 1796420893.399791,
+    "ast_hash": "fe07890cae19ce711ca157514f59ef59",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/088026.mp3": {
+    "mtime": 1796420883.9899528,
+    "seen": 1796420893.399792,
+    "ast_hash": "437c0d70b8e97895ddf3b588781a2591",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/103001.mp3": {
+    "mtime": 1796420883.9939528,
+    "seen": 1796420893.3997927,
+    "ast_hash": "28f7d89478e4d6016112d4ec712209bf",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/103002.mp3": {
+    "mtime": 1796420883.9939528,
+    "seen": 1796420893.3997931,
+    "ast_hash": "a96a96ae37fa539421fecf51ffb8d7c9",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/103003.mp3": {
+    "mtime": 1796420883.9979527,
+    "seen": 1796420893.399794,
+    "ast_hash": "504450cbbbf4698bccf6eb8d3b4509e1",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/108001.mp3": {
+    "mtime": 1796420883.9979527,
+    "seen": 1796420893.3997953,
+    "ast_hash": "24255027dec45339192450500c829fd1",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/108002.mp3": {
+    "mtime": 1796420883.9979527,
+    "seen": 1796420893.399796,
+    "ast_hash": "d99119435502450c444cabe77a2ce31b",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/108003.mp3": {
+    "mtime": 1796420883.9979527,
+    "seen": 1796420893.3997967,
+    "ast_hash": "4d6631980a4d2e0354c99b2baa45446d",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/112001.mp3": {
+    "mtime": 1796420884.001953,
+    "seen": 1796420893.3997977,
+    "ast_hash": "f40a32a1bb1cb24d9970d7ec270b7f09",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/112002.mp3": {
+    "mtime": 1796420884.001953,
+    "seen": 1796420893.3997986,
+    "ast_hash": "6bc7cba120aceb81fe2d605ba45d8044",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/112003.mp3": {
+    "mtime": 1796420884.001953,
+    "seen": 1796420893.3997993,
+    "ast_hash": "0c45a213e2df0fab596bbefcc0592d65",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/112004.mp3": {
+    "mtime": 1796420884.001953,
+    "seen": 1796420893.3998,
+    "ast_hash": "4338b0811dcbf128722dfc733737b14f",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/113001.mp3": {
+    "mtime": 1796420884.001953,
+    "seen": 1796420893.3998005,
+    "ast_hash": "0d5493108fcd9ec078ae4556f9273f4f",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/113002.mp3": {
+    "mtime": 1796420884.001953,
+    "seen": 1796420893.3998013,
+    "ast_hash": "42bf3c56bbb9b4fc67cdc9f15cf6f440",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/113003.mp3": {
+    "mtime": 1796420884.0059528,
+    "seen": 1796420893.3998058,
+    "ast_hash": "62d6843d9137241c366b999e65056b5b",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/113004.mp3": {
+    "mtime": 1796420884.0059528,
+    "seen": 1796420893.3998063,
+    "ast_hash": "cb7f2bc9d063e8b501278213f5b798d4",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/113005.mp3": {
+    "mtime": 1796420884.0059528,
+    "seen": 1796420893.399807,
+    "ast_hash": "9b64f9c786ce7218c82d2ccb3658d05f",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/114001.mp3": {
+    "mtime": 1796420884.0059528,
+    "seen": 1796420893.399808,
+    "ast_hash": "d856f41e09348f55ad22f43463c7032b",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/114002.mp3": {
+    "mtime": 1796420884.0059528,
+    "seen": 1796420893.3998096,
+    "ast_hash": "a6a2574b3421af4876652a9c9f2f05d9",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/114003.mp3": {
+    "mtime": 1796420884.0059528,
+    "seen": 1796420893.3998106,
+    "ast_hash": "d3baf231d3125bfea22440d44f85f6d2",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/114004.mp3": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3998115,
+    "ast_hash": "965e138200811a96754b0412a8c73020",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/114005.mp3": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3998127,
+    "ast_hash": "3959b6c451292ade24feccec6625bad8",
+    "semantic_hash": ""
+  },
+  "audio/minshawi/114006.mp3": {
+    "mtime": 1796420884.0099528,
+    "seen": 1796420893.3998137,
+    "ast_hash": "a8b649b0cc39acf40c2d7398745aa8a3",
+    "semantic_hash": ""
+  },
+  "voice/singer_m_a.wav": {
+    "mtime": 1796420884.0375855,
+    "seen": 1796420893.3998146,
+    "ast_hash": "e5d30d41b3e337478bc94d92a1df0178",
+    "semantic_hash": ""
+  }
+}
