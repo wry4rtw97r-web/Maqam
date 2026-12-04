@@ -62,7 +62,8 @@ function wav(m, hz, endDeg, SR = 22050) { const notes = synthNotes(m, endDeg), N
   await p.goto('http://localhost:8123/#train'); await p.waitForTimeout(800);
   await p.evaluate(() => { document.querySelectorAll('.sheet.on,#sheet').forEach(x => x.classList.remove('on')); document.querySelectorAll('#notice').forEach(x => x.hidden = true); });
   const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(__dirname, '..', 'dist', 'sw.js'), 'utf8');
-  rec('الإصدار ٨٫١ واسم ذاكرة الخدمة معاً', /٨٫١ — ٤ ديسمبر/.test(html) && /const C='maqam-v8\.1'/.test(sw), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
+  { const v = (html.match(/VERSION = '([٠-٩]+٫[٠-٩]+) — [^']+'/) || [])[1], n = v ? +v.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.') : 0, s = (sw.match(/const C='maqam-v(\d+\.\d+)'/) || [])[1];
+    rec('الإصدار ٨٫١ فما بعده واسم ذاكرة الخدمة معاً', n >= 8.1 && s === String(n), v + ' / ' + s); } // ٨٫٢: يُقبل ٨٫١ فما بعده بشرط تطابق الرقمين (كان يشترط ٨٫١ بعينه)
   const REL = 'يصيب مثل هذا التقدير في نحو ٩ من كل ١٠ مرات على تسجيلات قرّاء لم تُبنَ عليهم الأداة، ويندر أن يتبيّن له المقام في التجويد المصري.';
   const NOT = 'مقام هذه التلاوة: لم يتبيّن للأداة. الخط المرسوم هو لحن القارئ نفسه مأخوذاً من تسجيله، لا لحن مؤلَّف.', YES = (name, many = '') => `مقام هذه التلاوة — تقدير آلي غير مؤكد: الأقرب ${name}${many}. ${REL} خذ اسم المقام من معلّم.`;
   rec('نص الموثوقية في التطبيق كما قُرّر، ولا يقول «لم تُختبر عليهم»', (await p.evaluate(() => __T.api.EST_REL)) === REL && !/لم تُختبر عليهم/.test(html) && !/من كل ١٠ مرات على قرّاء لم/.test(html), '');

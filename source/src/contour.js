@@ -332,6 +332,70 @@ function estJoin(list) {
     t0 = out[out.length - 1].t + 0.02; for (let k = 0; k < 20; k++) { out.push({ t: t0, c: null, e: 0 }); t0 += 0.02; } }
   return out;
 }
+// ===== ٨٫٢: حارس انجراف القرار في تقدير الآيات المضمومة (التفصيل والقياس في maqam_estimate.md «حارس انجراف القرار (٨٫٢)») =====
+// قد ينجرف قرار القارئ بين الآيات (يرتفع أو ينخفض ربع درجة أو أكثر)، فيصير الضمّ الخام (estJoin ثم maqamEst) خليطاً من قرارين
+// يشبه مقاماً آخر (غالباً «صبا»). الحارس: لكل آية سطح درجات (٨ مقامات × ١٢٠ قراراً) بمنطق maqamEst نفسه، ثم لكل مقام قرار مرجعي واحد
+// يُسمح لكل آية أن تبتعد عنه بعقوبة غاوسية (σ = ٧٠ سنتاً، حتى ±١٥٠)، والدرجة متوسط موزون بمدة الصوت. فإن ابتعدت آية عن المرجع
+// بأكثر من EST_DRIFT.T سنتاً عُدّ ذلك انجرافاً وأُخذ هذا التقدير؛ وإلا فالضمّ كما في ٨٫١ تماماً (النتيجة نفسها بتّاً).
+// الثقة p بالمعايرة نفسها (estProb) على مجموع الصوت. لا يغيّر تقدير الآية الواحدة ولا EST.
+const EST_DRIFT = { T: 25, SIG: 70, DMAX: 150 }; // T: عتبة الانجراف (سنت، اختيرت على dev وحده)؛ SIG وDMAX: انحراف العقوبة وأقصى إزاحة لكل آية (سنت)
+// سطح الدرجات لمسار واحد: نسخة من حساب z في maqamEst (لا يُستدعى maqamEst كي لا تتكرر الحسابات لكل مقام وقرار)
+function estSurf(pts, F, ms, theo, tpl) {
+  const W = EST.W, last = tonicOf(pts, 'last'), low = tonicOf(pts, 'low') || last;
+  const ref = low ? low.c : F.v[Math.floor(F.v.length * 0.1)], lastC = last ? ((last.c % 1200) + 1200) % 1200 : null, M = ms.length;
+  const pri = new Float64Array(120), tAbs = new Float64Array(120), lb = x => { let a = 0, b = F.v.length; while (a < b) { const m = (a + b) >> 1; if (F.v[m] < x) a = m + 1; else b = m; } return a; };
+  for (let s = 0; s < 120; s++) { tAbs[s] = s * 10 + 1200 * Math.round((ref - s * 10) / 1200);
+    pri[s] = W.fin * F.fin[s] - W.below * lb(tAbs[s] - 250) / F.v.length + (lastC == null ? 0 : W.last * Math.exp(-0.5 * (estSd(s * 10, lastC) / 30) ** 2)); }
+  const St = new Float64Array(M * 120), Sl = new Float64Array(M * 120), sq = Float64Array.from(F.Hn, Math.sqrt); let nh = 0; for (let i = 0; i < 120; i++) nh += F.H[i] * F.H[i]; nh = Math.sqrt(nh);
+  ms.forEach((m, k) => { const T = theo[m.id], L = tpl[EST.IDS.indexOf(m.id)], sl = Float64Array.from(L, x => Math.sqrt(x / 1e5)); let nt = 0; for (let i = 0; i < 120; i++) nt += T[i] * T[i]; nt = Math.sqrt(nt);
+    for (let s = 0; s < 120; s++) { let x = 0, y = 0; for (let i = 0, j = s; i < 120; i++, j++) { if (j === 120) j = 0; x += F.H[j] * T[i]; y += sq[j] * sl[i]; } St[k * 120 + s] = x / (nh * nt); Sl[k * 120 + s] = y; } });
+  const norm = S => { const a = Float64Array.from(S).sort(), n = a.length, med = n % 2 ? a[n >> 1] : (a[n / 2 - 1] + a[n / 2]) / 2; return Math.max(a[n - 1] - med, 1e-9); };
+  const rt = norm(St), rl = norm(Sl), Z = new Float64Array(M * 120);
+  for (let k = 0; k < M; k++) for (let s = 0; s < 120; s++) Z[k * 120 + s] = W.theo * St[k * 120 + s] / rt + W.learn * Sl[k * 120 + s] / rl + pri[s];
+  return { F, Z, tAbs, lb };
+}
+// تقدير الآيات المضمومة بالحارس. list كما في estJoin؛ opt.tpl/opt.maqamat كما في maqamEst؛ opt.cache (WeakMap اختياري) يحفظ سطح كل آية
+// بمفتاح مصفوفة نقاطها فلا يُعاد حسابه عند كل آية جديدة (مع القوالب المشحونة وحدها). يعيد null إن لم يُقدَّر شيء؛ وإلا
+// { est (بشكل مخرج maqamEst)، how: 'join' (الضمّ كما في ٨٫١) أو 'drift' (تقدير الحارس)، drift: إزاحة كل مجموعة (الآية القصيرة تُضمّ إلى جارتها) عن قرار السلسلة بالسنت أو null، dmax }
+function estRun(list, opt = {}) {
+  const P = (list || []).filter(p => p && p.length), D = EST_DRIFT;
+  const join = (drift, dmax) => { const e = maqamEst(estJoin(P), opt); return e ? { est: e, how: 'join', drift, dmax } : null; };
+  const all = opt.maqamat || MAQAMAT(), tpl = opt.tpl || EST.TPL, ms = all.filter(m => EST.IDS.includes(m.id));
+  if (P.length < 2 || !ms.length || !tpl) return join(null, 0);
+  const cache = !opt.tpl && !opt.maqamat && opt.cache ? opt.cache : null, theo = estTheo(ms);
+  const one = p => { if (cache && cache.has(p)) return cache.get(p); const F = estFeat(p), S = F ? estSurf(p, F, ms, theo, tpl) : null; if (cache) cache.set(p, S); return S; };
+  // الآية القصيرة (estFeat = null) تُضمّ إلى تاليتها، أو إلى سابقتها إن كانت في الآخر
+  const G = []; let buf = [];
+  for (const p of P) { buf.push(p);
+    if (buf.length === 1) { const S = one(p); if (S) { G.push({ pts: p, S }); buf = []; } }
+    else { const j = estJoin(buf), F = estFeat(j); if (F) { G.push({ pts: j, F }); buf = []; } } }
+  if (buf.length) { if (G.length) { const j = estJoin([G[G.length - 1].pts, ...buf]); G[G.length - 1] = { pts: j, F: estFeat(j) }; }
+    else { const j = buf.length > 1 ? estJoin(buf) : buf[0], F = estFeat(j); if (F) G.push({ pts: j, F }); } }
+  if (G.length < 2) return join(null, 0);
+  const SS = G.map(g => g.S || estSurf(g.pts, g.F, ms, theo, tpl)), M = ms.length, N = SS.length, R = Math.round(D.DMAX / 10), kap = 1 / EST.CAL.bm;
+  let V = 0; for (const S of SS) V += S.F.voiced; const w = SS.map(S => S.F.voiced / V);
+  const pen = new Float64Array(2 * R + 1); for (let d = -R; d <= R; d++) pen[d + R] = kap * (d * 10) ** 2 / (2 * D.SIG * D.SIG);
+  // لكل مقام: أفضل قرار مرجعي r، ولكل آية أفضل إزاحة عنه بالعقوبة؛ الدرجة متوسط موزون بمدة الصوت
+  const sc = new Float64Array(M), sh = new Int32Array(M), offs = [], arg = new Int32Array(N);
+  for (let k = 0; k < M; k++) { let bZ = -Infinity, bR = 0, bA = null;
+    for (let r = 0; r < 120; r++) { let Zr = 0;
+      for (let i = 0; i < N; i++) { const z = SS[i].Z; let bz = -Infinity, bd = 0;
+        for (let d = -R; d <= R; d++) { const v = z[k * 120 + (r + d + 120) % 120] - pen[d + R]; if (v > bz) { bz = v; bd = d; } }
+        Zr += w[i] * bz; arg[i] = bd; }
+      if (Zr > bZ) { bZ = Zr; bR = r; bA = Int32Array.from(arg); } }
+    sc[k] = bZ; sh[k] = bR; offs.push(bA); }
+  const res = ms.map((m, k) => ({ m, id: m.id, s: sc[k], shift: sh[k], k })); res.sort((a, b) => b.s - a.s);
+  const best = res[0], drift = Array.from(offs[best.k], d => d * 10), dmax = Math.max(...drift.map(Math.abs));
+  if (!(dmax > D.T)) return join(drift, dmax); // لا انجراف يُعتدّ به: الضمّ كما في ٨٫١ بتّاً
+  // القرار المطلق من آخر آية (قرار السلسلة + إزاحتها) لكل مقام، ثم ضبطه بوسيط إطاراتها القريبة (±٤٠ سنتاً) كما في maqamEst
+  const A = SS[N - 1]; for (const x of res) { x.tonicC = A.tAbs[(x.shift + offs[x.k][N - 1] + 120) % 120]; delete x.k; }
+  const second = res[1] || null, margin = second ? best.s - second.s : 0;
+  const lo = A.lb(best.tonicC - 40), hi = A.lb(best.tonicC + 40); if (hi - lo >= 5) best.tonicC = A.F.v[(lo + hi) >> 1];
+  let notes = 0; const v = []; for (const S of SS) { notes += S.F.notes; for (const x of S.F.v) v.push(x); } v.sort((a, b) => a - b);
+  const est = { best, second, top: res.slice(0, 3), all: res, margin, voiced: V, notes, span: v[Math.floor(v.length * 0.95)] - v[Math.floor(v.length * 0.05)] };
+  est.p = estProb(margin, V); est.sure = est.p >= EST.GATE.p && V >= EST.GATE.voiced; est.level = est.sure ? 2 : 0;
+  return { est, how: 'drift', drift, dmax };
+}
 // المسار الكامل لتلاوة القارئ (يستعمله التطبيق وأداة التحقق): الطبقة ← القرار ← خط اللحن المنقول إلى القرار ← الثقة والمقام
 CT.analyse = function (tr, opt = {}) {
   const vo = tr.map(p => ({ t: p.t, cAbs: p.f ? 1200 * Math.log2(p.f / 55) : null, e: p.e }));
@@ -358,4 +422,4 @@ CT.analyse = function (tr, opt = {}) {
   return { vo, segs, tonicAbs, shift, ref, ct, conf, est, tonicInfo: { how: forced ? 'est' : tn.how, hold: !forced && tn.hold ? { t0: tn.hold.t0, t1: tn.hold.t1, c: tn.hold.c } : null },
     maqam: fit && { id: fit.best.m.id, s: +fit.best.s.toFixed(3), fam: fit.best.fam, second: fit.second && fit.second.m.id, s2: fit.second && +fit.second.s.toFixed(3), margin: fit.margin, clear: fit.clear, p: +est.p.toFixed(3), level: est.level }, fit };
 };
-if (typeof module !== 'undefined') module.exports = { CT, median, segments, guessMaqam, peakdet, holdsOf, tonicOf, confOf, maqamFit, pitchHist, EST, maqamEst, estFeat, estJoin, estProb, estTheo, estNotes };
+if (typeof module !== 'undefined') module.exports = { CT, median, segments, guessMaqam, peakdet, holdsOf, tonicOf, confOf, maqamFit, pitchHist, EST, maqamEst, estFeat, estJoin, estProb, estTheo, estNotes, EST_DRIFT, estSurf, estRun };

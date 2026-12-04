@@ -58,7 +58,7 @@ T([1, 2, 3, 33], 'بيانات', async () => {
   const nk = D.maqamat.length === 8 && D.maqamat.every(m => !m.parent && !m.diff) && !M.shahnaz && !M.hijazkar;
   rec(1, ok && nk, `فحص القوالب والغمّاز في البناء: ${ok ? 'ينجح' : 'يفشل ' + info}; ثمانية أصول بلا فروع: ${nk}; سيكاه: ${JSON.stringify(M.sikah.ajnas.map(j => [j.name, j.from, j.to]))}`);
   { const st = D.lessons.find(l => l.id === 'tabaqat').steps[1]; rec(2, !M.muhayyar && st.a === 'train' && st.m === 'bayati' && st.ex === 'nuzul', 'خطوة النزول من الجواب (كانت على المحيّر) = ' + JSON.stringify([st.m, st.ex])); }
-  const t5 = DIST.includes('قيل البياتي منقولاً إلى النوا، وعند الماليزيين النوا طبقة وسطى، فقد يكون اسم طبقة (M2، M3)');
+  const t5 = DIST.includes('قيل هو البياتي منقولاً إلى النوا، وعند الماليزيين النوا طبقة وسطى، فقد يكون اسم طبقة (M2، M3)');
   const t6 = DIST.includes('الغالب عند المعلّمين الافتتاح بالبياتي على القرار والختم على القرار لا الجواب. والشرط في المسابقات الماليزية أن يُختم بمقام الافتتاح، وبعضهم يبدأ بالرست');
   const t10 = DIST.includes('من كتاب علم الصوت والمهارات الصوتية (مركز المعارف ٢٠٢١)، ونفع الحبس غير مثبت بحثياً'), no = !DIST.includes('تتفق المصادر');
   rec(3, t5 && t6 && t10 && no, `خ٥ ${t5} · خ٦ ${t6} · خ١٠ ${t10} · لا «تتفق المصادر» ${no}`);

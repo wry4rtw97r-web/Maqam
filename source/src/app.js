@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٨٫١ — ٤ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٨٫٢ — ٤ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -1550,14 +1550,18 @@ function useVo(tr, dur) {
 // ٨٫١: مسارات آيات المقطع المحمَّل (القارئ والسورة ومحرّك التحليل ومصدر الصوت أنفسها) تُضمّ في مسار واحد يُقدَّر مرة واحدة بقرار واحد.
 // المفتاح رقم الآية، فتكرار الآية نفسها في دورات المقطع لا يزيد المادة ولا الثقة؛ ولا تُضمّ آيتان من مصدرين مختلفين (تسجيلان قد يختلف قرارهما).
 const RUN = new Map();
+// ٨٫٢: سطح درجات كل آية محفوظ بمفتاح مسارها في RUN (يزول بزوالها)، فلا يُعاد حسابه لكل آية جديدة في حارس الانجراف (estRun)
+const RUN_SURF = new WeakMap();
 const ayatAr = n => n === 2 ? 'آيتين' : n >= 3 && n <= 10 ? AR_DIG(n) + ' آيات' : AR_DIG(n) + ' آية';
 const runSrc = url => String(url || '').replace(/[?#].*$/, '').replace(/[^/]*$/, '');
 function runEst(q) {
+  q.runDrift = null;
   const [rc, su] = String(q.key || '').split(':'), eng = S.engine === 'ess' ? 'e' : 'y', src = runSrc(q.url), w = T.seq || seqWant();
   if (q.key && q.vo && !(q.conf && q.conf.low)) { const k = q.key + ':' + eng; RUN.delete(k); RUN.set(k, { src, pts: q.vo.map(p => ({ t: p.t, c: p.cAbs, e: p.e })) }); while (RUN.size > 12) RUN.delete(RUN.keys().next().value); }
   if (!w || !q.key || w.rc.id !== rc || String(w.su.n) !== su) return null;
   const L = []; for (let i = w.from; i <= w.to; i++) { const r = RUN.get(rc + ':' + su + ':' + i + ':' + eng); if (r && r.src === src) L.push(r.pts); }
-  if (L.length < 2) return null; const e = maqamEst(estJoin(L)); return e ? { est: e, n: L.length } : null;
+  // ٨٫٢: حارس انجراف القرار (estRun في contour.js): إن انجرف قرار القارئ بين الآيات (> EST_DRIFT.T سنتاً) قُدِّر بقرار لكل آية، وإلا فالضمّ كما في ٨٫١
+  if (L.length < 2) return null; const r = estRun(L, { cache: RUN_SURF }); q.runDrift = r ? { how: r.how, dmax: r.dmax, drift: r.drift } : null; return r && r.est ? { est: r.est, n: L.length } : null;
 }
 // عبارة الموثوقية: تُعرض فقط عند البوابة (ثقة ≥ ٠٫٩ وصوت ≥ ٢٥ ث)؛ أرقامها من جداول notes/استقراء شامل/maqam_estimate.md لهذا الشرط نفسه
 const EST_REL = 'يصيب مثل هذا التقدير في نحو ٩ من كل ١٠ مرات على تسجيلات قرّاء لم تُبنَ عليهم الأداة، ويندر أن يتبيّن له المقام في التجويد المصري.';
@@ -2536,7 +2540,7 @@ badges(); Store.remote(); KV.set('rv', null).catch(() => { }); try { localStorag
 if (S.inst === 'singer') RV.auto(); // ٧٫٦: تجهيز الصوت البشري عند الفتح
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { RUN, runEst, runSrc, estJoin, maqamEst, EST, EST_REL, setQariTonic, TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, HV, wavPCM, wavSegs, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback, solRow, solOf, lessonList, lessonOpen, lessonDone }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { RUN, runEst, runSrc, estJoin, maqamEst, estRun, EST_DRIFT, EST, EST_REL, setQariTonic, TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, HV, wavPCM, wavSegs, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback, solRow, solOf, lessonList, lessonOpen, lessonDone }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
