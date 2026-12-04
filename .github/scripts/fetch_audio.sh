@@ -78,7 +78,7 @@ for id in $(awk '!/^#/ && NF >= 3 {print $1}' "$MAN" | sort -u); do
   mkdir -p "$ROOT/audio/$id"
   if [ -n "$cur" ] && [ "$cur" != "$want" ]; then
     echo "$id: source $cur -> $want, replacing files"
-    rm -f "$ROOT/audio/$id"/*.mp3 "$ROOT/audio/$id"/segments_*.json
+    rm -f "$ROOT/audio/$id"/*.mp3 "$ROOT/audio/$id"/segments_*.json "$ROOT/audio/$id"/words_*.json # ٨٫٤: محاذاة الكلمات الآلية تخصّ الملفات القديمة
   fi
   printf '%s\n' "$want" > "$ROOT/audio/$id/SOURCE"
   case "$want" in

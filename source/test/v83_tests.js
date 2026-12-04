@@ -33,11 +33,12 @@ let fails = 0; const rec = (n, ok, info) => { if (!ok) fails++; console.log(`${o
   rec('الحصري ١:٢: توقيت المصدر يوافق الصوت فيبقى دقيقاً', h.q.exact && !h.q.segBad && h.Wd[0].a <= h.ct.t0 + 1e-9 && h.Wd.every(w => w.exact), `${(h.Wd[0].a - h.ct.t0).toFixed(2)}`);
   // ---------- الواجهة ----------
   const html = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(ROOT, 'dist', 'sw.js'), 'utf8');
-  rec('الإصدار ٨٫٣ واسم ذاكرة الخدمة معاً', /VERSION = '٨٫٣ — /.test(html) && /const C='maqam-v8\.3'/.test(sw), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
+  rec('الإصدار ٨٫٣ فما بعده واسم ذاكرة الخدمة معاً', /VERSION = '٨٫[٣-٩] — /.test(html) && /const C='maqam-v8\.[3-9]'/.test(sw), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route(/^https?:\/\/(?!localhost)/, r => r.abort());
-  await p.route('**/audio/**', r => { const u = new URL(r.request().url()), f = path.join(AUD, u.pathname.replace(/^.*\/audio\//, '')); return fs.existsSync(f) ? r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'Content-Type': f.endsWith('.json') ? 'application/json' : 'audio/mpeg' } }) : r.fulfill({ status: 404, body: '' }); });
+  // ٨٫٤: ملفات words_ (المحاذاة الآلية) تُحجب هنا ليبقى هذا الاختبار على مسار توقيتات المصدر وحده
+  await p.route('**/audio/**', r => { const u = new URL(r.request().url()), f = path.join(AUD, u.pathname.replace(/^.*\/audio\//, '')); return fs.existsSync(f) && !/words_/.test(f) ? r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'Content-Type': f.endsWith('.json') ? 'application/json' : 'audio/mpeg' } }) : r.fulfill({ status: 404, body: '' }); });
   await p.addInitScript(t => { localStorage.setItem('ayah:4', t['001004']); localStorage.setItem('ayah:2', t['001002']); }, txt);
   await p.addInitScript(() => localStorage.setItem('maqam-trainer-v1', JSON.stringify({ healthAck: true, micCheck: { reliable: true, drop: 0, at: 1 }, qarar: 147, earHinted: true, disclaimerAck: true, followQ: false })));
   await p.goto('http://localhost:8123/#train'); await p.waitForTimeout(800);

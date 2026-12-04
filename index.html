@@ -599,6 +599,12 @@ const CT = {
   // ٦٫٦: توقيتات الكلمات من Quran.com: [[رقم الكلمة، بداية م ث، نهاية م ث], ...] — تُقبل أشكال أخرى ويُكتشف بدء العدّ (٠ أو ١)
   // ٨٫٣: الشكل الرباعي [ترتيب المقطع، رقم الكلمة، بداية، نهاية]: رقم الكلمة هو الثالث من الآخر لا الأول
   segNorm(raw) {
+    // ٨٫٤: الشكل الثاني {v:2, w:[[رقم الآية، رقم الكلمة، بداية م ث، نهاية م ث], ...]} بترتيب الزمن: محاذاة آلية لكل كلمة على ملف القارئ نفسه.
+    // رقم الكلمة قد يتكرر (القارئ يعيد)، ورقم الآية قد يكون آية سابقة من السورة (يعيد ما قبلها)، و٠ البسملة، و−١ كلام ليس من الآية
+    if (raw && !Array.isArray(raw) && raw.v === 2 && Array.isArray(raw.w)) {
+      const seq = []; for (const e of raw.w) { if (!Array.isArray(e) || e.length < 4) continue; const n = e.slice(0, 4).map(Number); if (n.some(v => !isFinite(v)) || n[2] < 0 || n[3] <= n[2]) continue; seq.push(n); }
+      if (!seq.length) return null; seq.sort((a, b) => a[2] - b[2]); seq.v2 = true; return seq;
+    }
     if (!Array.isArray(raw)) return null; const out = [];
     for (const e of raw) { if (!Array.isArray(e) || e.length < 3) continue; const n = e.map(Number); if (n.some(v => !isFinite(v))) continue;
       const w = n[Math.max(0, n.length - 3)], s = n[n.length - 2], t = n[n.length - 1]; if (w < 0 || s < 0 || t <= s) continue; out.push([w, s, t]); }
@@ -606,8 +612,9 @@ const CT = {
     return out.sort((a, b) => a[1] - b[1]);
   },
   // محاذاة دقيقة: كل كلمة في زمنها المسجّل (منقولاً بإزاحة بداية التحليل)؛ وما فات من الكلمات يُوزَّع بين جاريه بعدد الحروف
-  exact(words, seg, shift = 0) {
+  exact(words, seg, shift = 0, q = null) {
     const N = words.length; if (!N || !seg || !seg.length) return null;
+    if (seg.v2) return CT.exact2(words, seg, shift, q);
     if (Math.max(...seg.map(e => e[0])) > N) return null; // عدد الكلمات لا يطابق النص: المحاذاة التقريبية أسلم
     const by = new Array(N).fill(null);
     for (const [w, s, e] of seg) { const i = w - 1, a = s / 1000 - shift, b = e / 1000 - shift; by[i] = by[i] ? { a: Math.min(by[i].a, a), b: Math.max(by[i].b, b) } : { a, b }; }
@@ -621,9 +628,25 @@ const CT = {
     for (let i = 1; i < N; i++) if (by[i].a < by[i - 1].b) { const m = (by[i].a + by[i - 1].b) / 2; by[i - 1].b = Math.max(by[i - 1].a + 0.01, m); by[i].a = by[i - 1].b; }
     return words.map((w, i) => ({ ...w, a: by[i].a, b: Math.max(by[i].a + 0.01, by[i].b), exact: !by[i].fill }));
   },
+  // ٨٫٤: تتابع الكلمات كما نطقها القارئ: كلمة الآية قد تتكرر (i رقمها، a0 أول نطق لها)، وكلمات آية سابقة أو كلام خارج الآية تُعلَّم pre
+  exact2(words, seg, shift, q) {
+    const N = words.length, ay = q ? q.ay : null, ctx = (q && q.ctx) || {}, out = [], first = {}; if (ay == null) return null;
+    for (const [ya, w, s, e] of seg) {
+      const a = s / 1000 - shift, b = e / 1000 - shift;
+      if (ya !== ay && !(Number.isInteger(ya) && ya >= -1 && ya < ay)) return null; // رقم آية ليس هذه الآية ولا آية قبلها: ملف فاسد
+      if (ya === ay) { const W = words[w - 1]; if (!W) return null; if (first[w] == null) first[w] = a; out.push({ ...W, a, b, exact: true, i: w - 1, a0: first[w] }); }
+      else { const C = ya >= 0 && ctx[ya] ? ctx[ya][w - 1] : null; out.push({ w: C ? C.w : '⋯', n: C ? C.n : 1, a, b, exact: true, i: -1, pre: true }); }
+    }
+    if (Object.keys(first).length < N) return null; // كل كلمة من الآية تُنطق مرة على الأقل
+    for (let i = 1; i < out.length; i++) if (out[i].a < out[i - 1].b) { const m = (out[i].a + out[i - 1].b) / 2; out[i - 1].b = Math.max(out[i - 1].a + 0.01, m); out[i].a = out[i - 1].b; }
+    out.forEach(o => { o.b = Math.max(o.a + 0.01, o.b); }); for (let i = 1; i < out.length; i++) if (out[i].a < out[i - 1].a) return null; // تداخل كامل: ملف فاسد
+    if (q) q.rep = seg.some(e => e[0] >= 1 && e[0] !== ay) || out.filter(o => !o.pre).length > N; // إعادة: كلمة من الآية تكررت أو آية سابقة أُعيدت (لا البسملة ولا كلام خارج الآية)
+    return out;
+  },
   wordsFor(q, ct) {
     const W = q && q.text ? CT.words(q.text) : []; if (q) q.exact = false; if (!W.length) return [];
-    let ex = q.wseg ? CT.exact(W, q.wseg, q.shift || 0) : null; q.segBad = false;
+    q.rep = false; let ex = q.wseg ? CT.exact(W, q.wseg, q.shift || 0, q) : null; q.segBad = false;
+    if (!ex && q.wseg && q.wseg.alt) { q.rep = false; ex = CT.exact(W, q.wseg.alt, q.shift || 0, q); } // ٨٫٤: محاذاة آلية لا تصلح لهذه الآية ← توقيت المصدر إن وُجد
     if (ex && ct && !CT.segOk(ex, ct)) { ex = null; q.segBad = true; } // ٨٫٣: توقيتات لا توافق صوت القارئ نفسه ← المحاذاة بالصوت
     if (ex && ct) CT.segSnap(ex, ct);
     q.exact = !!ex; return ex || CT.align(ct, W);
@@ -966,7 +989,7 @@ const Ess = (() => {
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٨٫٣ — ٤ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٨٫٤ — ٥ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -1107,6 +1130,8 @@ const AE = {
   silOn() { const a = this.sil; if (!a || MIC.all.size || this.hold) return; try { if (a.paused) a.play().catch(() => { }); } catch (e) { } },
   silOff() { try { if (this.sil) this.sil.pause(); } catch (e) { } },
   bus() { const g = this.ctx.createGain(); g.connect(this.out); this.buses.add(g); return g; },
+  // ٨٫٤: مهلة مخرج الصوت (سماعة لاسلكية نحو ٠٫٢ ث): ما يُسمع يتأخر عن ساعة السياق بهذا القدر، فيُطرح من زمن العرض حيث يُشغَّل صوت
+  lat() { const c = this.ctx, v = c ? +c.outputLatency : 0; return isFinite(v) && v > 0 ? Math.min(0.6, v) : 0; },
   kill(g, fade = 0.06) { if (!g) return; const t = this.ctx.currentTime; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); } catch (e) { } setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fade * 1000 + 120); this.buses.delete(g); },
   stopAll() { for (const g of [...this.buses]) this.kill(g); this.droneOff(); },
   noise() { if (this._noise) return this._noise; const n = this.ctx.sampleRate; const b = this.ctx.createBuffer(1, n, n); const d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (this._noise = b); },
@@ -1259,17 +1284,17 @@ const Chart = {
   buildStrip(PWd) {
     const md = this.mode();
     if (md === 'qari') {
-      const q = T.qari, key = [this.ct && this.ct.dur, q && q.text, PWd, this.FS(), q && q.wseg ? q.wseg.length : 0, q && q.shift].join('|');
+      const q = T.qari, key = [this.ct && this.ct.dur, q && q.text, PWd, this.FS(), q && q.wseg ? q.wseg.length : 0, q && q.shift, q && q.ctx ? 1 : 0].join('|');
       if (this.strip && this.strip.key === key && this.strip.ct === this.ct) return this.strip;
       const ct = this.ct, words = CT.wordsFor(q, ct), f = this.fontW(), gap = this.FS() * 0.45;
-      const segs = words.map(w => ({ a: w.a, b: w.b, w: w.w, ex: !!w.exact, minW: this.tw(w.w, f) + gap }));
+      const segs = words.map(w => ({ a: w.a, b: w.b, w: w.w, ex: !!w.exact, i: w.i, a0: w.a0, pre: !!w.pre, minW: this.tw(w.w, f) + gap }));
       const S2 = this.mkStrip(segs, Math.max(44, PWd / 6), Math.min(0, ct.t0, words.length ? words[0].a : 0) - 0.3); S2.key = key; S2.ct = ct; S2.t0 = Math.min(ct.t0, words.length ? words[0].a : ct.t0); S2.t1 = Math.max(ct.dur, words.length ? words[words.length - 1].b : 0); S2.font = f; S2.exact = !!(q && q.exact);
       const anchors = S2.A.map(a => a[0]);
       S2.runs = ct.runs.map(r => ({ x0: S2.sx(r.t0), x1: S2.sx(r.t1), P: CT.slice(r, r.t0, r.t1, anchors).map(p => [S2.sx(p.t), p.c]) }));
       S2.moves = ct.moves.map(m => { const c = CT.at(ct, m.at); if (c == null) return null; const t1 = Math.max(m.a.t, m.at - 0.1), t2 = Math.min(m.b.t, m.at + 0.1); return { dir: m.dir > 0 ? 'up' : 'down', x: S2.sx(m.at), c, x1: S2.sx(t1), c1: CT.at(ct, t1) ?? c, x2: S2.sx(t2), c2: CT.at(ct, t2) ?? c }; }).filter(Boolean);
       S2.orns = ct.orns.map(o => ({ x0: S2.sx(o.t0), x1: S2.sx(o.t1), c: Math.max(CT.at(ct, o.t0) ?? -1e9, CT.at(ct, o.t1) ?? -1e9) })).filter(o => o.c > -1e8 && o.x1 - o.x0 >= 8);
       S2.peak = { x: S2.sx(ct.peak.t), c: ct.peak.c };
-      S2.labels = segs.map(s => ({ w: s.w, a: s.a, b: s.b, x: (s.x0 + s.x1) / 2, x0: s.x0, x1: s.x1, ex: s.ex }));
+      S2.labels = segs.map((s, k) => ({ w: s.w, a: s.a, b: s.b, x: (s.x0 + s.x1) / 2, x0: s.x0, x1: s.x1, ex: s.ex, i: s.i ?? k, a0: s.a0 ?? s.a, pre: s.pre }));
       S2.degs = [...new Set(ct.runs.flatMap(r => r.pts.map(p => nearestDeg(this.m, p.c))))];
       return (this.strip = S2);
     }
@@ -1392,7 +1417,8 @@ const Chart = {
     g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; try { g.direction = 'rtl'; } catch (e) { }
     for (const l of st.labels) { const x = X(l.x); if (x < L - 60 || x > R + 60) continue; if (st.ov && !l.fit) continue; const cur = playing && an >= l.a && an < l.b;
       g.font = md === 'qari' ? (cur ? '700 ' : '') + st.font : st.font; const tw = g.measureText(l.w).width || 1, fr = (Math.min(this.W - 2, x + tw / 2) - Math.max(2, x - tw / 2)) / tw, fa = clamp((fr - 0.55) / 0.4, 0, 1); if (!fa) continue; // الكلمة عند حافة اللوحة تظهر تدريجياً لا مقطوعة
-      const mi = l.i ?? st.labels.indexOf(l); if (md === 'qari' && S.memo && !(playing && an >= l.a) && !(S.memo === 2 && mi % 2 === 0)) { if (S.memo === 1) { const h = memoHead(l.w); g.textAlign = 'right'; g.fillStyle = C.ink; g.globalAlpha = fa * 0.8; g.fillText(h, x + tw / 2, y); g.textAlign = 'center'; continue; } g.globalAlpha = fa * 0.5; g.strokeStyle = C.mute; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - tw / 2 + 3, y - 4); g.lineTo(x + tw / 2 - 3, y - 4); g.stroke(); continue; } // ٧٫٠ وضع الحفظ: خط مكان الكلمة حتى ينطقها القارئ
+      if (l.pre) { g.fillStyle = cur ? C.lap : C.mute; g.globalAlpha = fa * 0.7; g.fillText(l.w, x, y); out.push({ w: l.w, x, y, cur, pre: true }); continue; } // ٨٫٤: ما يعيده القارئ من آية سابقة: باهت، بلا ألوان تجويد ولا إخفاء
+      const mi = l.i ?? st.labels.indexOf(l); if (md === 'qari' && S.memo && !(playing && an >= (l.a0 ?? l.a)) && !(S.memo === 2 && mi % 2 === 0)) { if (S.memo === 1) { const h = memoHead(l.w); g.textAlign = 'right'; g.fillStyle = C.ink; g.globalAlpha = fa * 0.8; g.fillText(h, x + tw / 2, y); g.textAlign = 'center'; continue; } g.globalAlpha = fa * 0.5; g.strokeStyle = C.mute; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - tw / 2 + 3, y - 4); g.lineTo(x + tw / 2 - 3, y - 4); g.stroke(); continue; } // ٧٫٠ وضع الحفظ: خط مكان الكلمة حتى ينطقها القارئ
       g.fillStyle = cur ? C.lap : C.ink; g.globalAlpha = fa * (md === 'ex' && playing && an > l.b ? 0.55 : 1); g.fillText(l.w, x, y); if (md === 'qari') TJ.paint(g, l.w, mi, x, y, tw, this.FS()); out.push({ w: l.w, x, y, cur }); }
     g.restore(); this.labelVis = out;
   },
@@ -1464,7 +1490,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /* ================= خط اللحن (٦٫٤): لحن القارئ مبسّطاً بأسهم الصعود والنزول، كلوح المعلّم ================= */
 // ٦٫٧: دوال اللحن الصِّرفة في contour.js؛ هنا ما يتعلّق بالواجهة فقط
 Object.assign(CT, {
-  hint() { const ap = document.querySelector('#ctCard [data-approx]'); if (!ap) return; const q = Chart.mode() === 'qari', ex = q && T.qari && T.qari.exact; ap.hidden = !q; ap.textContent = ex ? ' · المحاذاة دقيقة' : q && T.qari && T.qari.segBad ? ' · المحاذاة تقريبية (توقيتات المصدر لا توافق صوت القارئ في هذه الآية)' : ' · المحاذاة تقريبية'; ap.dataset.segbad = q && T.qari && T.qari.segBad ? '1' : '0'; ap.dataset.exact = ex ? '1' : '0'; },
+  hint() { const ap = document.querySelector('#ctCard [data-approx]'); if (!ap) return; const q = Chart.mode() === 'qari', ex = q && T.qari && T.qari.exact; ap.hidden = !q; ap.textContent = ex ? ' · المحاذاة دقيقة' + (T.qari.rep ? ' · القارئ يعيد هنا بعض ما سبق' : '') : q && T.qari && T.qari.segBad ? ' · المحاذاة تقريبية (توقيتات المصدر لا توافق صوت القارئ في هذه الآية)' : ' · المحاذاة تقريبية'; ap.dataset.segbad = q && T.qari && T.qari.segBad ? '1' : '0'; ap.dataset.exact = ex ? '1' : '0'; },
   // رأس سهم: الرأس عند (x,y) باتجاه (ux,uy)
   head(x, y, ux, uy, L = 11, W = 5.5) { const bx = x - ux * L, by = y - uy * L, px = -uy * W, py = ux * W; return [[x, y], [bx + px, by + py], [bx - px, by - py]]; },
   // اتجاه السهم على الشاشة: من الوتر، بزاوية بين ٣٥° و٧٠° ليُقرأ الصعود والنزول بوضوح
@@ -1717,11 +1743,11 @@ function startPlayback(mode, opts = {}) { // mode: listen | live
   const mm = $('#micMsg'); if (mm) { mm.hidden = true; mm.textContent = ''; }
   if (s.guard && !S.earHinted) { S.earHinted = true; Store.save(); toast('نصيحة: استعمل سماعة أذن، فصوت النغمة من مكبّر الجوال يدخل الميكروفون ويصعّب المطابقة.', 7000); }
   if (!quran) for (let k = 0; k < 3; k++) AE.tick(t0 - 2 + k);
-  if (mode === 'live') { T.lastRec = null; Chart.live = { ok: 0, n: 0, level: 0 }; if (s.rec) { try { s.rec.start(); s.recAt = ctx.currentTime; } catch (e) { s.rec = null; } } }
-  T.sess = s; setBtns(mode); ctView();
+  if (mode === 'live') { T.lastRec = null; Chart.live = { ok: 0, n: 0, level: 0 }; if (s.rec) { try { s.rec.start(); s.recAt = ctx.currentTime; s.recLat = AE.lat(); } catch (e) { s.rec = null; } } }
+  s.latOn = !quran; T.sess = s; setBtns(mode); ctView();
   const loop = () => {
     if (T.sess !== s) return;
-    const t = ctx.currentTime - s.t0, dt = Math.min(0.1, Math.max(0, t - (s.lastT ?? t))); s.lastT = t; Chart.now = t;
+    const t = Math.max(s.lastT ?? -1e9, ctx.currentTime - s.t0 - (s.latOn ? AE.lat() : 0)), dt = Math.min(0.1, Math.max(0, t - (s.lastT ?? t))); s.lastT = t; Chart.now = t; // ٨٫٤: في غير القرآن يتبع المستخدم دقّات العدّ والنغمات كما يسمعها
     $('#count').textContent = t < 0 ? AR_DIG(Math.ceil(-t)) : '';
     if (s.mode === 'live') liveFrame(s, t, dt);
     if (s.ref) { if (!s.followQ) s.rt = t; Chart.rmap = s.rmap; Chart.rnow = s.rt; CT.cursor(s.rt >= 0 ? s.rt : null); }
@@ -1733,7 +1759,7 @@ function startPlayback(mode, opts = {}) { // mode: listen | live
 }
 // حفظ تسجيل الجلسة المباشرة لتسمع أداءك مع اللوحة
 function saveRec(s) {
-  const meta = { targets: s.targets, voice: s.voice, off: (s.recAt || s.t0) - s.t0, m: T.m, kind: T.kind };
+  const meta = { targets: s.targets, voice: s.voice, off: (s.recAt || s.t0) - s.t0 - (s.latOn ? (s.recLat ?? AE.lat()) : 0), m: T.m, kind: T.kind };
   s.rec.onstop = async () => {
     try {
       const blob = new Blob(s.chunks, { type: s.rec.mimeType || 'audio/mp4' }); const ab = await blob.arrayBuffer();
@@ -1748,7 +1774,7 @@ function replayLive() {
   Chart.overview = false; Chart.targets = L.targets; Chart.voice = L.voice;
   const src = ctx.createBufferSource(); src.buffer = L.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.1; src.start(st);
   const s = { mode: 'replay', src, bus, end: L.buf.duration + 0.2 }; T.sess = s; setBtns('busy');
-  const loop = () => { if (T.sess !== s) return; const el = ctx.currentTime - st; Chart.now = el + L.off; Chart.draw(); if (el > s.end) { stopSession(true); return; } T.raf = requestAnimationFrame(loop); };
+  const loop = () => { if (T.sess !== s) return; const el = ctx.currentTime - st - AE.lat(); Chart.now = el + L.off; Chart.draw(); if (el > s.end) { stopSession(true); return; } T.raf = requestAnimationFrame(loop); };
   T.raf = requestAnimationFrame(loop);
 }
 const MIC = { all: new Set(), gen: 0, err: null };
@@ -2223,7 +2249,7 @@ function ayahUrls(rc, su, a) { return [localUrl(rc, su, a), ...extUrls(rc, su, a
 const WSEG = new Map();
 function loadSegs(rc, su) {
   const k = rc.id + ':' + su.n;
-  if (!WSEG.has(k)) WSEG.set(k, !LOCAL_AUDIO.has(rc.id) ? Promise.resolve(null) : fetch(`audio/${rc.id}/segments_${pad3(su.n)}.json`).then(r => r.ok ? r.json() : null).then(j => j && typeof j === 'object' && !Array.isArray(j) ? j : null).catch(() => null).then(j => { if (!j) WSEG.delete(k); return j; }));
+  if (!WSEG.has(k)) WSEG.set(k, !LOCAL_AUDIO.has(rc.id) ? Promise.resolve(null) : Promise.all(['words', 'segments'].map(n => fetch(`audio/${rc.id}/${n}_${pad3(su.n)}.json`).then(r => r.ok ? r.json() : r.status === 404 ? null : Promise.reject(r.status)).then(j => j && typeof j === 'object' && !Array.isArray(j) ? j : null).catch(() => undefined))).then(([w, g]) => { if (w === undefined || g === undefined || (!w && !g)) WSEG.delete(k); return w || g ? { w: w || {}, g: g || {} } : null; })); // ٨٫٤: words_ (محاذاة آلية لكل كلمة) تغلب segments_ (توقيتات المصدر)
   return WSEG.get(k);
 }
 const rcLabel = r => r.name + (LOCAL_AUDIO.has(r.id) ? '' : ' (قد لا يعمل)');
@@ -2358,8 +2384,11 @@ async function prepAyah0(rc, su, ay, bg) {
   const key = rc.id + ':' + su.n + ':' + ay, urls = ayahUrls(rc, su, ay), fg = () => !bg && T.qari && T.qari.key === key;
   const textP = ayahText(su, ay), segP = loadSegs(rc, su), F = await fetchAyah(urls, 15000), buf = F.buf, url = F.url || F.play;
   // ٦٫٦: توقيتات الكلمات تصلح للملف المحلي وحده (جُلبا معاً من المصدر نفسه)
-  const SJ = await segP, wseg = /^audio\//.test(url || '') && SJ ? CT.segNorm(SJ[pad3(su.n) + pad3(ay)]) : null;
-  const P = { key, rc, su, ay, urls, tries: F.tries, url, wseg, buf, textP };
+  const SJ = await segP, sk = pad3(su.n) + pad3(ay), wsW = /^audio\//.test(url || '') && SJ ? CT.segNorm(SJ.w[sk]) : null, wsG = /^audio\//.test(url || '') && SJ ? CT.segNorm(SJ.g[sk]) : null, wseg = wsW || wsG; if (wsW && wsG) wsW.alt = wsG; // ٨٫٤: المحاذاة الآلية أولاً، وتوقيت المصدر احتياطاً لهذه الآية
+  // ٨٫٤: نصوص الآيات السابقة التي يعيدها القارئ في هذا الملف (من المصدر نفسه)، و٠ = البسملة
+  const cay = wseg && wseg.v2 ? [...new Set(wseg.map(e => e[0]).filter(a => Number.isInteger(a) && a >= 0 && a < ay))] : [];
+  const ctxP = cay.length ? Promise.all(cay.map(a => a === 0 ? BASM : ayahText(su, a))).then(ts => { const m = {}; ts.forEach((t, i) => { if (t) m[cay[i]] = CT.words(t); }); return m; }).catch(() => ({})) : null;
+  const P = { key, rc, su, ay, urls, tries: F.tries, url, wseg, buf, textP, ctxP };
   if (!buf) return P;
   const sr = buf.sampleRate, fac = Math.max(1, Math.round(sr / 16000)); let mono = buf.getChannelData(0);
   if (buf.numberOfChannels > 1) { const b2 = buf.getChannelData(1), mx = new Float32Array(buf.length); for (let i = 0; i < mx.length; i++) mx[i] = (mono[i] + b2[i]) / 2; mono = mx; }
@@ -2383,7 +2412,8 @@ function showAyahText(su, ay, t) { $('#ayahText').innerHTML = ayahHTML(su, ay, t
 // يعرض آية محضَّرة على اللوحة؛ يُرجع false إن تعذّر تحميل تلاوتها
 function applyPrep(P) {
   const q = T.qari; if (!q || q.key !== P.key) return false;
-  q.tries = P.tries; q.url = P.url; q.wseg = P.wseg;
+  q.tries = P.tries; q.url = P.url; q.wseg = P.wseg; q.ay = P.ay; q.ctx = null;
+  if (P.ctxP) P.ctxP.then(m => { if (T.qari === q) { q.ctx = m; if (q.ct && Chart.ct === q.ct) CT.render(); } });
   P.textP.then(t => { if (t && T.qari === q) { q.text = t; showAyahText(P.su, P.ay, t); if (q.ct && Chart.ct === q.ct) CT.render(); } });
   if (!P.buf) {
     CT.state('', 'تعذّر تحميل تلاوة القارئ لهذه الآية، فلا يظهر خط اللحن الآن. بقية التدريب تعمل.');
@@ -2557,7 +2587,7 @@ function qariListen() {
   const q = T.qari; if (!q) return; const ctx = AE.init(); stopSession(true);
   if (q.ref) { Chart.setup(T.m, [], q.ref, q.ct); Chart.overview = false; }
   let s, clock;
-  if (q.buf) { const src = ctx.createBufferSource(); src.buffer = q.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.15; src.start(st); s = { mode: 'listen', src, bus, end: q.buf.duration + 0.2 }; clock = () => ctx.currentTime - st; }
+  if (q.buf) { const src = ctx.createBufferSource(); src.buffer = q.buf; const bus = AE.bus(); src.connect(bus); const st = ctx.currentTime + 0.15; src.start(st); s = { mode: 'listen', src, bus, end: q.buf.duration + 0.2 }; clock = () => ctx.currentTime - st - AE.lat(); }
   else { const a = new Audio(q.url); a.play().catch(() => toast('تعذّر تشغيل التلاوة؛ تحقق من الإنترنت')); s = { mode: 'listen', audio: a, end: 600 }; clock = () => a.ended ? 1e9 : a.currentTime; }
   T.sess = s; setBtns('listen'); ctView();
   const loop = () => { if (T.sess !== s) return; const el = clock(); if (q.ref) { Chart.now = el - (q.shift || 0); Chart.draw(); CT.cursor(Chart.now >= 0 ? Chart.now : null); } if (el > s.end) { stopSession(true); if (q.ref) { Chart.now = 0; Chart.draw(); } if (T.seq && T.seq.mode === 'listen') seqStep(null, true); return; } T.raf = requestAnimationFrame(loop); };
@@ -2757,7 +2787,7 @@ function replayUpload() {
   if (!T.upload) return; const ctx = AE.init(); stopSession(true);
   const src = ctx.createBufferSource(); src.buffer = T.upload.buf; const bus = AE.bus(); src.connect(bus); const t0 = ctx.currentTime + 0.15; src.start(t0);
   const s = { mode: 'replay', src, bus, t0, end: T.upload.buf.duration + 0.3 }; T.sess = s; Chart.overview = false; setBtns('busy');
-  const loop = () => { if (T.sess !== s) return; Chart.now = ctx.currentTime - t0; Chart.draw(); if (Chart.now > s.end) { stopSession(true); Chart.overview = true; Chart.draw(); return; } T.raf = requestAnimationFrame(loop); };
+  const loop = () => { if (T.sess !== s) return; Chart.now = ctx.currentTime - t0 - AE.lat(); Chart.draw(); if (Chart.now > s.end) { stopSession(true); Chart.overview = true; Chart.draw(); return; } T.raf = requestAnimationFrame(loop); };
   T.raf = requestAnimationFrame(loop);
   $('#bReplay').lastChild.textContent = 'شغّل تسجيلي مع اللوحة';
 }

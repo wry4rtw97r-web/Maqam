@@ -128,6 +128,12 @@ const CT = {
   // ٦٫٦: توقيتات الكلمات من Quran.com: [[رقم الكلمة، بداية م ث، نهاية م ث], ...] — تُقبل أشكال أخرى ويُكتشف بدء العدّ (٠ أو ١)
   // ٨٫٣: الشكل الرباعي [ترتيب المقطع، رقم الكلمة، بداية، نهاية]: رقم الكلمة هو الثالث من الآخر لا الأول
   segNorm(raw) {
+    // ٨٫٤: الشكل الثاني {v:2, w:[[رقم الآية، رقم الكلمة، بداية م ث، نهاية م ث], ...]} بترتيب الزمن: محاذاة آلية لكل كلمة على ملف القارئ نفسه.
+    // رقم الكلمة قد يتكرر (القارئ يعيد)، ورقم الآية قد يكون آية سابقة من السورة (يعيد ما قبلها)، و٠ البسملة، و−١ كلام ليس من الآية
+    if (raw && !Array.isArray(raw) && raw.v === 2 && Array.isArray(raw.w)) {
+      const seq = []; for (const e of raw.w) { if (!Array.isArray(e) || e.length < 4) continue; const n = e.slice(0, 4).map(Number); if (n.some(v => !isFinite(v)) || n[2] < 0 || n[3] <= n[2]) continue; seq.push(n); }
+      if (!seq.length) return null; seq.sort((a, b) => a[2] - b[2]); seq.v2 = true; return seq;
+    }
     if (!Array.isArray(raw)) return null; const out = [];
     for (const e of raw) { if (!Array.isArray(e) || e.length < 3) continue; const n = e.map(Number); if (n.some(v => !isFinite(v))) continue;
       const w = n[Math.max(0, n.length - 3)], s = n[n.length - 2], t = n[n.length - 1]; if (w < 0 || s < 0 || t <= s) continue; out.push([w, s, t]); }
@@ -135,8 +141,9 @@ const CT = {
     return out.sort((a, b) => a[1] - b[1]);
   },
   // محاذاة دقيقة: كل كلمة في زمنها المسجّل (منقولاً بإزاحة بداية التحليل)؛ وما فات من الكلمات يُوزَّع بين جاريه بعدد الحروف
-  exact(words, seg, shift = 0) {
+  exact(words, seg, shift = 0, q = null) {
     const N = words.length; if (!N || !seg || !seg.length) return null;
+    if (seg.v2) return CT.exact2(words, seg, shift, q);
     if (Math.max(...seg.map(e => e[0])) > N) return null; // عدد الكلمات لا يطابق النص: المحاذاة التقريبية أسلم
     const by = new Array(N).fill(null);
     for (const [w, s, e] of seg) { const i = w - 1, a = s / 1000 - shift, b = e / 1000 - shift; by[i] = by[i] ? { a: Math.min(by[i].a, a), b: Math.max(by[i].b, b) } : { a, b }; }
@@ -150,9 +157,25 @@ const CT = {
     for (let i = 1; i < N; i++) if (by[i].a < by[i - 1].b) { const m = (by[i].a + by[i - 1].b) / 2; by[i - 1].b = Math.max(by[i - 1].a + 0.01, m); by[i].a = by[i - 1].b; }
     return words.map((w, i) => ({ ...w, a: by[i].a, b: Math.max(by[i].a + 0.01, by[i].b), exact: !by[i].fill }));
   },
+  // ٨٫٤: تتابع الكلمات كما نطقها القارئ: كلمة الآية قد تتكرر (i رقمها، a0 أول نطق لها)، وكلمات آية سابقة أو كلام خارج الآية تُعلَّم pre
+  exact2(words, seg, shift, q) {
+    const N = words.length, ay = q ? q.ay : null, ctx = (q && q.ctx) || {}, out = [], first = {}; if (ay == null) return null;
+    for (const [ya, w, s, e] of seg) {
+      const a = s / 1000 - shift, b = e / 1000 - shift;
+      if (ya !== ay && !(Number.isInteger(ya) && ya >= -1 && ya < ay)) return null; // رقم آية ليس هذه الآية ولا آية قبلها: ملف فاسد
+      if (ya === ay) { const W = words[w - 1]; if (!W) return null; if (first[w] == null) first[w] = a; out.push({ ...W, a, b, exact: true, i: w - 1, a0: first[w] }); }
+      else { const C = ya >= 0 && ctx[ya] ? ctx[ya][w - 1] : null; out.push({ w: C ? C.w : '⋯', n: C ? C.n : 1, a, b, exact: true, i: -1, pre: true }); }
+    }
+    if (Object.keys(first).length < N) return null; // كل كلمة من الآية تُنطق مرة على الأقل
+    for (let i = 1; i < out.length; i++) if (out[i].a < out[i - 1].b) { const m = (out[i].a + out[i - 1].b) / 2; out[i - 1].b = Math.max(out[i - 1].a + 0.01, m); out[i].a = out[i - 1].b; }
+    out.forEach(o => { o.b = Math.max(o.a + 0.01, o.b); }); for (let i = 1; i < out.length; i++) if (out[i].a < out[i - 1].a) return null; // تداخل كامل: ملف فاسد
+    if (q) q.rep = seg.some(e => e[0] >= 1 && e[0] !== ay) || out.filter(o => !o.pre).length > N; // إعادة: كلمة من الآية تكررت أو آية سابقة أُعيدت (لا البسملة ولا كلام خارج الآية)
+    return out;
+  },
   wordsFor(q, ct) {
     const W = q && q.text ? CT.words(q.text) : []; if (q) q.exact = false; if (!W.length) return [];
-    let ex = q.wseg ? CT.exact(W, q.wseg, q.shift || 0) : null; q.segBad = false;
+    q.rep = false; let ex = q.wseg ? CT.exact(W, q.wseg, q.shift || 0, q) : null; q.segBad = false;
+    if (!ex && q.wseg && q.wseg.alt) { q.rep = false; ex = CT.exact(W, q.wseg.alt, q.shift || 0, q); } // ٨٫٤: محاذاة آلية لا تصلح لهذه الآية ← توقيت المصدر إن وُجد
     if (ex && ct && !CT.segOk(ex, ct)) { ex = null; q.segBad = true; } // ٨٫٣: توقيتات لا توافق صوت القارئ نفسه ← المحاذاة بالصوت
     if (ex && ct) CT.segSnap(ex, ct);
     q.exact = !!ex; return ex || CT.align(ct, W);
