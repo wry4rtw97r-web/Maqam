@@ -126,10 +126,11 @@ const CT = {
     return words.map((w, i) => ({ ...w, a: bT[i].b, b: Math.max(bT[i].b + 0.01, bT[i + 1].a) }));
   },
   // ٦٫٦: توقيتات الكلمات من Quran.com: [[رقم الكلمة، بداية م ث، نهاية م ث], ...] — تُقبل أشكال أخرى ويُكتشف بدء العدّ (٠ أو ١)
+  // ٨٫٣: الشكل الرباعي [ترتيب المقطع، رقم الكلمة، بداية، نهاية]: رقم الكلمة هو الثالث من الآخر لا الأول
   segNorm(raw) {
     if (!Array.isArray(raw)) return null; const out = [];
     for (const e of raw) { if (!Array.isArray(e) || e.length < 3) continue; const n = e.map(Number); if (n.some(v => !isFinite(v))) continue;
-      const w = n[0], s = n[n.length - 2], t = n[n.length - 1]; if (w < 0 || s < 0 || t <= s) continue; out.push([w, s, t]); }
+      const w = n[Math.max(0, n.length - 3)], s = n[n.length - 2], t = n[n.length - 1]; if (w < 0 || s < 0 || t <= s) continue; out.push([w, s, t]); }
     if (!out.length) return null; if (out.some(e => e[0] === 0)) out.forEach(e => e[0]++);
     return out.sort((a, b) => a[1] - b[1]);
   },
@@ -151,8 +152,21 @@ const CT = {
   },
   wordsFor(q, ct) {
     const W = q && q.text ? CT.words(q.text) : []; if (q) q.exact = false; if (!W.length) return [];
-    const ex = q.wseg ? CT.exact(W, q.wseg, q.shift || 0) : null; q.exact = !!ex; return ex || CT.align(ct, W);
+    let ex = q.wseg ? CT.exact(W, q.wseg, q.shift || 0) : null; q.segBad = false;
+    if (ex && ct && !CT.segOk(ex, ct)) { ex = null; q.segBad = true; } // ٨٫٣: توقيتات لا توافق صوت القارئ نفسه ← المحاذاة بالصوت
+    if (ex && ct) CT.segSnap(ex, ct);
+    q.exact = !!ex; return ex || CT.align(ct, W);
   },
+  // ٨٫٣: الصوت المصوَّت الذي لا تغطّيه كلمة (ث). توقيتات بعض التلاوات المجوَّدة في المصدر تبدأ بعد صوت القارئ بثوانٍ، فتتأخر الكلمات عن الصوت
+  segUncov(words, ct) {
+    let V = 0, un = 0;
+    for (const r of ct.runs) { const d = r.t1 - r.t0; V += d; let cov = 0; for (const w of words) cov += Math.max(0, Math.min(w.b, r.t1) - Math.max(w.a, r.t0)); un += Math.max(0, d - cov); }
+    return { V, un };
+  },
+  SEG_TOL: { abs: 0.5, rel: 0.1 },
+  segOk(words, ct) { if (!ct.runs || !ct.runs.length || !words.length) return true; const u = CT.segUncov(words, ct); return u.un <= Math.max(CT.SEG_TOL.abs, CT.SEG_TOL.rel * u.V); },
+  // ٨٫٣: حافتا التوقيت تُمدّان إلى أول صوت القارئ وآخره (الفرق هنا دون نصف ثانية): لا يبدأ الصوت قبل أول كلمة ولا ينتهي بعد آخرها
+  segSnap(words, ct) { const f = words[0], l = words[words.length - 1]; if (ct.t0 < f.a) f.a = ct.t0; if (ct.dur > l.b) l.b = ct.dur; return words; },
 };
 
 // ===== ٦٫٧: قرار القارئ، وثقة الرسم، وأقرب مقام — مقيسة على تلاوات حقيقية (test/validate/REPORT.md) =====

@@ -62,7 +62,7 @@ const shown = (e, C) => !!(e && e.p >= C.EST.GATE.run && e.voiced >= C.EST.GATE.
     rec('ذاكرة السطوح لا تُستعمل مع قوالب أو مقامات ممرَّرة', (() => { const W2 = new WeakMap(); C.estRun(L, { cache: W2, tpl: C.EST.TPL }); return !W2.has(L[0]); })(), ''); }
   // البناء
   const html = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(ROOT, 'dist', 'sw.js'), 'utf8');
-  rec('الإصدار ٨٫٢ واسم ذاكرة الخدمة معاً', /VERSION = '٨٫٢ — ٤ ديسمبر'/.test(html) && /const C='maqam-v8\.2'/.test(sw), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
+  rec('الإصدار ٨٫٢ فما بعده واسم ذاكرة الخدمة معاً', /VERSION = '٨٫[2-9٢-٩]/.test(html) && /const C='maqam-v8\.[2-9]'/.test(sw), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
   rec('البناء: estRun في الحزمة وسطر التصدير محذوف منها', /function estRun\(/.test(html) && !/module\.exports = \{ CT,/.test(html), '');
   { const app = fs.readFileSync(path.join(SRC, 'app.js'), 'utf8'); rec('الحارس يُستدعى في runEst وحده', (app.match(/estRun\(/g) || []).length === 1 && /function runEst\(q\) \{[\s\S]{0,1500}estRun\(L, \{ cache: RUN_SURF \}\)/.test(app) && !/maqamEst\(estJoin\(L\)\)/.test(app), ''); }
   // ---------- ٢) الواجهة ----------

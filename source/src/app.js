@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٨٫٢ — ٤ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٨٫٣ — ٤ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -500,7 +500,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /* ================= خط اللحن (٦٫٤): لحن القارئ مبسّطاً بأسهم الصعود والنزول، كلوح المعلّم ================= */
 // ٦٫٧: دوال اللحن الصِّرفة في contour.js؛ هنا ما يتعلّق بالواجهة فقط
 Object.assign(CT, {
-  hint() { const ap = document.querySelector('#ctCard [data-approx]'); if (!ap) return; const q = Chart.mode() === 'qari', ex = q && T.qari && T.qari.exact; ap.hidden = !q; ap.textContent = ex ? ' · المحاذاة دقيقة' : ' · المحاذاة تقريبية'; ap.dataset.exact = ex ? '1' : '0'; },
+  hint() { const ap = document.querySelector('#ctCard [data-approx]'); if (!ap) return; const q = Chart.mode() === 'qari', ex = q && T.qari && T.qari.exact; ap.hidden = !q; ap.textContent = ex ? ' · المحاذاة دقيقة' : q && T.qari && T.qari.segBad ? ' · المحاذاة تقريبية (توقيتات المصدر لا توافق صوت القارئ في هذه الآية)' : ' · المحاذاة تقريبية'; ap.dataset.segbad = q && T.qari && T.qari.segBad ? '1' : '0'; ap.dataset.exact = ex ? '1' : '0'; },
   // رأس سهم: الرأس عند (x,y) باتجاه (ux,uy)
   head(x, y, ux, uy, L = 11, W = 5.5) { const bx = x - ux * L, by = y - uy * L, px = -uy * W, py = ux * W; return [[x, y], [bx + px, by + py], [bx - px, by - py]]; },
   // اتجاه السهم على الشاشة: من الوتر، بزاوية بين ٣٥° و٧٠° ليُقرأ الصعود والنزول بوضوح
