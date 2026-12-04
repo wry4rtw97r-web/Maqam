@@ -14,7 +14,7 @@ const SOLFEGE = {
   hijaz: 'ري ← مي بيمول ← فا دييز ← صول ← لا ← سي بيمول ← دو ← ري',
   rast: 'دو ← ري ← مي نصف بيمول ← فا ← صول ← لا ← سي نصف بيمول ← دو',
   kurd: 'ري ← مي بيمول ← فا ← صول ← لا ← سي بيمول ← دو ← ري' };
-const NVID = { saba: [1, 1], nahawand: [1, 2], ajam: [2, 2], bayati: [1, 3], sikah: [1, 3], hijaz: [1, 2], rast: [2, 3], kurd: [1, 2] };
+const NVID = { saba: [3, 1], nahawand: [3, 2], ajam: [4, 2], bayati: [3, 3], sikah: [3, 3], hijaz: [3, 2], rast: [4, 3], kurd: [2, 2] };
 (async () => {
   // البناء يفشل إن حُذف مصدر قول الشيخ
   let guard = false; try { cp.execSync('node src/data_build.js', { cwd: path.join(__dirname, '..'), env: { ...process.env, DROP_CITE: 'saba.teach.src' }, stdio: 'pipe' }); } catch (e) { guard = /saba\.teach/.test(String(e.stderr)); }
@@ -76,7 +76,7 @@ const NVID = { saba: [1, 1], nahawand: [1, 2], ajam: [2, 2], bayati: [1, 3], sik
 
   // ٤) رابط الشرح داخل درس المقام
   const lv = await p.evaluate(() => { const A = __T.api, L = A.lessonList(), i = L.findIndex(l => l.id === 'm-bayati'); document.querySelectorAll('#lessonList .item')[i].click(); const s = document.querySelector('#sheet'); return { h: s.querySelector('h2').textContent, a: [...s.querySelectorAll('[data-lvid] a[data-yt]')].map(x => x.dataset.yt), steps: s.querySelectorAll('.step').length }; });
-  rec('رابط الشرح في درس البياتي', lv.a.join() === 'KU7Dwi4XwOA' && /بياتي/.test(lv.h) && lv.steps >= 9, JSON.stringify(lv));
+  rec('رابط الشرح في درس البياتي', lv.a.join() === 'KU7Dwi4XwOA,ZiElHi7aRXs,ya1EkPAR9po' && /بياتي/.test(lv.h) && lv.steps >= 9, JSON.stringify(lv));
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'lesson-bayati.png') });
   await p.evaluate(() => document.querySelector('#sheet [data-close]').click());
   // العودة إلى الأصل
