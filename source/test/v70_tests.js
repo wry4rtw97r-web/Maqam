@@ -40,15 +40,9 @@ let fails = 0; const rec = (n, ok, info) => { if (!ok) fails++; console.log(`${o
     S.days = [k(t), k(y)]; S.dayMin = { [k(t)]: 600, [k(y)]: 90 }; __T.api.renderCal(); const b = document.querySelector('#calBox');
     return { cells: b.querySelectorAll('.cal i').length, on: b.querySelectorAll('.cal i.on').length, today: b.querySelector('.cal i.today').textContent, sum: b.querySelector('summary').textContent }; });
   rec('التقويم', c.cells === 30 && c.on === 2 && c.today === '١٠' && /٢ أيام، ١٢ دقيقة/.test(c.sum), JSON.stringify(c));
-  // حلّل تلاوة من ملف
-  const fs = require('fs'), path = require('path'), SR = 22050, f0 = 150, segs = [[0, 0.8], [150, 0.8], [300, 0.8], [500, 0.8], [300, 0.8], [150, 0.8], [0, 1.2]];
-  const N = segs.reduce((a, s) => a + s[1], 0) * SR, b2 = Buffer.alloc(44 + N * 2); b2.write('RIFF', 0); b2.writeUInt32LE(36 + N * 2, 4); b2.write('WAVEfmt ', 8); b2.writeUInt32LE(16, 16); b2.writeUInt16LE(1, 20); b2.writeUInt16LE(1, 22); b2.writeUInt32LE(SR, 24); b2.writeUInt32LE(SR * 2, 28); b2.writeUInt16LE(2, 32); b2.writeUInt16LE(16, 34); b2.write('data', 36); b2.writeUInt32LE(N * 2, 40);
-  let i = 0, ph = 0; for (const [c, d] of segs) for (let j = 0; j < d * SR; j++, i++) { ph += 2 * Math.PI * f0 * Math.pow(2, c / 1200) / SR; b2.writeInt16LE(Math.round(12000 * (Math.sin(ph) + 0.4 * Math.sin(2 * ph))), 44 + i * 2); }
-  const wf = path.join(require('os').tmpdir(), 'recit.wav'); fs.writeFileSync(wf, b2);
+  // ٨٫١: حُذفت ميزة «حلّل تلاوة من ملف» بقرار المالك (٤ ديسمبر ٢٠٢٦)؛ كان هنا فحص يرفع ملفاً إليها
   await p.evaluate(() => document.querySelector('[data-v="train"]').click());
-  const vis = await p.isVisible('#bRecit'); await p.setInputFiles('#fRecit', wf); await p.waitForSelector('[data-recit]', { timeout: 60000 }).catch(() => {});
-  const rr = await p.evaluate(() => ({ note: !!document.querySelector('[data-recit]'), chips: [...document.querySelectorAll('#result [data-open]')].map(x => x.textContent).slice(0, 3) }));
-  rec('حلّل تلاوة', vis && rr.note && rr.chips.length > 0, JSON.stringify({ vis, ...rr }));
+  rec('«حلّل تلاوة من ملف» محذوفة', !(await p.$('#bRecit')) && !(await p.$('#fRecit')), '');
   rec('بلا أخطاء', !errs.length, errs.join(' | ') || 'لا');
   await b.close(); console.log(fails ? `\n${fails} FAIL` : '\nALL PASS'); process.exit(fails ? 1 : 0);
 })();

@@ -45,9 +45,9 @@ const BASE = '7582f1e'; // ٧٫٩
   await p.goto('http://localhost:8123/#lessons'); await p.waitForTimeout(800);
   await p.evaluate(() => { document.querySelectorAll('#notice').forEach(x => x.hidden = true); });
   const html = await p.evaluate(() => document.documentElement.outerHTML);
-  rec('الإصدار ٨٫٠', /٨٫٠ — ٣ ديسمبر/.test(await p.evaluate(() => document.body.innerHTML + [...document.scripts].map(s => s.textContent).join(''))) || /٨٫٠/.test(html), '');
+  rec('الإصدار ٨٫٠ فما بعده', (m => !!m && +m[1].replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.') >= 8)(html.match(/VERSION = '([٠-٩]+٫[٠-٩]+) — [^']+'/)), (html.match(/VERSION = '([^']+)'/) || ['', ''])[1]); // ٨٫١: يُقرأ رقم الإصدار نفسه (كان ينجح بورود «٨٫٠» في أي موضع)
   const sw = fs.readFileSync(path.join(ROOT, 'dist/sw.js'), 'utf8');
-  rec('اسم ذاكرة الخدمة', /const C='maqam-v8\.0'/.test(sw), (sw.match(/maqam-v[\d.]+/) || [''])[0]);
+  rec('اسم ذاكرة الخدمة', (m => !!m && +m[1] >= 8)(sw.match(/const C='maqam-v(\d+\.\d+)'/)), (sw.match(/maqam-v[\d.]+/) || [''])[0]); // ٨٫١: يُقبل ٨٫٠ فما بعده (كان يشترط ٨٫٠ بعينه)
   const open = id => p.evaluate(id => { const x = document.createElement('button'); x.dataset.open = id; x.hidden = true; document.body.appendChild(x); x.click(); x.remove(); }, id);
   const card = () => p.evaluate(() => { const s = document.querySelector('#sheet'), q = x => s.querySelector(x);
     return { sol: (q('[data-sol]') || {}).textContent || '', degs: [...s.querySelectorAll('.degs .deg')].map(x => x.childNodes[0].textContent), meas: !!q('[data-meas]'),

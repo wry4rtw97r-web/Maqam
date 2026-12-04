@@ -2,7 +2,7 @@
 /* ================= أدوات عامة ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const D = window.MAQAM_DATA; const VERSION = '٨٫٠ — ٣ ديسمبر';
+const D = window.MAQAM_DATA; const VERSION = '٨٫١ — ٤ ديسمبر';
 const IS_LOCAL = location.hostname === 'localhost';
 const MQ = Object.fromEntries(D.maqamat.map(m => [m.id, m]));
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(\S)\.(?=[٠-٩])/g, '$1٫'); // والفاصلة العشرية العربية
@@ -1222,8 +1222,8 @@ function qariResult(s) { if (IS_LOCAL) window.__last = s;
   if (rFin != null && uFin != null) {
     const diff = uFin - rFin, nm = c => dname(nearestDeg(T.m, c)); T.lastQafla = { r: rFin, u: uFin, diff, mode: q.mode };
     T.qflSess = T.qflSess.filter(x => x.key !== q.key); T.qflSess.push({ key: q.key, k: ayN, r: rFin, u: uFin, diff });
-    qfl = (lastMode ? `<p class="small" data-qafla><b>القفلة:</b> القرار المعتمد هنا آخر نغمة القارئ، فقفلته هي قراره نفسه. فنقارن قفلتك بقراره: آخر درجة مستقرة عندك ${nm(uFin)} (${sgn(uFin)}¢ من قرار القارئ المنقول إلى قرارك، بعد فرق الطبقة) — الفرق <b>${sgn(diff)} سنت</b></p>`
-      : `<p class="small" data-qafla><b>القفلة:</b> آخر درجة مستقرة عند القارئ ${nm(rFin)} (${sgn(rFin)}¢ من قراره) — وعندك ${nm(uFin)} (${sgn(uFin)}¢ من قرارك بعد فرق الطبقة) — الفرق <b>${sgn(diff)} سنت</b></p>`)
+    qfl = (lastMode ? `<p class="small" data-qafla="last"><b>القفلة:</b> القرار المعتمد هنا آخر نغمة القارئ، فقفلته هي قراره نفسه. فنقارن قفلتك بقراره: آخر درجة مستقرة عندك ${nm(uFin)} (${sgn(uFin)}¢ من قرار القارئ المنقول إلى قرارك، بعد فرق الطبقة) — الفرق <b>${sgn(diff)} سنت</b></p>`
+      : `<p class="small" data-qafla="${q.mode}"><b>القفلة:</b> آخر درجة مستقرة عند القارئ ${nm(rFin)} (${sgn(rFin)}¢ من ${q.mode === 'est' ? 'القرار المقدَّر لتلاوته' : 'قراره'}) — وعندك ${nm(uFin)} (${sgn(uFin)}¢ من قرارك بعد فرق الطبقة) — الفرق <b>${sgn(diff)} سنت</b></p>`)
       + (T.qflSess.length > 1 ? `<p class="small mute">قفلات هذه الجلسة: ${T.qflSess.map(x => `الآية ${AR_DIG(x.k)}: ${sgn(x.diff)}`).join('، ')}</p>` : '');
   }
   const parts = [qfl, '<div id="pauseBox"></div>', consist, vibHtml(s.rawTr, q.rawRef || null), strainHtml(s.voice), s.visKey ? visHtml(s, acc) : '', /مدّ/.test(verdict) || consist ? maddNote() : ''];
@@ -1545,22 +1545,45 @@ async function qariCapture() {
 }
 // ٦٫٧: tr مسار الطبقة ({t, f, e}) من Pitch.track، أو من الاستماع بالميكروفون؛ التحليل كله في CT.analyse (contour.js) ويُتحقَّق منه خارج المتصفح
 function useVo(tr, dur) {
-  const q = T.qari; q.tr = tr; q.dur0 = dur; setQariTonic('last');
+  const q = T.qari; q.tr = tr; q.dur0 = dur; setQariTonic('auto');
 }
+// ٨٫١: مسارات آيات المقطع المحمَّل (القارئ والسورة ومحرّك التحليل ومصدر الصوت أنفسها) تُضمّ في مسار واحد يُقدَّر مرة واحدة بقرار واحد.
+// المفتاح رقم الآية، فتكرار الآية نفسها في دورات المقطع لا يزيد المادة ولا الثقة؛ ولا تُضمّ آيتان من مصدرين مختلفين (تسجيلان قد يختلف قرارهما).
+const RUN = new Map();
+const ayatAr = n => n === 2 ? 'آيتين' : n >= 3 && n <= 10 ? AR_DIG(n) + ' آيات' : AR_DIG(n) + ' آية';
+const runSrc = url => String(url || '').replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+function runEst(q) {
+  const [rc, su] = String(q.key || '').split(':'), eng = S.engine === 'ess' ? 'e' : 'y', src = runSrc(q.url), w = T.seq || seqWant();
+  if (q.key && q.vo && !(q.conf && q.conf.low)) { const k = q.key + ':' + eng; RUN.delete(k); RUN.set(k, { src, pts: q.vo.map(p => ({ t: p.t, c: p.cAbs, e: p.e })) }); while (RUN.size > 12) RUN.delete(RUN.keys().next().value); }
+  if (!w || !q.key || w.rc.id !== rc || String(w.su.n) !== su) return null;
+  const L = []; for (let i = w.from; i <= w.to; i++) { const r = RUN.get(rc + ':' + su + ':' + i + ':' + eng); if (r && r.src === src) L.push(r.pts); }
+  if (L.length < 2) return null; const e = maqamEst(estJoin(L)); return e ? { est: e, n: L.length } : null;
+}
+// عبارة الموثوقية: تُعرض فقط عند البوابة (ثقة ≥ ٠٫٩ وصوت ≥ ٢٥ ث)؛ أرقامها من جداول notes/استقراء شامل/maqam_estimate.md لهذا الشرط نفسه
+const EST_REL = 'يصيب مثل هذا التقدير في نحو ٩ من كل ١٠ مرات على تسجيلات قرّاء لم تُبنَ عليهم الأداة، ويندر أن يتبيّن له المقام في التجويد المصري.';
+// mode: 'auto' (الأصل: قفلة الآية؛ وإن تأهّل تقدير الآية نفسها رُسمت على القرار المقدَّر معه) أو 'last' أو 'low' (اختيار المستخدم)
 function setQariTonic(mode) {
-  const q = T.qari, A = CT.analyse(q.tr, { mode });
+  const q = T.qari; let A = CT.analyse(q.tr, { mode: mode === 'auto' ? 'last' : mode });
   if (!A || !A.ct) { CT.state('', 'لم أجد نغمات واضحة في هذه التلاوة، فلا يظهر خط اللحن.'); $('#result').innerHTML = '<div class="note v">لم أجد نغمات واضحة في هذه التلاوة.</div>'; return; }
-  q.vo = A.vo; q.segs = A.segs; q.shift = A.shift; q.dur = q.dur0 - A.shift; q.tonicAbs = A.tonicAbs; q.tonicHz = 55 * Math.pow(2, A.tonicAbs / 1200); q.mode = mode;
-  q.ref = A.ref; q.ct = A.ct; q.conf = A.conf; q.tonicInfo = A.tonicInfo; q.fit = A.fit;
-  // اقتراح المقام لا يظهر إلا إن تقدّم بوضوح على أقرب مقام آخر (وثقة الرسم غير منخفضة)؛ وحينها تُضبط درجات اللوحة عليه
-  const sug = A.fit && A.fit.clear ? A.fit.best.m : null; q.sug = sug && sug.id; if (sug && MQ[sug.id]) { T.m = MQ[sug.id]; $('#tMaqam').value = T.m.id; }
-  { const cm = $('#ctMaqam'); if (cm) { cm.hidden = false; cm.dataset.sug = sug ? sug.id : ''; cm.textContent = sug ? 'مقام هذه التلاوة — تقدير آلي غير مؤكد: الأقرب ' + sug.name + '. خذ اسم المقام من معلّم.' : 'مقام هذه التلاوة: لم يتبيّن للأداة. الخط المرسوم هو لحن القارئ نفسه مأخوذاً من تسجيله، لا لحن مؤلَّف.'; } } // ٧٫٨: سطر المقام ظاهر دائماً فوق الرسم
+  // الرسم ومقام اللوحة يتبعان تقدير هذه الآية وحدها (ثقة ≥ ٠٫٩ وصوت ≥ ٢٥ ث وثقة الرسم غير منخفضة)، فلا يتبدّلان بين دورات المقطع
+  const own = A.est, lowC = !!(A.conf && A.conf.low), ownSure = !!(own && own.sure && !lowC);
+  let anchored = false;
+  if (mode === 'auto' && ownSure) { const B = CT.analyse(q.tr, { mode: 'last', est: own, forceTonic: own.best.tonicC }); if (B && B.ct) { A = B; anchored = true; } }
+  q.vo = A.vo; q.segs = A.segs; q.shift = A.shift; q.dur = q.dur0 - A.shift; q.tonicAbs = A.tonicAbs; q.tonicHz = 55 * Math.pow(2, A.tonicAbs / 1200); q.mode = anchored ? 'est' : mode === 'auto' ? 'last' : mode; q.auto = mode === 'auto'; q.anchored = anchored;
+  q.ref = A.ref; q.ct = A.ct; q.conf = A.conf; q.tonicInfo = A.tonicInfo; q.fit = A.fit; q.est = own;
+  const sug = ownSure ? own.best.m : null; q.sug = sug && sug.id; if (sug && MQ[sug.id]) { T.m = MQ[sug.id]; $('#tMaqam').value = T.m.id; }
+  // سطر المقام (نص فقط): تقدير الآية إن تأهّل، وإلا تقدير آيات المقطع مضمومةً إن تأهّل بحدّه الأعلى (ثقة ≥ ٠٫٩٦ وصوت ≥ ٢٥ ث)؛ وإلا «لم يتبيّن» كما كان
+  const R = runEst(q), runSure = !!(R && R.est.p >= EST.GATE.run && R.est.voiced >= EST.GATE.voiced), shown = ownSure ? own : runSure ? R.est : null, nRun = !ownSure && runSure ? R.n : 1; q.runEst = R ? R.est : null; q.runN = R ? R.n : 1;
+  const many = nRun > 1 ? ' (من ' + ayatAr(nRun) + ' من هذا المقطع معاً)' : '';
+  { const cm = $('#ctMaqam'); if (cm) { cm.hidden = false; cm.dataset.sug = shown ? shown.best.id : ''; cm.dataset.own = ownSure ? 1 : 0; cm.dataset.n = nRun; cm.textContent = shown ? 'مقام هذه التلاوة — تقدير آلي غير مؤكد: الأقرب ' + shown.best.m.name + many + '. ' + EST_REL + ' خذ اسم المقام من معلّم.' : 'مقام هذه التلاوة: لم يتبيّن للأداة. الخط المرسوم هو لحن القارئ نفسه مأخوذاً من تسجيله، لا لحن مؤلَّف.'; } } // ٧٫٨: سطر المقام ظاهر دائماً فوق الرسم
   Chart.tol = TOL[S.tol]; Chart.setup(T.m, [], q.ref, q.ct); Chart.voice = []; Chart.dur = q.dur; CT.render();
-  const how = mode === 'low' ? 'أخفض نغمة ثابتة يكثر منها القارئ' : 'قفلة الآية (آخر نغمة ثابتة)';
+  const how = anchored ? 'القرار المقدَّر مع المقام' : mode === 'low' ? 'أخفض نغمة ثابتة يكثر منها القارئ' : 'قفلة الآية (آخر نغمة ثابتة)';
+  const tb = (m, l) => `<button class="chip" data-qtonic="${m}">${l}</button>`;
+  const btns = (anchored ? tb('last', 'اجعل القرار قفلة الآية') + ' ' + tb('low', 'اجعل القرار أخفض نغمة') : mode === 'low' ? tb('last', 'اجعل القرار قفلة الآية') : tb('low', 'اجعل القرار أخفض نغمة')) + (mode === 'auto' ? '' : ' ' + tb('auto', 'القرار التلقائي'));
   $('#result').innerHTML = `<div class="card"><b>تلاوة جاهزة للتقليد</b><p class="small" style="margin:6px 0">«خط اللحن» فوق كلمات الآية هو لحن القارئ منقولاً إلى قرارك (${AR_DIG(Math.round(S.qarar))} هرتز): السهم الصاعد ارفع صوتك، والنازل اخفضه. المس خط اللحن أو «اسمع»، ثم «ابدأ» وقلّده. لا تُعزف أي نغمة أثناء تلاوتك، فالإرشاد بالرسم فقط.</p>
-   ${sug ? `<p class="small" data-sug="${sug.id}">اقتراح: أقرب مقام لهذا الأداء <button class="chip" data-open="${sug.id}">${esc(sug.name)}</button> <span class="mute">(تقدير آلي من درجات الآية)</span></p>` : ''}
+   ${sug ? `<p class="small" data-sug="${sug.id}">اقتراح: أقرب مقام لهذا الأداء <button class="chip" data-open="${sug.id}">${esc(sug.name)}</button> <span class="mute">(تقدير آلي غير مؤكد؛ ${EST_REL})</span></p>` : ''}
    ${q.conf && q.conf.low ? `<p class="small mute" data-lowconf="${q.conf.why}">ثقة الرسم منخفضة في هذه الآية؛ قد لا يطابق الخطّ لحن القارئ في بعض المواضع، فاعتمد على أذنك.</p>` : ''}
-   <p class="small mute">على خط القرار: ${how}. <button class="chip" data-qtonic="${mode === 'low' ? 'last' : 'low'}">اجعل القرار ${mode === 'low' ? 'قفلة الآية' : 'أخفض نغمة'}</button></p></div>`;
+   <p class="small mute" data-qhow="${anchored ? 'est' : mode === 'low' ? 'low' : 'last'}">على خط القرار: ${how}. ${btns}</p></div>`;
 }
 function qariListen() {
   const q = T.qari; if (!q) return; const ctx = AE.init(); stopSession(true);
@@ -1709,8 +1732,8 @@ async function analyseFile(file, purpose = 'train') {
   if (purpose === 'range') return rangeResult(vo);
   const segs = segments(vo.map(p => ({ t: p.t, c: p.cAbs })));
   if (!segs.length) { box.innerHTML = '<div class="note v">لم أسمع نغمة واضحة في التسجيل. سجّل في مكان هادئ وبصوت مسموع.</div>'; return; }
-  T.upload = { buf, vo, segs, win: 512 / dsr, recit: purpose === 'recit', long: n > sr * 180 };
-  renderUpload(T.kind === 'free' || purpose === 'recit' ? 'last' : 'first');
+  T.upload = { buf, vo, segs, win: 512 / dsr };
+  renderUpload(T.kind === 'free' ? 'last' : 'first');
 }
 function renderUpload(tonicMode) {
   const { buf, vo, segs } = T.upload;
@@ -1721,7 +1744,7 @@ function renderUpload(tonicMode) {
   const raw = vo.map(p => ({ t: p.t, c: p.rAbs == null ? null : p.rAbs - tonicAbs })); raw.win = T.upload.win; raw.tonicHz = tonicHz; // المسار الخام قبل الوسيط (للاهتزاز)
   stopSession(true);
   Chart.tol = TOL[S.tol];
-  if (T.kind === 'free' || T.upload.recit) { Chart.setup(T.m, []); voice.forEach(p => { if (p.c != null) { const nd = nearestDeg(T.m, p.c); p.ok = okAt(T.m, nd, p.c); } }); showFreeResult(voice, tonicHz, tonicMode, { raw }); }
+  if (T.kind === 'free') { Chart.setup(T.m, []); voice.forEach(p => { if (p.c != null) { const nd = nearestDeg(T.m, p.c); p.ok = okAt(T.m, nd, p.c); } }); showFreeResult(voice, tonicHz, tonicMode, { raw }); }
   else {
     const tg = curTargets(); const sg = segs.map(s => ({ ...s, c: s.c - tonicAbs }));
     const map = alignTargets(tg, sg);
@@ -1743,7 +1766,10 @@ function tonicPicker(mode, hz) {
 }
 function showFreeResult(voice, tonicHz, mode, ctx = {}) {
   markDay();
-  const g = guessMaqam(voice.map(p => ({ ...p, cAbs: p.cAbs ?? (p.c == null ? null : p.c + 1200 * Math.log2(tonicHz / 55)) })), tonicHz);
+  // ٨٫١: أقرب ثلاثة مقامات بالمقدِّر الجديد (قرار ومقام معاً)، ترتيباً بلا رقم: لم تُقَس الأداة على صوت المستخدم ولا على ميكروفون الجوال
+  const E = maqamEst(voice.map(p => ({ t: p.t, c: p.cAbs ?? (p.c == null ? null : p.c + 1200 * Math.log2(tonicHz / 55)), e: p.e })));
+  T.lastEst = E ? { id: E.best.id, second: E.second && E.second.id, sure: E.sure, p: E.p, voiced: E.voiced } : null;
+  const eChip = (r, on) => `<button class="chip ${on ? 'on' : ''}" data-open="${r.id}">${esc(r.m.name)}</button>`;
   // كم من وقتك على درجات المقام المختار
   const ds = [...T.m.asc, ...(T.m.desc || [])].map(c => ((c % 1200) + 1200) % 1200);
   const fr = voice.filter(p => p.c != null); const on = fr.filter(p => { const c = ((p.c % 1200) + 1200) % 1200; return ds.some(d => Math.min(Math.abs(c - d), 1200 - Math.abs(c - d)) <= TOL[S.tol]); }).length;
@@ -1756,7 +1782,7 @@ function showFreeResult(voice, tonicHz, mode, ctx = {}) {
     ex ? `<p class="small" data-close-verdict="${ex}">آخر نغمة على ركوز الافتتاح: <b>${ex}</b> (${sgn(dd)} سنت)</p>` : '',
     AN.finaleHtml(fc), offHtml(voice), vibHtml(ctx.raw), strainHtml(voice)];
   $('#result').innerHTML = `<div class="card"><div class="score"><b>${AR_DIG(pct)}٪</b><div><div style="font-weight:600">من وقتك كان على درجات ${esc(T.m.name)}</div><div class="small mute">بالنسبة إلى قرار ${AR_DIG(Math.round(tonicHz))} هرتز</div></div></div>
-  ${g.length ? `<p style="margin-top:10px"><b>أقرب المقامات لتسجيلك (تقدير تقريبي):</b></p><div class="row">${g.map((x, i) => `<button class="chip ${i ? '' : 'on'}" data-open="${x.m.id}">${esc(x.m.name)}، ${AR_DIG(Math.round(x.s * 100))}٪</button>`).join('')}</div><p class="small mute">التقدير مبني على الدرجات التي استعملتها فقط، وقد يخطئ بين المقامات المتقاربة أو إذا تغيّر القرار.</p>` : ''}
+  ${E ? `<p style="margin-top:10px"><b>أقرب المقامات لتسجيلك (تقدير تقريبي):</b></p><div class="row" data-est>${E.top.map((r, i) => eChip(r, !i)).join('')}</div><p class="small mute" data-est-rel>ترتيب تقريبي بلا رقم موثوقية: لم تُقَس الأداة على صوتك ولا على ميكروفون الجوال. التقدير آلي غير مؤكد، وقد يخطئ بين المقامات المتقاربة أو إذا تغيّر المقام في التسجيل.</p>` : ''}
   ${report(parts)}</div>` + (mode ? tonicPicker(mode, tonicHz) : '');
 }
 function replayUpload() {
@@ -2482,7 +2508,6 @@ document.addEventListener('change', e => {
   if (t.id === 'oGuide') { S.guideLive = t.checked; Store.save(); return; }
   if (t.id === 'oLowMic') { S.lowMic = t.checked; S.lowMicAuto = false; Store.save(); lowMicTip(); return toast(t.checked ? 'ميكروفون ضعيف: كسب أعلى وترشيح للضجيج من الجلسة التالية' : 'عاد الميكروفون إلى الوضع العادي'); }
   if (t.id === 'oSide') { S.sideDeg = t.checked; Store.save(); Chart.strip = null; return Chart.draw(); }
-  if (t.id === 'fRecit' && t.files[0]) { const f = t.files[0]; t.value = ''; analyseFile(f, 'recit').then(() => { const b = $('#result'); if (T.upload && T.upload.recit && b) { b.insertAdjacentHTML('afterbegin', `<div class="note small" data-recit>تحليل تلاوة من ملف: يُقترح أقرب مقام من الدرجات المسموعة${T.upload.long ? ' في أول ٣ دقائق' : ''}. هذا اقتراح آلي لا يقين، وقد يخطئ بين المقامات المتقاربة؛ والمرجع شيخ متقن.</div>`); b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }); return; }
   if (t.id === 'fUp' && t.files[0]) { closeSheet(); analyseFile(t.files[0]); t.value = ''; return; }
   if (t.id === 'fRange' && t.files[0]) { analyseFile(t.files[0], 'range'); t.value = ''; return; }
 });
@@ -2511,7 +2536,7 @@ badges(); Store.remote(); KV.set('rv', null).catch(() => { }); try { localStorag
 if (S.inst === 'singer') RV.auto(); // ٧٫٦: تجهيز الصوت البشري عند الفتح
 /* تنبيه أول الدخول: يظهر عند كل فتح للتطبيق (يُتخطّى في الاختبارات المحلية إلا مع ?notice) */
 { const n = $('#notice'); if (n && (!IS_LOCAL || /[?&]notice/.test(location.search))) { n.hidden = false; const ok = $('#noticeOk'); ok.focus(); ok.addEventListener('click', () => { n.hidden = true; }); } }
-if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, HV, wavPCM, wavSegs, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback, solRow, solOf, lessonList, lessonOpen, lessonDone }; }
+if (IS_LOCAL) { window.__T = T; window.__S = S; window.__C = Chart; window.__A = AN; window.__AE = AE; window.__MIC = MIC; T.api = { RUN, runEst, runSrc, estJoin, maqamEst, EST, EST_REL, setQariTonic, TJ, tjAlign, noBasmala, CT, ESS, essTrack, essLine, RV, HV, wavPCM, wavSegs, tolFor, okAt, exNotes, buildTargets, MQ, WARM, COOL, wuList, comfortHz, maddOK, setTrain, openWarm, segments, VOICE_LIMIT, DG, diagReport, ayahUrls, RECITERS, QURAN, loadSegs, WSEG, TEACHER_URL, setSrc, renderCal, memoHead, DS, DS_ST, dsPick, dsToday, dsStart, dsNext, dsFinish, dsPath, dayNum, prepAyah, PREP, seqStart, seqStep, seqEnd, seqAfter, fillTo, loadAyah, startPlayback, solRow, solOf, lessonList, lessonOpen, lessonDone }; }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
