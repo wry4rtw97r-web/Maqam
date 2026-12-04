@@ -133,7 +133,7 @@ const live = async (p, ms) => { await p.click('#bLive'); await p.waitForTimeout(
   const card = await p.evaluate(() => ({ sug: document.querySelector('#result [data-sug]') && document.querySelector('#result [data-sug]').textContent, low: !!document.querySelector('#result [data-lowconf]'), m: __T.m.id }));
   rec('قفلة القارئ على خط القرار', tn.how === 'hold' && Math.abs(tn.drawn) <= 15 && Math.abs(tn.ref) <= 15 && Math.abs(tn.tonicErr) <= 15 && tn.h.t1 < 7.75,
     `القفلة ${tn.h.t0.toFixed(2)}–${tn.h.t1.toFixed(2)} ث · الخط المرسوم فيها ${tn.drawn.toFixed(1)} سنت · طبقة القارئ فيها ${tn.ref.toFixed(1)} · القرار المقدَّر − الحقيقي ${tn.tonicErr.toFixed(1)} سنت (طريقة ٦٫٦: ${tn.old.toFixed(1)})`);
-  const BAYF = ['bayati', 'husayni', 'shuri', 'muhayyar', 'ushaq'];
+  const BAYF = ['bayati'];
   rec('اقتراح المقام', !!card.sug && /اقتراح: أقرب مقام لهذا الأداء/.test(card.sug) && BAYF.includes(tn.sug) && card.m === tn.sug && !card.low,
     `«${card.sug && card.sug.trim()}» · ${JSON.stringify(tn.fit)} · ثقة ${tn.conf.low ? 'منخفضة' : 'عادية'}`);
   await p.screenshot({ path: SHOT('tonic_suggest') });

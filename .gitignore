@@ -1,0 +1,9 @@
+# مخلّفات البناء والاختبار
+source/dist/
+source/*.wav
+source/test/plan_wav/
+source/test/v69_*.png
+source/test/review/u_*.png
+source/test/review/ux_results.json
+source/test/v67_*.png
+source/test/validate/__pycache__/

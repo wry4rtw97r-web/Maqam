@@ -10,14 +10,10 @@ D = None
 def data():
     global D
     if D is None:
-        js = "global.window={};eval(require('fs').readFileSync('%s/src/data.js','utf8'));console.log(JSON.stringify(window.MAQAM_DATA.maqamat.map(m=>({id:m.id,name:m.name,fam:m.family||m.fam||null,asc:m.asc,desc:m.desc||null}))))" % ROOT
+        js = "global.window={};eval(require('fs').readFileSync('%s/src/data.js','utf8'));console.log(JSON.stringify(window.MAQAM_DATA.maqamat.map(m=>({id:m.id,name:m.name,asc:m.asc,desc:m.desc||null}))))" % ROOT
         D = json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
     return D
-FAM = {'bayati': 'Bayati', 'husayni': 'Bayati', 'shuri': 'Bayati', 'muhayyar': 'Bayati', 'ushaq': 'Bayati',
-       'rast': 'Rast', 'suznak': 'Rast', 'nairuz': 'Rast', 'mahur': 'Rast', 'kirdan': 'Rast', 'nikriz': 'Nahawand',
-       'sikah': 'Sika', 'huzam': 'Sika', 'iraq': 'Sika', 'bastanikar': 'Sika', 'saba': 'Saba', 'zamzam': 'Saba',
-       'ajam': 'Ajam', 'jiharkah': 'Ajam', 'shawq': 'Ajam', 'ajam_ush': 'Ajam', 'nahawand': 'Nahawand', 'murassa': 'Nahawand',
-       'hijaz': 'Hijaz', 'hijazkar': 'Hijaz', 'shahnaz': 'Hijaz', 'zanjaran': 'Hijaz', 'kurd': 'Kurd', 'hkkurd': 'Kurd'}
+FAM = {'bayati': 'Bayati', 'rast': 'Rast', 'sikah': 'Sika', 'saba': 'Saba', 'ajam': 'Ajam', 'nahawand': 'Nahawand', 'hijaz': 'Hijaz', 'kurd': 'Kurd'}  # ٧٫٨: ثمانية أصول فقط
 
 def f32(path, sr=48000, tag='clean', mod=None):
     key = hashlib.md5((path + tag + str(sr)).encode()).hexdigest()[:12]; out = os.path.join(CACHE, key + '.f32')

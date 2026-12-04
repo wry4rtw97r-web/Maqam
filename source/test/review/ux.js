@@ -81,7 +81,7 @@ const SCENES = [
   },
   async () => {
     const L = await launch(null, BASE); const p = L.p; await p.goto(URL0 + '#lessons'); await p.waitForTimeout(500); const titles = await p.$$eval('[data-lesson] b', e => e.map(x => x.textContent));
-    await p.click('#tabs button[data-v=lib]'); for (const id of ['shahnaz', 'rast', 'sikah', 'bayati']) { await p.click(`#libList [data-open="${id}"]`); await shot(L, 'u_card_' + id); await p.click('[data-close]'); }
+    await p.click('#tabs button[data-v=lib]'); for (const id of ['hijaz', 'rast', 'sikah', 'bayati']) { await p.click(`#libList [data-open="${id}"]`); await shot(L, 'u_card_' + id); await p.click('[data-close]'); }
     // train screens for the new exercises
     await p.click('#tabs button[data-v=train]');
     for (const ex of ['madd246', 'tabaqat', 'tabaqatMY', 'qafla', 'breath', 'free']) { await p.selectOption('#tMaqam', 'bayati'); await p.selectOption('#tEx', ex); await shot(L, 'u_train_' + ex, true); }
